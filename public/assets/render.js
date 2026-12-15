@@ -276,10 +276,10 @@
 
     if (slot === 'day') {
       var D = {
-        winter: { h: 199, s: 48, l: 92, a: [0.34, 0.28, 0.18], veil: '#e9f7ff', va: 0.16, vm: 'screen', band: '#ffffff', ba: 0.05 },
-        spring: { h: 184, s: 52, l: 79, a: [0.28, 0.25, 0.16], veil: '#d9fff2', va: 0.07, vm: 'screen', band: '#ffd8b8', ba: 0.11 },
-        summer: { h: 218, s: 86, l: 51, a: [0.36, 0.30, 0.18], veil: '#143a8c', va: 0.13, vm: 'multiply', band: '#ffcf9a', ba: 0.05 },
-        autumn: { h: 205, s: 82, l: 53, a: [0.34, 0.27, 0.14], veil: '#2a68cc', va: 0.07, vm: 'multiply', band: '#ffe3bd', ba: 0.08 }
+        winter: { h: 199, s: 48, l: 92, a: [0.34, 0.28, 0.18], veil: '#e9f7ff', va: 0.16, vm: 'screen', band: '#ffffff', ba: 0.05, da: 0.16 },
+        spring: { h: 184, s: 52, l: 79, a: [0.28, 0.25, 0.16], veil: '#d9fff2', va: 0.07, vm: 'screen', band: '#ffd8b8', ba: 0.11, da: 0.26 },
+        summer: { h: 218, s: 86, l: 51, a: [0.36, 0.30, 0.18], veil: '#143a8c', va: 0.13, vm: 'multiply', band: '#ffcf9a', ba: 0.05, da: 0.40 },
+        autumn: { h: 205, s: 82, l: 53, a: [0.34, 0.27, 0.14], veil: '#2a68cc', va: 0.07, vm: 'multiply', band: '#ffe3bd', ba: 0.08, da: 0.36 }
       }[season];
       var dh = D.h + j1 * 4 + clamp(cold * 5, -6, 6);
       T.top = hslHex(dh - 5, D.s * 0.95, D.l - 8); T.topA = D.a[0] * atmo;
@@ -287,6 +287,9 @@
       T.low = hslHex(dh + 10, D.s * 0.62, D.l + 12); T.lowA = D.a[2] * atmo;
       T.veil = D.veil; T.veilA = D.va * atmo; T.veilMode = D.vm;
       T.band = D.band; T.bandA = D.ba * atmo;
+      /* 상단을 살짝 가라앉혀 깊이를 만든다 — 확대 크롭으로 위쪽이 밝아지는 것 보정 */
+      T.depth = hslHex(dh, Math.min(96, D.s + 14), Math.max(14, D.l - 36));
+      T.depthA = D.da * atmo;
       T.cloudTop = mix('#ffffff', hslHex(dh, D.s, Math.min(96, D.l + 10)), 0.30);
       T.cloudLow = mix('#ffffff', D.band, 0.26);
     } else if (slot === 'sunset') {
@@ -305,6 +308,7 @@
       T.low = hslHex(gHue, Math.min(96, S.s + 28), 74); T.lowA = 0.27 * atmo;
       T.veil = hslHex(gHue + 4, 88, 78); T.veilA = 0.10 * atmo; T.veilMode = 'screen';
       T.band = hslHex(gHue + 2, 92, 77); T.bandA = (0.18 + r() * 0.12) * atmo;
+      T.depth = hslHex(vHue, 52, 20); T.depthA = 0.28 * atmo;
       T.cloudTop = mix(hslHex(rHue, S.s, 80), '#ffffff', 0.16);
       T.cloudLow = hslHex(gHue, 92, 82);
     } else if (slot === 'dawn') {
@@ -323,6 +327,7 @@
       T.low = hslHex(aPeach, Math.min(92, A.s + 26), 72); T.lowA = 0.23 * atmo;
       T.veil = hslHex(aPeach + 6, 70, 76); T.veilA = 0.07 * atmo; T.veilMode = 'screen';
       T.band = hslHex(aPeach + 3, 84, 74); T.bandA = (0.13 + r() * 0.11) * atmo;
+      T.depth = hslHex(aViolet, 46, 17); T.depthA = 0.24 * atmo;
       T.cloudTop = mix(hslHex(aRose, A.s + 10, 76), '#ffffff', 0.12);
       T.cloudLow = hslHex(aPeach, 88, 80);
     } else {
@@ -338,6 +343,7 @@
       T.low = hslHex(nh + 10, N.s * 0.75, N.l + 12); T.lowA = 0.15 * atmo;
       T.veil = null; T.veilA = 0; T.veilMode = 'screen';
       T.band = hslHex(nh - 16, 26, 44); T.bandA = 0.08 * atmo;
+      T.depth = hslHex(nh, N.s, N.l - 8); T.depthA = 0;
       T.cloudTop = mix('#9fb2d6', '#e6efff', 0.30);
       T.cloudLow = hslHex(nh, N.s + 8, N.l + 22);
     }
@@ -533,6 +539,16 @@
       sg.addColorStop(1, rgba(tone.low, clamp(tone.lowA, 0, 0.6)));
       ctx.fillStyle = sg;
       ctx.fillRect(x, y, w, h);
+      /* 상단 깊이 — 바탕이 얕게 보이지 않게 위쪽을 가라앉힌다 */
+      if (tone.depthA > 0.004 && tone.depth) {
+        ctx.globalCompositeOperation = 'multiply';
+        var dp = ctx.createLinearGradient(0, y, 0, y + h);
+        dp.addColorStop(0, rgba(tone.depth, clamp(tone.depthA, 0, 0.5)));
+        dp.addColorStop(0.45, rgba(tone.depth, clamp(tone.depthA * 0.3, 0, 0.4)));
+        dp.addColorStop(1, rgba('#ffffff', 0));
+        ctx.fillStyle = dp;
+        ctx.fillRect(x, y, w, h);
+      }
       /* 겨울은 뿌옇게, 여름은 짙게 — 밝기 쪽 보정 */
       if (tone.veilA > 0.004) {
         ctx.globalCompositeOperation = tone.veilMode || 'screen';
