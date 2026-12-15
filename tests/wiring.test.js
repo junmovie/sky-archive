@@ -73,10 +73,10 @@ test('슬롯 id 와 톤 id 가 서로 맞는다', () => {
   });
 });
 
-test('index.html 이 부르는 스크립트 순서: config → i18n → render → app', () => {
+test('index.html 이 부르는 스크립트 순서: config → urlstate → i18n → render → app', () => {
   const order = [];
   html.replace(/<script src="\/assets\/([a-z0-9]+)\.js"><\/script>/g, (m, name) => { order.push(name); return m; });
-  assert.deepStrictEqual(order, ['config', 'i18n', 'render', 'app']);
+  assert.deepStrictEqual(order, ['config', 'urlstate', 'i18n', 'render', 'app']);
 });
 
 test('html 이 참조하는 클래스가 styles.css 에 정의돼 있다', () => {
@@ -124,4 +124,41 @@ test('추천 칩에 국내 지역(여수·부산)이 남아 있지 않다', () =
     assert.strictEqual(names.indexOf(n) < 0, true, n + ' 가 기본 목록에 남아 있다');
   });
   assert.strictEqual(app.indexOf('여수'), -1);
+});
+
+test('유료 결제 UI 가 화면에 없다 (미니멀 화면 유지)', () => {
+  ['btnPack', 'packBuy', 'packSave', 'packA4', 'packLock', 'id="sheet"', '$7'].forEach((k) => {
+    assert.strictEqual(html.indexOf(k), -1, html.indexOf(k) >= 0 ? k + ' 가 index.html 에 남아 있다' : k);
+  });
+  ['LEMON_SQUEEZY', 'openPack', 'refreshPackButton', 'savePreview', "t('pack"].forEach((k) => {
+    assert.strictEqual(app.indexOf(k), -1, k + ' 가 app.js 에 남아 있다');
+  });
+  ['pack.kicker', 'pack.price', 'pack.cta'].forEach((k) => {
+    I18.LANGS.forEach((lang) => assert.strictEqual(undefined, I18.get(lang, k), lang + ' ' + k));
+  });
+  assert.strictEqual(css.indexOf('.tool-buy'), -1);
+});
+
+test('저장 이미지 워터마크에 사이트 주소가 들어간다', () => {
+  assert.ok(app.indexOf('watermarkText') >= 0);
+  assert.ok(app.indexOf("'SkyArchive · '") >= 0);
+  assert.ok(render.indexOf('sky.watermark') >= 0, 'render.js 가 워터마크 문구를 쓰지 않는다');
+  assert.ok(render.indexOf('DATA · OPEN-METEO') >= 0, 'Open-Meteo 표기(CC BY) 가 빠졌다');
+});
+
+test('공유 썸네일(og) 메타태그와 1200×630 og.png 가 있다', () => {
+  assert.ok(html.indexOf('property="og:image"') >= 0);
+  assert.ok(html.indexOf('name="twitter:image"') >= 0);
+  assert.ok(/twitter:card"\s+content="summary_large_image"/.test(html));
+  const png = fs.readFileSync(path.join(ROOT, 'public/assets/og.png'));
+  assert.strictEqual(png.slice(1, 4).toString(), 'PNG');
+  assert.strictEqual(png.readUInt32BE(16), 1200, 'og.png 너비');
+  assert.strictEqual(png.readUInt32BE(20), 630, 'og.png 높이');
+});
+
+test('화면 문구에 IANA 타임존 문자열이 새지 않는다', () => {
+  // tz 는 API 요청/주소 파라미터로만 쓰이고, 포스터·카드 문구에는 쓰지 않는다
+  assert.strictEqual(render.indexOf('timezone'), -1);
+  assert.strictEqual(render.indexOf('Asia/'), -1);
+  assert.strictEqual(html.indexOf('Asia/'), -1);
 });

@@ -7,6 +7,8 @@
   - **1시간 단위(`hourly`)**: 하루 대표값만이 아니라 00:00~23:00 시각별 실제 `weather_code`·`cloud_cover`·`precipitation`·`temperature_2m`·`wind_speed_10m`을 함께 받아, 낮에 맑고 밤에 비 온 날은 시간대마다 하늘이 갈립니다.
 - 그림: 서버가 만든 결정론적 4색 팔레트 + 브라우저 캔버스가 그리는 대기 산란·구름·별·강수·필름 그레인
 - 언어: **영어 기본**, 브라우저 언어가 `ko`면 한국어, `ja`면 일본어. 우측 상단 `EN / KO / JA`로 즉시 전환
+- 화면은 **미니멀**: 날짜·도시 → 24시간 슬라이더·톤 → **9:16 이미지 저장 / 공유**가 전부입니다. 결제·패키지 UI 는 없습니다.
+- 저장 이미지 하단 워터마크는 `SkyArchive · <사이트 주소>` — 공유하면 사이트로 돌아옵니다.
 - 의존성 **0개** (npm install 없음). Node 20 런타임의 전역 `fetch`만 씁니다.
 
 ---
@@ -17,9 +19,7 @@
 |---|---|
 | ![skies](docs/preview-skies.png) | ![tones](docs/preview-tones.png) |
 
-| 인쇄용 A4 ($7 패키지 시안) | 잠금화면 배경 |
-|---|---|
-| ![print](docs/preview-print.png) | ![lock](docs/preview-lockscreen.png) |
+공유 썸네일은 `public/assets/og.png` (1200×630) — `og:image` / `twitter:image` 에 연결되어 있습니다.
 
 ---
 
@@ -39,10 +39,12 @@ public/             ← Vercel이 그대로 서비스하는 정적 루트
   assets/
     styles.css
     i18n.js         EN/KO/JA 모든 문구 (유일한 문구 출처)
-    config.js       ★ Lemon Squeezy 체크아웃 URL 등 설정
-    render.js       캔버스 렌더러 (포스터·A4·잠금화면·두 하늘)
+    urlstate.js     공유 링크(?d=&m=2&a*/b*) 읽기·쓰기 — 2분할 링크 복원
+    config.js       ★ 사이트 주소·X 핸들 등 설정
+    render.js       캔버스 렌더러 (포스터·두 하늘·근거 표기·워터마크)
     app.js          상태·통신·UI·환경음·저장·공유
     hero.json       첫 화면용 아카이브 플레이트 (1974-03-21 서울 노을, 미리 계산)
+    og.png          공유 썸네일 (1200×630)
 scripts/
   build-hero.cjs    hero.json 다시 만들기
 tests/              node:test 단위 테스트 (네트워크 없이 동작)
@@ -83,34 +85,27 @@ vercel --prod   # 운영 배포
 
 ---
 
-## 3. Lemon Squeezy 연결 (딱 한 곳)
+## 3. 설정 (딱 한 곳)
 
 `public/assets/config.js` 만 고치면 됩니다. 빌드가 없으므로 수정 후 다시 배포하면 끝입니다.
 
 ```js
 window.SkyConfig = {
-  LEMON_SQUEEZY_CHECKOUT_URL: 'https://<스토어>.lemonsqueezy.com/buy/<product-uuid>',
-  NOTIFY_URL: '',      // 출시 알림을 받을 주소 (mailto: 또는 폼 URL). 비우면 버튼 숨김
-  SITE_URL: '',        // 공유 링크에 쓸 주소. 비우면 현재 주소 사용
-  X_HANDLE: '',        // 공유 문구 끝에 붙는 @핸들
-  CHROME_LEFT: 0,      // 상단 좌측에 닫기 버튼이 겹치는 앱 WebView에서 확보할 여백(px)
-  VERSION: '1.0.0'
+  SITE_URL: '',   // 공유 링크·워터마크에 쓸 주소. 비우면 지금 접속한 주소
+  X_HANDLE: '',   // 공유 문구 끝에 붙는 @핸들
+  CHROME_LEFT: 0, // 상단 좌측에 닫기 버튼이 겹치는 앱 WebView에서 확보할 여백(px)
+  VERSION: '1.1.0'
 };
 ```
 
-- URL이 **비어 있으면** 패키지 시트는 "곧 열립니다" 데모 상태로 동작하고, 미리보기 PNG 저장은 그대로 됩니다.
-- URL을 **넣으면** 시트의 버튼이 `Get the pack — $7` 로 바뀌고, 새 탭에서 Lemon Squeezy 체크아웃이 열립니다.
-  (`?embed=0` 이 자동으로 붙습니다.)
-- 상품은 Lemon Squeezy에서 **디지털 다운로드**로 만들고, 파일 3개를 연결하세요:
-  300dpi A4 PDF / 1179×2556 잠금화면 PNG / 3840×2160 데스크톱 PNG.
-
----
+- 도메인을 바꾸면 `index.html` 의 `og:image`·`og:url`·`twitter:image` 주소도 함께 바꿔 주세요.
+- 공유 썸네일을 새로 그리고 싶으면 `public/assets/og.png` 만 교체하면 됩니다.
 
 ## 4. 개발 · 검증
 
 ```bash
 npm run check    # 모든 JS 문법 검사 (node --check)
-npm test         # 단위 테스트 51개 (엔진·1시간 데이터·API·번역·정적 파일)
+npm test         # 단위 테스트 64개 (엔진·1시간 데이터·지명 검색·주소 상태·API·번역·정적 파일)
 npm run verify   # 위 둘을 한 번에
 npm run hero     # public/assets/hero.json 다시 계산 (실제 ERA5 조회)
 ```

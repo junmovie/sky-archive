@@ -11,9 +11,17 @@
 <meta property="og:site_name" content="SkyArchive">
 <meta property="og:title" content="SkyArchive — Atmospheric Sky Reconstruction">
 <meta property="og:description" content="Any place. Any day since 1940. Reconstructed from real weather records.">
+<meta property="og:url" content="https://sky-archive-jb45.vercel.app/">
+<meta property="og:image" content="https://sky-archive-jb45.vercel.app/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SkyArchive — a real sky, reconstructed from weather records">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SkyArchive — Atmospheric Sky Reconstruction">
 <meta name="twitter:description" content="Any place. Any day since 1940. Reconstructed from real weather records.">
+<meta name="twitter:image" content="https://sky-archive-jb45.vercel.app/assets/og.png">
+<meta name="twitter:image:alt" content="SkyArchive — a real sky, reconstructed from weather records">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -81,11 +89,6 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5v-12"/><path d="M8.2 7.3L12 3.5l3.8 3.8"/><path d="M5.5 13.5v5A1.5 1.5 0 007 20h10a1.5 1.5 0 001.5-1.5v-5"/></svg>
         <span class="t-label" data-i18n="tool.share">Share</span>
         <span class="t-sub">X · Insta</span>
-      </button>
-      <button type="button" class="tool tool-buy" id="btnPack">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.6l8.5-4.1"/><path d="M12 11.6v8.9"/></svg>
-        <span class="t-label" data-i18n="tool.pack">Print pack</span>
-        <span class="t-sub" data-i18n="tool.packSub">$7 preview</span>
       </button>
     </section>
 
@@ -204,26 +207,6 @@
   </main>
 </div>
 
-<!-- 패키지 시트 -->
-<div class="sheet" id="sheet" hidden>
-  <div class="sheet-bg" data-close="1"></div>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <button type="button" class="sheet-x" id="sheetClose" aria-label="Close" data-i18n-aria="btn.close">✕</button>
-    <div class="sheet-kicker" data-i18n="pack.kicker">Print pack preview</div>
-    <h2 class="sheet-title" id="sheetTitle" data-i18n="pack.title">High-res print PDF + phone wallpaper</h2>
-    <div class="sheet-price"><span data-i18n="pack.price">$7</span> <span data-i18n="pack.per">one-time · no watermark</span></div>
-    <div class="sheet-previews">
-      <figure><canvas id="packA4" width="1240" height="1754"></canvas><figcaption data-i18n="pack.a4">A4 print · 300dpi</figcaption></figure>
-      <figure><canvas id="packLock" width="1179" height="2556"></canvas><figcaption data-i18n="pack.lock">Lock screen</figcaption></figure>
-    </div>
-    <p class="sheet-note" id="packNote" data-i18n="pack.note">This is a preview sheet.</p>
-    <div class="sheet-acts">
-      <button type="button" class="btn-ghost" id="packSave" data-i18n="pack.save">Save preview PNG</button>
-      <a class="btn-ghost btn-buy" id="packBuy" href="#" target="_blank" rel="noopener" data-i18n="pack.demo">Coming soon</a>
-    </div>
-  </div>
-</div>
-
 <!-- 공유 시트 -->
 <div class="sheet" id="shareSheet" hidden>
   <div class="sheet-bg" data-close="1"></div>
@@ -247,6 +230,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="/assets/config.js"></script>
+<script src="/assets/urlstate.js"></script>
 <script src="/assets/i18n.js"></script>
 <script src="/assets/render.js"></script>
 <script src="/assets/app.js"></script>

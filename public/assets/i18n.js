@@ -16,8 +16,7 @@
       brand: { tagline: 'Archive of Skies · since 1940' },
       mode: { one: 'My sky', two: 'Two skies', label: 'View mode' },
       tool: {
-        sound: 'Ambience', soundOff: 'Off', save: 'Save image', share: 'Share',
-        pack: 'Print pack', packSub: '$7 preview'
+        sound: 'Ambience', soundOff: 'Off', save: 'Save image', share: 'Share'
       },
       panel: { head: 'Draw a sky', range: '1940 — today' },
       field: {
@@ -52,22 +51,12 @@
         open: 'Post on X', download: 'Download image',
         hint: 'The link opens the exact same sky for anyone.'
       },
-      pack: {
-        kicker: 'Print pack preview', title: 'High-res print PDF + phone wallpaper',
-        price: '$7', per: 'one-time · no watermark',
-        a4: 'A4 print · 300dpi', lock: 'Lock screen',
-        note: 'This is a preview sheet. The two images above are the real print and lock-screen artwork without the watermark. Checkout is not connected yet.',
-        noteLive: 'You get the 300dpi PDF, a 1179×2556 lock screen and a 4K desktop wallpaper, without a watermark.',
-        cta: 'Get the pack — $7', demo: 'Coming soon',
-        save: 'Save preview PNG', notify: 'Tell me when it launches',
-        soon: 'Checkout opens shortly. The preview is free to save.',
-        sold: 'Opening checkout…'
-      },
       footer: { data: 'Weather data by Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — today' },
       diff: { cloud: 'Cloud', precip: 'Rain' },
       spec: {
         high: 'HIGH', low: 'LOW', cloud: 'CLOUD', precip: 'PRECIP', wind: 'WIND',
-        sun: 'SUNRISE / SUNSET', coord: 'COORD', source: 'SOURCE', temp: 'THIS HOUR'
+        sun: 'SUNRISE / SUNSET', coord: 'COORD', source: 'SOURCE', temp: 'THIS HOUR',
+        highlow: 'HIGH / LOW', cloudprecip: 'CLOUD / RAIN'
       },
       source: { archive: 'ERA5 archive', forecast: 'ICON forecast' },
       src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
@@ -162,8 +151,7 @@
       brand: { tagline: '하늘 기록관 · 1940년부터' },
       mode: { one: '내 하늘', two: '우리의 하늘', label: '보기 방식' },
       tool: {
-        sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유',
-        pack: '패키지', packSub: '$7 미리보기'
+        sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
       },
       panel: { head: '새 하늘 꺼내기', range: '1940 — 오늘' },
       field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', photo: '그날 찍은 사진이 있다면', note: '문구' },
@@ -191,22 +179,12 @@
         open: 'X에 올리기', download: '이미지 내려받기',
         hint: '링크를 누르면 누구에게나 똑같은 하늘이 열립니다.'
       },
-      pack: {
-        kicker: '패키지 미리보기', title: '고화질 인쇄용 PDF + 폰 배경화면',
-        price: '$7', per: '한 번 결제 · 워터마크 없음',
-        a4: 'A4 인쇄용 · 300dpi', lock: '잠금화면 배경',
-        note: '결제 연동 전 데모입니다. 위 미리보기는 워터마크를 뺀 실제 인쇄·잠금화면 시안이고, 결제와 파일 전송은 아직 연결되어 있지 않습니다.',
-        noteLive: '300dpi 인쇄용 PDF, 1179×2556 잠금화면, 4K 데스크톱 배경화면을 워터마크 없이 받습니다.',
-        cta: '패키지 구매 — $7', demo: '곧 열립니다',
-        save: '미리보기 PNG 저장', notify: '출시되면 알려줘',
-        soon: '결제는 곧 열립니다. 미리보기는 지금 저장할 수 있어요.',
-        sold: '결제 페이지를 여는 중…'
-      },
       footer: { data: '기상 기록 Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — 오늘' },
       diff: { cloud: '운량', precip: '강수' },
       spec: {
         high: '최고기온', low: '최저기온', cloud: '운량', precip: '강수량', wind: '최대풍속',
-        sun: '일출 / 일몰', coord: '좌표', source: '기록 출처', temp: '시각 기온'
+        sun: '일출 / 일몰', coord: '좌표', source: '기록 출처', temp: '시각 기온',
+        highlow: '최고 / 최저', cloudprecip: '구름 · 강수'
       },
       source: { archive: 'ERA5 아카이브', forecast: 'ICON 예보' },
       src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
@@ -299,7 +277,7 @@
       },
       brand: { tagline: '空の記録館 · 1940年から' },
       mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
-      tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有', pack: 'プリント', packSub: '$7 プレビュー' },
+      tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
       panel: { head: '空を引き出す', range: '1940 — 今日' },
       field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', photo: 'その日の写真があれば', note: 'ひとこと' },
       opt: '任意',
@@ -326,22 +304,12 @@
         open: 'Xに投稿', download: '画像をダウンロード',
         hint: 'リンクを開くと、誰にでも同じ空がひらきます。'
       },
-      pack: {
-        kicker: 'プリントパック', title: '高画質プリントPDF + スマホ壁紙',
-        price: '$7', per: '一度だけ · 透かしなし',
-        a4: 'A4プリント · 300dpi', lock: 'ロック画面',
-        note: 'これはプレビューです。上の2枚は透かしを外した実際のプリント・ロック画面の図で、決済とファイル送信はまだつながっていません。',
-        noteLive: '300dpiのプリントPDF、1179×2556のロック画面、4Kデスクトップ壁紙を透かしなしでお届けします。',
-        cta: 'パックを購入 — $7', demo: 'まもなく公開',
-        save: 'プレビューPNGを保存', notify: '公開したら知らせる',
-        soon: '決済はまもなく公開します。プレビューは今すぐ保存できます。',
-        sold: '決済ページを開いています…'
-      },
       footer: { data: '気象データ: Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — 今日' },
       diff: { cloud: '雲量', precip: '降水' },
       spec: {
         high: '最高気温', low: '最低気温', cloud: '雲量', precip: '降水量', wind: '最大風速',
-        sun: '日の出 / 日の入', coord: '座標', source: 'データ', temp: '時刻の気温'
+        sun: '日の出 / 日の入', coord: '座標', source: 'データ', temp: '時刻の気温',
+        highlow: '最高 / 最低', cloudprecip: '雲量 · 降水'
       },
       source: { archive: 'ERA5 アーカイブ', forecast: 'ICON 予報' },
       src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },

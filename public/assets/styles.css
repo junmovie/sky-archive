@@ -65,7 +65,8 @@ a{color:inherit}
 .plates{display:grid;gap:12px;justify-items:center}
 .plate{margin:0;display:flex;flex-direction:column;align-items:center;gap:7px;width:100%}
 .plate-canvas{
-  display:block;height:min(56svh,640px);width:auto;max-width:100%;border-radius:2px;background:#0A0B0D;
+  display:block;height:min(56svh,640px);width:auto;max-width:100%;border-radius:2px;
+  background:linear-gradient(180deg,#171f36 0%,#3d3f63 46%,#6d5f77 74%,#c0a189 100%);
   box-shadow:var(--shadow),0 0 0 1px rgba(255,255,255,.05);
   transition:opacity .35s ease;
 }
@@ -77,8 +78,7 @@ a{color:inherit}
 .plates.two .prov{font-size:8.5px;letter-spacing:.06em}
 
 /* ── 도구 ───────────────────────────────────────────── */
-.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0 22px}
-@media (min-width:520px){ .tools{grid-template-columns:repeat(4,1fr)} }
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 22px}
 .tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 6px 10px;border:1px solid var(--line);border-radius:3px;background:var(--card);transition:border-color .2s,transform .12s}
 .tool:active{transform:scale(.985)}
 .tool svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
@@ -86,8 +86,6 @@ a{color:inherit}
 .tool .t-sub{font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;text-align:center}
 .tool.is-on{border-color:var(--accent)}
 .tool.is-on .t-sub{color:var(--accent)}
-.tool-buy{border-color:var(--accent)}
-.tool-buy .t-sub{color:var(--accent)}
 
 /* ── 폼 ─────────────────────────────────────────────── */
 .panel{border-top:1px solid var(--line);padding-top:16px}
@@ -181,17 +179,10 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
 .sheet-x{position:absolute;right:14px;top:14px;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;color:var(--mute)}
 .sheet-kicker{font-family:var(--mono);font-size:9.5px;letter-spacing:.24em;color:var(--accent);text-transform:uppercase}
 .sheet-title{font-family:var(--serif);font-size:23px;line-height:1.25;margin:8px 0 4px;font-weight:400;padding-right:34px}
-.sheet-price{font-family:var(--mono);font-size:26px;margin:6px 0 18px}
-.sheet-price span:last-child{font-family:var(--sans);font-size:11.5px;color:var(--mute);margin-left:8px;letter-spacing:0}
-.sheet-previews{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
-.sheet-previews figure{margin:0}
-.sheet-previews canvas{width:100%;height:auto;display:block;border-radius:2px;box-shadow:0 16px 34px -20px rgba(0,0,0,.7),0 0 0 1px rgba(0,0,0,.12)}
-.sheet-previews figcaption{margin-top:6px;font-size:9px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
 .sheet-note{font-size:12px;line-height:1.6;color:var(--mute);margin:16px 0;padding:12px;border:1px dashed var(--line);border-radius:3px}
 .sheet-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn-ghost{display:block;text-align:center;padding:12px;border:1px solid var(--field-line);border-radius:3px;font-size:12.5px;text-decoration:none;color:var(--ink);background:none;cursor:pointer}
 .btn-ghost:active{background:var(--field)}
-.btn-buy{border-color:var(--accent);color:var(--ink)}
 .share-caption{
   margin:12px 0 4px;padding:13px;border-radius:3px;background:var(--field);
   font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--ink);

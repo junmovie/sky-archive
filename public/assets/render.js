@@ -783,10 +783,8 @@
 
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
     setFont(ctx, F.mono, 20 * u, 400);
-    var met = (sky.slot_label || '') + ' · ' + (sky.weather || '');
-    if (sky.country) met += ' · ' + sky.country;
-    if (sky.hour_label) met += ' · ' + sky.hour_label;
-    fillSpaced(ctx, met, w / 2, metaY, 2.2 * u, 'center');
+    var partsMet = [sky.slot_label, sky.weather, sky.country, sky.hour_label].filter(function (x) { return !!x; });
+    fillSpaced(ctx, partsMet.join(' · '), w / 2, metaY, 2.2 * u, 'center');
 
     if (note) {
       ctx.fillStyle = 'rgba(255,255,255,0.66)';
@@ -812,19 +810,16 @@
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
     ctx.fillRect(pad, skyH + 136 * u, w - pad * 2, 1 * u);
 
+    // 핵심 수치만 네 칸으로 — 기온 · 최고/최저 · 구름/강수 · 일출/일몰
     var spec = [
-      [L.high || 'HIGH', fmtTemp(sky.temp_max)],
-      [L.low || 'LOW', fmtTemp(sky.temp_min)],
       [L.temp || 'THIS HOUR', fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max)],
-      [L.cloud || 'CLOUD', (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%')],
-      [L.precip || 'PRECIP', fmtNum(sky.precip, 1) + ' mm'],
-      [L.wind || 'WIND', fmtNum(sky.wind, 1) + ' km/h'],
-      [L.sun || 'SUNRISE / SUNSET', (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')],
-      [L.coord || 'COORD', sky.coord_label || '—']
+      [L.highlow || 'HIGH / LOW', fmtTemp(sky.temp_max) + ' / ' + fmtTemp(sky.temp_min)],
+      [L.cloudprecip || 'CLOUD / RAIN', (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%') + ' · ' + fmtNum(sky.precip, 1) + 'mm'],
+      [L.sun || 'SUNRISE / SUNSET', (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')]
     ];
     var colW = (w - pad * 2) * 0.5;
-    var rowH = 66 * u;
-    var gridY = skyH + 172 * u;
+    var rowH = 96 * u;
+    var gridY = skyH + 200 * u;
     for (var k = 0; k < spec.length; k++) {
       var col = k % 2, rowi = Math.floor(k / 2);
       var gx = col === 0 ? pad : pad + colW * 1.04;
@@ -836,15 +831,15 @@
       setFont(ctx, F.mono, 27 * u, 400);
       var valW = ctx.measureText(spec[k][1]).width;
       if (valW > colW * 0.94) setFont(ctx, F.mono, 27 * u * (colW * 0.94) / valW, 400);
-      fillSpaced(ctx, spec[k][1], gx, gy + 30 * u, 0.8 * u, 'left');
+      fillSpaced(ctx, spec[k][1], gx, gy + 34 * u, 0.8 * u, 'left');
     }
 
     /* 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
     var prov = String(sky.provenance || '').trim();
     if (prov) {
-      var provY = gridY + 4 * rowH + 22 * u;
+      var provY = gridY + 2 * rowH;          // 마지막 행 아래
       ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(pad, provY - 24 * u, w - pad * 2, 1 * u);
+      ctx.fillRect(pad, provY - 16 * u, w - pad * 2, 1 * u);
       var provSize = 15 * u;
       setFont(ctx, F.mono, provSize, 400);
       var provW = measureSpaced(ctx, prov, 1.1 * u);
@@ -853,18 +848,26 @@
         setFont(ctx, F.mono, provSize, 400);
       }
       ctx.fillStyle = 'rgba(242,237,226,0.58)';
-      fillSpaced(ctx, prov, pad, provY + 16 * u, 1.1 * u, 'left');
+      fillSpaced(ctx, prov, pad, provY + 28 * u, 1.1 * u, 'left');
     }
 
     if (opts.watermark !== false) {
-      ctx.fillStyle = 'rgba(242,237,226,0.5)';
-      setFont(ctx, F.serif, 25 * u, 400);
-      ctx.textAlign = 'right';
-      ctx.fillText('SkyArchive', w - pad, h - 26 * u);
-      ctx.textAlign = 'left';
+      // 바이럴 워터마크 — 저장한 이미지에 사이트 주소가 함께 찍힌다
+      var wm = String(sky.watermark || opts.watermarkText || 'SkyArchive').trim();
+      var wmSize = 15 * u;
+      setFont(ctx, F.mono, wmSize, 400);
+      var wmW = measureSpaced(ctx, wm, 0.7 * u);
+      var wmMax = w - pad * 2 - 200 * u;
+      if (wmW > wmMax) {
+        wmSize = wmSize * wmMax / wmW;
+        setFont(ctx, F.mono, wmSize, 400);
+      }
+      ctx.fillStyle = 'rgba(242,237,226,0.52)';
+      fillSpaced(ctx, wm, pad, h - 30 * u, 0.7 * u, 'left');
+      // CC BY 4.0 표기 (Open-Meteo)
       ctx.fillStyle = 'rgba(242,237,226,0.3)';
-      setFont(ctx, F.mono, 12.5 * u, 400);
-      fillSpaced(ctx, 'SOURCE · OPEN-METEO', pad, h - 28 * u, 1.6 * u, 'left');
+      setFont(ctx, F.mono, 10.5 * u, 400);
+      fillSpaced(ctx, 'DATA · OPEN-METEO', w - pad, h - 30 * u, 1.5 * u, 'right');
     }
   }
 
@@ -908,15 +911,19 @@
     }
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
     ctx.fillRect(half - 0.5, 0, 1, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    setFont(ctx, F.serif, 22, 400);
-    ctx.textAlign = 'center';
-    ctx.fillText('SkyArchive', w / 2, h - 40);
-    ctx.textAlign = 'left';
+    var wm = String((a && a.watermark) || 'SkyArchive');
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    setFont(ctx, F.mono, 15, 400);
+    fillSpaced(ctx, wm, w / 2, h - 40, 0.8, 'center');
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    setFont(ctx, F.mono, 11, 400);
+    fillSpaced(ctx, 'DATA · OPEN-METEO', w - 20, h - 40, 1.2, 'right');
   }
 
   /* --------------------------------------------------------- 인쇄용 A4 */
 
+  /* 참고: A4·잠금화면 렌더러는 지금 화면(미니멀 UI)에서 쓰지 않는다.
+     인쇄물 판매를 다시 붙일 때를 위해 남겨 둔 것으로, 앱에서는 호출하지 않는다. */
   function drawA4(ctx, w, h, sky, opts, L) {
     opts = opts || {};
     L = L || {};

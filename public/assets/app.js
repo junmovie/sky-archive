@@ -265,6 +265,7 @@
     out.weather = I18.weather(state.lang, out.weather_code, out.family);
     out.source_label = t('source.' + (sky.source === 'archive' ? 'archive' : 'forecast'));
     out.provenance = provenanceText(sky, hour, out);
+    out.watermark = watermarkText();
     out.city = cityLabel(st.city) || sky.city || '';
     out.country = countryLabel(st.city) || sky.country || '';
     out.date_label = dateLabel(sky.date);
@@ -281,6 +282,7 @@
       temp: t('spec.temp').toUpperCase(),
       cloud: t('spec.cloud').toUpperCase(), precip: t('spec.precip').toUpperCase(),
       wind: t('spec.wind').toUpperCase(), sun: t('spec.sun').toUpperCase(),
+      highlow: t('spec.highlow').toUpperCase(), cloudprecip: t('spec.cloudprecip').toUpperCase(),
       coord: t('spec.coord').toUpperCase(), source: t('spec.source').toUpperCase()
     };
   }
@@ -695,7 +697,6 @@
     if (state.skyB) updateBar('B');
     updateDiff();
     updateSoundState();
-    refreshPackButton();
     if (rerender !== false) renderAll(1);
     syncUrl();
   }
@@ -973,7 +974,19 @@
     download(c, name);
   }
 
-  /* -------------------------------------------------------------- 공유 */
+  /* ------------------------------------------------------------- 공유 */
+
+  /** 저장 이미지 하단 워터마크 — 사이트 주소가 같이 찍혀 바이럴 유입이 된다 */
+  function siteHost() {
+    var base = String(CFG.SITE_URL || '').trim();
+    if (!base && typeof location !== 'undefined') base = location.host || '';
+    return base.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
+
+  function watermarkText() {
+    var host = siteHost();
+    return host ? 'SkyArchive · ' + host : 'SkyArchive';
+  }
 
   function shareUrl() {
     var base = CFG.SITE_URL || (location.origin + location.pathname);
@@ -982,22 +995,25 @@
   }
 
   function urlParams() {
-    var p = new URLSearchParams();
-    p.set('d', state.date);
-    if (state.mode === 'two') p.set('m', '2');
-    if (state.tone !== 'natural') p.set('t', state.tone);
-    function put(prefix, st, sky) {
-      if (!st.city || !sky) return;
-      p.set(prefix + 'la', String(st.city.lat));
-      p.set(prefix + 'lo', String(st.city.lon));
-      p.set(prefix + 'nm', cityLabel(st.city));
-      p.set(prefix + 'ct', countryLabel(st.city));
-      p.set(prefix + 'tz', st.city.tz || 'auto');
-      if (st.hour != null) p.set(prefix + 'h', st.hour.toFixed(2));
+    var pu = window.SkyUrl;
+    if (!pu) return new URLSearchParams();
+    function st(which) {
+      var s = which === 'A' ? state.A : state.B;
+      if (!s.city) return null;
+      return {
+        city: s.city,
+        hour: s.hour,
+        name: cityLabel(s.city),
+        country: countryLabel(s.city)
+      };
     }
-    put('a', state.A, state.skyA);
-    put('b', state.B, state.skyB);
-    return p;
+    return pu.build({
+      date: state.date,
+      mode: state.mode,
+      tone: state.tone,
+      A: st('A'),
+      B: st('B')
+    });
   }
 
   function syncUrl() {
@@ -1063,53 +1079,9 @@
     }, 'image/png');
   }
 
-  /* ------------------------------------------------------------- 패키지 */
-
-  function openPack() {
-    var sky = resolvedSky('A');
-    if (!sky) { toast(t('err.bad_coords')); return; }
-    $('sheet').hidden = false;
-    document.body.style.overflow = 'hidden';
-    var a4 = $('packA4'), lock = $('packLock');
-    a4.width = 1240; a4.height = 1754;
-    SR.drawA4(a4.getContext('2d'), 1240, 1754, sky, { tone: state.tone }, specLabels());
-    lock.width = 1179; lock.height = 2556;
-    SR.drawLock(lock.getContext('2d'), 1179, 2556, sky, { tone: state.tone }, specLabels());
-
-    refreshPackButton();
-  }
-
-  function refreshPackButton() {
-    var url = (CFG.LEMON_SQUEEZY_CHECKOUT_URL || '').trim();
-    var buy = $('packBuy');
-    var note = $('packNote');
-    if (!buy) return;
-    if (url) {
-      buy.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'embed=0';
-      buy.textContent = t('pack.cta');
-      buy.classList.remove('is-demo');
-      if (note) note.textContent = t('pack.noteLive');
-    } else {
-      buy.href = '#';
-      buy.textContent = t('pack.demo');
-      buy.classList.add('is-demo');
-      if (note) note.textContent = t('pack.note');
-    }
-  }
-
   function closeSheets() {
-    $('sheet').hidden = true;
     $('shareSheet').hidden = true;
     document.body.style.overflow = '';
-  }
-
-  function savePreview() {
-    var sky = resolvedSky('A');
-    if (!sky) return;
-    var c = document.createElement('canvas');
-    c.width = 1240; c.height = 1754;
-    SR.drawA4(c.getContext('2d'), 1240, 1754, sky, { tone: state.tone }, specLabels());
-    download(c, posterName('SkyArchive_pack'));
   }
 
   /* --------------------------------------------------- 사진 색 추출 */
@@ -1257,29 +1229,28 @@
   /* --------------------------------------------------------------- 부트 */
 
   function applyUrlState() {
-    var p = new URLSearchParams(location.search);
-    if (!p.get('d')) return false;
-    var d = p.get('d');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
-    state.date = d;
-    if (p.get('m') === '2') state.mode = 'two';
-    var tn = p.get('t');
-    if (tn && (SR.TONES || []).indexOf(tn) >= 0) state.tone = tn;
-    function take(prefix) {
-      var la = p.get(prefix + 'la'), lo = p.get(prefix + 'lo');
-      if (la == null || lo == null) return null;
-      var lat = Number(la), lon = Number(lo);
-      if (!isFinite(lat) || !isFinite(lon)) return null;
-      var nm = p.get(prefix + 'nm') || '';
-      return {
-        city: { chip: matchChip(lat, lon), name: nm, country: p.get(prefix + 'ct') || '', lat: lat, lon: lon, tz: p.get(prefix + 'tz') || 'auto' },
-        hour: p.get(prefix + 'h') == null ? null : Number(p.get(prefix + 'h'))
+    var pu = window.SkyUrl;
+    if (!pu) return false;
+    var u = pu.parse(location.search);
+    if (!u) return false;
+    state.date = u.date;
+    if (u.mode === 'two') state.mode = 'two';
+    if (u.tone && (SR.TONES || []).indexOf(u.tone) >= 0) state.tone = u.tone;
+    [['A', u.A], ['B', u.B]].forEach(function (pair) {
+      var which = pair[0], c = pair[1];
+      if (!c) return;
+      var st = which === 'A' ? state.A : state.B;
+      st.city = {
+        chip: matchChip(c.lat, c.lon),
+        name: c.name,
+        country: c.country,
+        lat: c.lat,
+        lon: c.lon,
+        tz: c.tz
       };
-    }
-    var a = take('a');
-    if (a) { state.A.city = a.city; state.A.hour = a.hour; }
-    var b = take('b');
-    if (b) { state.B.city = b.city; state.B.hour = b.hour; }
+      st.hour = c.hour;
+      st.slot = null;
+    });
     return true;
   }
 
@@ -1405,7 +1376,8 @@
     if ($('cityB')) $('cityB').value = cityLabel(state.B.city);
 
     // 첫 화면: 미리 만들어 둔 아카이브 플레이트로 즉시 그린다
-    function paintHero() {
+    // (폰트를 기다리는 동안 캔버스가 검게 비지 않도록, 일단 낮은 해상도로 먼저 채운다)
+    function paintHero(draft) {
       return fetch('/assets/hero.json', { cache: 'force-cache' })
         .then(function (r) { return r.json(); })
         .then(function (j) {
@@ -1427,19 +1399,21 @@
           }
           markChips('A');
           updateBar('A');
-          renderPlate('A', 1);
+          renderPlate('A', draft ? 0.5 : 1);
           $('stageNote').textContent = stageNoteText();
           return true;
         })
         .catch(function (e) { logErr(e); return false; });
     }
 
+    var heroHold = paintHero(true);
+
     waitFonts().then(function () {
-      paintHero().then(function (ok) {
-        if (!ok) { setBusy('A', true); loadSky('A'); }
+      heroHold.then(function (ok) {
+        if (state.skyA) renderPlate('A', 1);            // 폰트 적용해 한 번 더 선명하게
+        var needA = !state.skyA || fromUrl || restored;  // 요청한 하늘로 다시 확인
+        if (needA && state.A.city) { setBusy('A', true); loadSky('A'); }
         if (state.mode === 'two') { setBusy('B', true); loadSky('B'); }
-        // URL로 들어왔거나 저장된 상태가 있으면 실제 기록으로 다시 확인한다
-        if ((fromUrl || restored) && state.A.city) loadSky('A');
       });
     });
 
@@ -1449,19 +1423,9 @@
     $('btnSound').addEventListener('click', toggleSound);
     $('btnSave').addEventListener('click', saveImage);
     $('btnShare').addEventListener('click', openShare);
-    $('btnPack').addEventListener('click', openPack);
-    $('sheetClose').addEventListener('click', closeSheets);
     $('shareClose').addEventListener('click', closeSheets);
-    $('sheet').addEventListener('click', function (e) { if (e.target && e.target.getAttribute('data-close')) closeSheets(); });
     $('shareSheet').addEventListener('click', function (e) { if (e.target && e.target.getAttribute('data-close')) closeSheets(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheets(); });
-    $('packSave').addEventListener('click', savePreview);
-    $('packBuy').addEventListener('click', function (e) {
-      if (!(CFG.LEMON_SQUEEZY_CHECKOUT_URL || '').trim()) {
-        e.preventDefault();
-        toast(t('pack.soon'));
-      }
-    });
     $('shareCopy').addEventListener('click', function () {
       copyText($('shareCaption').textContent);
       toast(t('share.copied'));
