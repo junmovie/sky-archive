@@ -1617,8 +1617,10 @@
     if (state.mode === 'two') {
       $('figB').hidden = false;
       $('blockB').hidden = false;
+      if ($('noteBField')) $('noteBField').hidden = false;
       $('plates').className = 'plates two';
       syncModeClass();
+      updateSplitSwitch();
       $('modeTwo').className = 'mode-btn is-on';
       $('modeOne').className = 'mode-btn';
       $('modeTwo').setAttribute('aria-pressed', 'true');
