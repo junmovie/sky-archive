@@ -15,16 +15,23 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   })();
 
-  /* 도시 칩 — 언어별 이름을 함께 갖는다 (전 세계 대표 도시 8곳) */
+  /* 도시 칩 — 언어별 이름을 함께 갖는다 (대도시 10 + 하늘 명소 5, 총 15곳 CHIPS 는 /api/cities FALLBACK 과 같은 순서) */
   var CHIPS = [
-    { id: 'seoul', names: { en: 'Seoul', ko: '서울', ja: 'ソウル' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin: { en: 'Seoul', ko: '서울특별시', ja: 'ソウル特別市' }, lat: 37.5665, lon: 126.9780, tz: 'Asia/Seoul' },
-    { id: 'tokyo', names: { en: 'Tokyo', ko: '도쿄', ja: '東京' }, country: { en: 'Japan', ko: '일본', ja: '日本' }, admin: { en: 'Tokyo', ko: '도쿄도', ja: '東京都' }, lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
-    { id: 'newyork', names: { en: 'New York', ko: '뉴욕', ja: 'ニューヨーク' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin: { en: 'New York', ko: '뉴욕주', ja: 'ニューヨーク州' }, lat: 40.7128, lon: -74.0060, tz: 'America/New_York' },
+    { id: 'newyork', names: { en: 'New York', ko: '뉴욕', ja: 'ニューヨーク' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin: { en: 'New York', ko: '뉴욕주', ja: 'ニューヨーク州' }, lat: 40.7128, lon: -74.006, tz: 'America/New_York' },
     { id: 'paris', names: { en: 'Paris', ko: '파리', ja: 'パリ' }, country: { en: 'France', ko: '프랑스', ja: 'フランス' }, admin: { en: 'Île-de-France', ko: '일드프랑스', ja: 'イル・ド・フランス' }, lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
+    { id: 'tokyo', names: { en: 'Tokyo', ko: '도쿄', ja: '東京' }, country: { en: 'Japan', ko: '일본', ja: '日本' }, admin: { en: 'Tokyo', ko: '도쿄도', ja: '東京都' }, lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
     { id: 'london', names: { en: 'London', ko: '런던', ja: 'ロンドン' }, country: { en: 'United Kingdom', ko: '영국', ja: 'イギリス' }, admin: { en: 'England', ko: '잉글랜드', ja: 'イングランド' }, lat: 51.5074, lon: -0.1278, tz: 'Europe/London' },
-    { id: 'rome', names: { en: 'Rome', ko: '로마', ja: 'ローマ' }, country: { en: 'Italy', ko: '이탈리아', ja: 'イタリア' }, admin: { en: 'Lazio', ko: '라치오', ja: 'ラツィオ' }, lat: 41.9028, lon: 12.4964, tz: 'Europe/Rome' },
+    { id: 'seoul', names: { en: 'Seoul', ko: '서울', ja: 'ソウル' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin: { en: 'Seoul', ko: '서울특별시', ja: 'ソウル特別市' }, lat: 37.5665, lon: 126.978, tz: 'Asia/Seoul' },
+    { id: 'hongkong', names: { en: 'Hong Kong', ko: '홍콩', ja: '香港' }, country: { en: 'Hong Kong', ko: '홍콩', ja: '香港' }, admin: { en: 'Hong Kong', ko: '홍콩', ja: '香港' }, lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' },
+    { id: 'losangeles', names: { en: 'Los Angeles', ko: '로스앤젤레스', ja: 'ロサンゼルス' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin: { en: 'California', ko: '캘리포니아', ja: 'カリフォルニア' }, lat: 34.0522, lon: -118.2437, tz: 'America/Los_Angeles' },
     { id: 'sydney', names: { en: 'Sydney', ko: '시드니', ja: 'シドニー' }, country: { en: 'Australia', ko: '호주', ja: 'オーストラリア' }, admin: { en: 'New South Wales', ko: '뉴사우스웨일스', ja: 'ニューサウスウェールズ' }, lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney' },
-    { id: 'reykjavik', names: { en: 'Reykjavik', ko: '레이캬비크', ja: 'レイキャビク' }, country: { en: 'Iceland', ko: '아이슬란드', ja: 'アイスランド' }, admin: { en: 'Capital Region', ko: '수도권', ja: '首都圏' }, lat: 64.1466, lon: -21.9426, tz: 'Atlantic/Reykjavik' }
+    { id: 'rome', names: { en: 'Rome', ko: '로마', ja: 'ローマ' }, country: { en: 'Italy', ko: '이탈리아', ja: 'イタリア' }, admin: { en: 'Lazio', ko: '라치오', ja: 'ラツィオ' }, lat: 41.9028, lon: 12.4964, tz: 'Europe/Rome' },
+    { id: 'singapore', names: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, country: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, admin: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, lat: 1.3521, lon: 103.8198, tz: 'Asia/Singapore' },
+    { id: 'reykjavik', names: { en: 'Reykjavik', ko: '레이캬비크', ja: 'レイキャビク' }, country: { en: 'Iceland', ko: '아이슬란드', ja: 'アイスランド' }, admin: { en: 'Capital Region', ko: '수도권', ja: '首都圏' }, lat: 64.1466, lon: -21.9426, tz: 'Atlantic/Reykjavik' },
+    { id: 'tromso', names: { en: 'Tromsø', ko: '트롬쇠', ja: 'トロムソ' }, country: { en: 'Norway', ko: '노르웨이', ja: 'ノルウェー' }, admin: { en: 'Troms', ko: '트롬스', ja: 'トロムス' }, lat: 69.6492, lon: 18.9553, tz: 'Europe/Oslo' },
+    { id: 'santorini', names: { en: 'Santorini', ko: '산토리니', ja: 'サントリーニ' }, country: { en: 'Greece', ko: '그리스', ja: 'ギリシャ' }, admin: { en: 'South Aegean', ko: '남에게해', ja: '南エーゲ' }, lat: 36.3932, lon: 25.4615, tz: 'Europe/Athens' },
+    { id: 'marrakech', names: { en: 'Marrakech', ko: '마라케시', ja: 'マラケシュ' }, country: { en: 'Morocco', ko: '모로코', ja: 'モロッコ' }, admin: { en: 'Marrakesh-Safi', ko: '마라케시사피', ja: 'マラケシュ＝サフィ' }, lat: 31.6295, lon: -7.9811, tz: 'Africa/Casablanca' },
+    { id: 'uyuni', names: { en: 'Uyuni', ko: '우유니', ja: 'ウユニ' }, country: { en: 'Bolivia', ko: '볼리비아', ja: 'ボリビア' }, admin: { en: 'Potosí', ko: '포토시', ja: 'ポトシ' }, lat: -20.4597, lon: -66.825, tz: 'America/La_Paz' }
   ];
 
   var HERO = {

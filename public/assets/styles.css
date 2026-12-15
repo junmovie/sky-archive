@@ -112,7 +112,8 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 .list .c-meta{font-family:var(--mono);font-size:9.5px;color:var(--mute);letter-spacing:.04em;margin-left:auto;text-align:right}
 .list .c-empty{padding:14px 13px;font-size:13px;color:var(--mute)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.chip{padding:6px 11px;border:1px solid var(--field-line);border-radius:999px;font-size:12.5px;color:var(--mute);transition:.18s;white-space:nowrap}
+.chips::-webkit-scrollbar{display:none}
+.chip{padding:5px 10px;border:1px solid var(--field-line);border-radius:999px;font-size:12px;color:var(--mute);transition:.18s;white-space:nowrap}
 .chip.is-on{border-color:var(--accent);color:var(--ink)}
 .chip:active{transform:scale(.97)}
 .segs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
