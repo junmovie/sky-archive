@@ -1,0 +1,501 @@
+/*!
+ * SkyArchive — 3개 언어 문구 (EN / KO / JA)
+ * 화면에 보이는 모든 글자는 여기 한 곳에서 나온다.
+ * 서버는 데이터만 주고, 이름표는 브라우저가 붙인다.
+ */
+(function (global) {
+  'use strict';
+
+  var DICT = {
+    en: {
+      meta: {
+        title: 'SkyArchive — Atmospheric Sky Reconstruction',
+        desc: 'Look up the actual sky over any place on any day since 1940. Real weather records, reconstructed as a poster you can keep.',
+        lang: 'English'
+      },
+      brand: { tagline: 'Archive of Skies · since 1940' },
+      mode: { one: 'My sky', two: 'Two skies', label: 'View mode' },
+      tool: {
+        sound: 'Ambience', soundOff: 'Off', save: 'Save image', share: 'Share',
+        pack: 'Print pack', packSub: '$7 preview'
+      },
+      panel: { head: 'Draw a sky', range: '1940 — today' },
+      field: {
+        date: 'Date', city: 'Place', slot: 'Time of day', tone: 'Tone',
+        photo: 'Have a photo from that day?', note: 'Caption'
+      },
+      opt: 'optional',
+      btn: { today: 'Today', open: 'Open this sky', close: 'Close' },
+      quick: { today: 'Today', yday: 'Yesterday', year: 'A year ago', decade: '10 years ago' },
+      placeholder: {
+        city: 'City name — Seoul, Paris, Kyoto',
+        note: 'A name or a date to remember',
+        noteB: 'Their name'
+      },
+      city: { empty: 'No match. Try another spelling.', search: 'Searching…' },
+      slot: { dawn: 'Dawn', day: 'Day', sunset: 'Sunset', night: 'Night' },
+      tone: { natural: 'Natural', warm: 'Warm', cool: 'Cool', film: 'Film' },
+      photo: { pick: 'Pull the sky colour from a photo', inUse: 'Using the photo’s sky colour', clear: 'Clear', note: 'While a photo colour is on, the hourly colour shift is paused.' },
+      split: { label: 'Second sky', hint: 'Same day · somewhere else' },
+      stage: {
+        loading: 'Opening the sky…',
+        archive: 'Archive plate · 21 Mar 1974, Seoul',
+        two: 'One day, two skies',
+        fromPhoto: 'FROM PHOTO · pulled from your image'
+      },
+      sound: { on: 'On', unsupported: 'No sound here', sea: 'Sea', rain: 'Rain', wind: 'Wind', night: 'Night' },
+      save: { sub: '9:16 · 1080px', subDuo: 'Two skies · 1080px', done: 'Saved. Check your downloads.', fail: 'Could not build the image. Try again in a moment.' },
+      share: {
+        title: 'Share this sky', kicker: 'For X / Instagram',
+        tpl: 'The sky over {city} on {date}, {hour} — {weather}. {high} / {low}.',
+        copy: 'Copy caption', copied: 'Caption copied — paste it into your post.',
+        open: 'Post on X', download: 'Download image',
+        hint: 'The link opens the exact same sky for anyone.'
+      },
+      pack: {
+        kicker: 'Print pack preview', title: 'High-res print PDF + phone wallpaper',
+        price: '$7', per: 'one-time · no watermark',
+        a4: 'A4 print · 300dpi', lock: 'Lock screen',
+        note: 'This is a preview sheet. The two images above are the real print and lock-screen artwork without the watermark. Checkout is not connected yet.',
+        noteLive: 'You get the 300dpi PDF, a 1179×2556 lock screen and a 4K desktop wallpaper, without a watermark.',
+        cta: 'Get the pack — $7', demo: 'Coming soon',
+        save: 'Save preview PNG', notify: 'Tell me when it launches',
+        soon: 'Checkout opens shortly. The preview is free to save.',
+        sold: 'Opening checkout…'
+      },
+      footer: { data: 'Weather data by Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — today' },
+      diff: { cloud: 'Cloud', precip: 'Rain' },
+      spec: {
+        high: 'HIGH', low: 'LOW', cloud: 'CLOUD', precip: 'PRECIP', wind: 'WIND',
+        sun: 'SUNRISE / SUNSET', coord: 'COORD', source: 'SOURCE'
+      },
+      source: { archive: 'ERA5 archive', forecast: 'ICON forecast' },
+      sun: { rise: 'Sunrise', set: 'Sunset', day: 'Daylight', h: 'h', m: 'm' },
+      err: {
+        date_required: 'Pick a date first.',
+        bad_date: 'That date does not look right.',
+        bad_calendar_date: 'That date does not exist.',
+        date_too_early: 'The record starts on 1 January 1940.',
+        date_in_future: 'Tomorrow’s sky has not been written yet.',
+        bad_coords: 'Pick a place first.',
+        coords_range: 'Those coordinates are out of range.',
+        bad_hour: 'That hour is out of range.',
+        upstream_failed: 'Could not reach the weather archive. Try again in a moment.',
+        network: 'You seem to be offline.',
+        generic: 'Something went wrong. Try again.'
+      },
+      wmo: {
+        0: 'Clear sky', 1: 'Mainly clear', 2: 'Partly cloudy', 3: 'Overcast',
+        45: 'Fog', 48: 'Rime fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Dense drizzle',
+        56: 'Freezing drizzle', 57: 'Freezing drizzle', 61: 'Light rain', 63: 'Rain',
+        65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain', 71: 'Light snow',
+        73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Light showers', 81: 'Showers',
+        82: 'Violent showers', 85: 'Snow showers', 86: 'Heavy snow showers',
+        95: 'Thunderstorm', 96: 'Thunderstorm with hail', 99: 'Thunderstorm with hail'
+      },
+      family: { clear: 'Clear', partly: 'Partly cloudy', cloud: 'Cloud', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Storm' },
+      quotes: {
+        clear: [
+          'No cloud, no noise. Just the sky, doing what it has always done.',
+          'Blue enough to forget the hour.',
+          'Some skies are remembered for no reason at all.',
+          'Under a sky like this, small things get smaller.',
+          'The light arrives slowly here, and then all at once.'
+        ],
+        partly: [
+          'Light stayed where the clouds had passed.',
+          'Half smiling, half thinking.',
+          'Sunlight between the clouds, exactly where you needed it.',
+          'Not perfect, and better for it.',
+          'A sky that keeps a little of itself hidden.'
+        ],
+        cloud: [
+          'A grey sky is a good day to think.',
+          'The light is gone; the warmth is not.',
+          'Clouds make the world a little lower.',
+          'Nothing to look at, and still you look.',
+          'The sun is up there. That is enough for today.'
+        ],
+        fog: [
+          'In fog you only see what is near. That is enough.',
+          'The world, half transparent.',
+          'Everything far away can wait.',
+          'Fog lifts on its own schedule.',
+          'The edges of things went soft.'
+        ],
+        rain: [
+          'Rain is the oldest story the sky tells.',
+          'The sound outside got a little louder.',
+          'Wet ground, and that smell that never leaves.',
+          'A day that makes indoors feel like indoors.',
+          'The sky is pouring, quietly.'
+        ],
+        snow: [
+          'Snow makes no sound, so it stays longer.',
+          'The world went quiet for a moment.',
+          'Spring was standing at the far end of the cold.',
+          'The sky came down and sat with us.',
+          'Footprints disappear. That is why they stay.'
+        ],
+        storm: [
+          'Thunder is the lowest sound the sky can make.',
+          'The world takes one deep breath.',
+          'Nobody remembers where the lightning went.',
+          'The storm passes; only the wet air stays.',
+          'Even a frightening sky ends.'
+        ]
+      }
+    },
+
+    ko: {
+      meta: {
+        title: 'SkyArchive — 그날 그곳의 하늘을 다시 꺼내다',
+        desc: '1940년부터 오늘까지, 어느 곳 어느 날의 실제 하늘을 꺼내 봅니다. 실제 기상 기록으로 그린 포스터.',
+        lang: '한국어'
+      },
+      brand: { tagline: '하늘 기록관 · 1940년부터' },
+      mode: { one: '내 하늘', two: '우리의 하늘', label: '보기 방식' },
+      tool: {
+        sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유',
+        pack: '패키지', packSub: '$7 미리보기'
+      },
+      panel: { head: '새 하늘 꺼내기', range: '1940 — 오늘' },
+      field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', photo: '그날 찍은 사진이 있다면', note: '문구' },
+      opt: '선택',
+      btn: { today: '오늘', open: '이 하늘 열기', close: '닫기' },
+      quick: { today: '오늘', yday: '어제', year: '1년 전', decade: '10년 전' },
+      placeholder: { city: '도시 이름 — 여수, Paris, 京都', note: '이름이나 기념일을 남겨보세요', noteB: '그 사람의 이름' },
+      city: { empty: '검색 결과가 없습니다. 다른 이름으로 시도해 보세요.', search: '찾는 중…' },
+      slot: { dawn: '새벽', day: '낮', sunset: '노을', night: '밤' },
+      tone: { natural: '원본', warm: '따뜻하게', cool: '서늘하게', film: '필름' },
+      photo: { pick: '사진에서 하늘 색 추출', inUse: '사진 속 하늘 색 사용 중', clear: '해제', note: '사진 색을 쓰는 동안에는 시간대 색 변화가 적용되지 않습니다.' },
+      split: { label: '두 번째 하늘', hint: '같은 날 · 다른 곳' },
+      stage: {
+        loading: '하늘을 꺼내는 중…',
+        archive: '아카이브 플레이트 · 1974. 03. 21 서울',
+        two: '같은 날, 두 곳의 하늘',
+        fromPhoto: 'FROM PHOTO · 사진에서 추출'
+      },
+      sound: { on: '켜짐', unsupported: '소리 없음', sea: '파도', rain: '빗소리', wind: '바람', night: '밤' },
+      save: { sub: '9:16 · 1080', subDuo: '두 하늘 · 1080', done: '이미지를 저장했어요.', fail: '이미지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.' },
+      share: {
+        title: '이 하늘 공유하기', kicker: 'X / 인스타그램용',
+        tpl: '{date} {hour}, {city}의 하늘 — {weather}. {high} / {low}.',
+        copy: '문구 복사', copied: '문구를 복사했어요. 붙여넣기만 하면 됩니다.',
+        open: 'X에 올리기', download: '이미지 내려받기',
+        hint: '링크를 누르면 누구에게나 똑같은 하늘이 열립니다.'
+      },
+      pack: {
+        kicker: '패키지 미리보기', title: '고화질 인쇄용 PDF + 폰 배경화면',
+        price: '$7', per: '한 번 결제 · 워터마크 없음',
+        a4: 'A4 인쇄용 · 300dpi', lock: '잠금화면 배경',
+        note: '결제 연동 전 데모입니다. 위 미리보기는 워터마크를 뺀 실제 인쇄·잠금화면 시안이고, 결제와 파일 전송은 아직 연결되어 있지 않습니다.',
+        noteLive: '300dpi 인쇄용 PDF, 1179×2556 잠금화면, 4K 데스크톱 배경화면을 워터마크 없이 받습니다.',
+        cta: '패키지 구매 — $7', demo: '곧 열립니다',
+        save: '미리보기 PNG 저장', notify: '출시되면 알려줘',
+        soon: '결제는 곧 열립니다. 미리보기는 지금 저장할 수 있어요.',
+        sold: '결제 페이지를 여는 중…'
+      },
+      footer: { data: '기상 기록 Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — 오늘' },
+      diff: { cloud: '운량', precip: '강수' },
+      spec: {
+        high: '최고기온', low: '최저기온', cloud: '운량', precip: '강수량', wind: '최대풍속',
+        sun: '일출 / 일몰', coord: '좌표', source: '기록 출처'
+      },
+      source: { archive: 'ERA5 아카이브', forecast: 'ICON 예보' },
+      sun: { rise: '일출', set: '일몰', day: '낮 길이', h: '시간', m: '분' },
+      err: {
+        date_required: '날짜를 먼저 골라 주세요.',
+        bad_date: '날짜 형식이 맞지 않습니다.',
+        bad_calendar_date: '존재하지 않는 날짜입니다.',
+        date_too_early: '1940년 1월 1일 이후 날짜만 열 수 있습니다.',
+        date_in_future: '아직 오지 않은 날의 하늘은 기록에 없습니다.',
+        bad_coords: '도시를 먼저 골라 주세요.',
+        coords_range: '좌표 범위를 벗어났습니다.',
+        bad_hour: '시각 범위를 벗어났습니다.',
+        upstream_failed: '기상 기록을 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+        network: '연결이 끊긴 것 같아요.',
+        generic: '문제가 생겼어요. 다시 시도해 주세요.'
+      },
+      wmo: {
+        0: '맑음', 1: '대체로 맑음', 2: '구름 조금', 3: '흐림', 45: '안개', 48: '서리 안개',
+        51: '약한 이슬비', 53: '이슬비', 55: '진한 이슬비', 56: '어는 이슬비', 57: '어는 이슬비',
+        61: '약한 비', 63: '비', 65: '강한 비', 66: '어는 비', 67: '어는 비',
+        71: '약한 눈', 73: '눈', 75: '강한 눈', 77: '싸락눈',
+        80: '약한 소나기', 81: '소나기', 82: '강한 소나기', 85: '눈 소나기', 86: '강한 눈 소나기',
+        95: '천둥번개', 96: '우박 동반 천둥번개', 99: '우박 동반 천둥번개'
+      },
+      family: { clear: '맑음', partly: '구름 조금', cloud: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '폭풍' },
+      quotes: {
+        clear: [
+          '{t}의 하늘은 아무 말도 하지 않는다. 그래서 더 많은 말을 한다.',
+          '구름 한 점 없는 {t}, 마음까지 환해진다.',
+          '이런 날의 하늘은 오래 기억된다. 이유는 없어도.',
+          '파란 하늘 아래 서면 작은 일들이 작아진다.',
+          '{t}의 빛은 천천히, 그러나 확실하게 온다.'
+        ],
+        partly: [
+          '구름이 지나간 자리에 빛이 남았다.',
+          '{t}의 하늘은 반쯤 웃고 있다.',
+          '흐린 듯 맑은 하늘. 오늘의 기분과 닮았다.',
+          '구름 사이로 새어 든 햇살 한 줌.',
+          '완벽하지 않아서 더 좋은 {t}.'
+        ],
+        cloud: [
+          '회색 하늘은 생각하기 좋은 날이다.',
+          '{t}, 구름이 세상을 조금 낮게 덮었다.',
+          '빛은 없어도 온도는 남아 있다.',
+          '흐린 날의 하늘은 천천히 흐른다.',
+          '구름 뒤에도 해는 있다. 오늘은 그걸로 충분하다.'
+        ],
+        fog: [
+          '안개 속에서는 가까운 것만 보인다. 그것도 괜찮다.',
+          '{t}, 세상이 반투명해졌다.',
+          '멀리 있는 건 잠시 잊어도 되는 날.',
+          '안개는 천천히 걷힌다. 서두르지 않아도.',
+          '경계가 흐려진 {t}의 공기.'
+        ],
+        rain: [
+          '비는 하늘의 가장 오래된 이야기다.',
+          '{t}, 창밖의 소리가 조금 커졌다.',
+          '젖은 땅에서 올라오는 냄새는 늘 그 자리에 있다.',
+          '비 오는 날은 집이 더 집처럼 느껴진다.',
+          '하늘은 지금, 조용히 쏟아내는 중이다.'
+        ],
+        snow: [
+          '{t}의 눈은 소리가 없다. 그래서 더 오래 남는다.',
+          '눈발이 흩날린 {t}, 세상이 잠깐 조용해졌다.',
+          '차가운 공기 끝에서 봄이 서 있었다.',
+          '하늘이 내려와 앉은 듯한 {t}.',
+          '발자국이 곧 지워진다. 그래서 더 오래 남는다.'
+        ],
+        storm: [
+          '천둥은 하늘이 내는 가장 낮은 소리다.',
+          '{t}, 세상이 한 번 크게 숨을 들이쉰다.',
+          '번개가 지나간 자리를 기억하는 사람은 없다.',
+          '폭풍은 지나가고 습도만 남는다.',
+          '무서운 하늘도 결국은 지나간다.'
+        ]
+      }
+    },
+
+    ja: {
+      meta: {
+        title: 'SkyArchive — あの日の空を、もう一度。',
+        desc: '1940年から今日まで、世界中の任意の場所と日の実際の空を引き出します。実際の気象記録から描くポスター。',
+        lang: '日本語'
+      },
+      brand: { tagline: '空の記録館 · 1940年から' },
+      mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
+      tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有', pack: 'プリント', packSub: '$7 プレビュー' },
+      panel: { head: '空を引き出す', range: '1940 — 今日' },
+      field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', photo: 'その日の写真があれば', note: 'ひとこと' },
+      opt: '任意',
+      btn: { today: '今日', open: 'この空をひらく', close: '閉じる' },
+      quick: { today: '今日', yday: '昨日', year: '1年前', decade: '10年前' },
+      placeholder: { city: '都市名 — ソウル、Paris、京都', note: '名前や記念日を残せます', noteB: 'その人の名前' },
+      city: { empty: '見つかりません。別の名前で試してください。', search: '検索中…' },
+      slot: { dawn: '夜明け', day: '昼', sunset: '夕暮れ', night: '夜' },
+      tone: { natural: 'オリジナル', warm: '暖かく', cool: '涼しく', film: 'フィルム' },
+      photo: { pick: '写真から空の色を取り出す', inUse: '写真の空の色を使用中', clear: '解除', note: '写真の色を使っている間は、時間帯による色の変化は止まります。' },
+      split: { label: 'ふたつ目の空', hint: '同じ日 · 別の場所' },
+      stage: {
+        loading: '空をひらいています…',
+        archive: 'アーカイブプレート · 1974. 03. 21 ソウル',
+        two: '同じ日、二つの空',
+        fromPhoto: 'FROM PHOTO · 写真から抽出'
+      },
+      sound: { on: 'オン', unsupported: '音が出ません', sea: '波', rain: '雨音', wind: '風', night: '夜' },
+      save: { sub: '9:16 · 1080', subDuo: '二つの空 · 1080', done: '画像を保存しました。', fail: '画像を作れませんでした。少し後でもう一度お試しください。' },
+      share: {
+        title: 'この空を共有', kicker: 'X / Instagram 用',
+        tpl: '{date} {hour}、{city}の空 — {weather}。{high} / {low}。',
+        copy: '文面をコピー', copied: 'コピーしました。貼り付けるだけです。',
+        open: 'Xに投稿', download: '画像をダウンロード',
+        hint: 'リンクを開くと、誰にでも同じ空がひらきます。'
+      },
+      pack: {
+        kicker: 'プリントパック', title: '高画質プリントPDF + スマホ壁紙',
+        price: '$7', per: '一度だけ · 透かしなし',
+        a4: 'A4プリント · 300dpi', lock: 'ロック画面',
+        note: 'これはプレビューです。上の2枚は透かしを外した実際のプリント・ロック画面の図で、決済とファイル送信はまだつながっていません。',
+        noteLive: '300dpiのプリントPDF、1179×2556のロック画面、4Kデスクトップ壁紙を透かしなしでお届けします。',
+        cta: 'パックを購入 — $7', demo: 'まもなく公開',
+        save: 'プレビューPNGを保存', notify: '公開したら知らせる',
+        soon: '決済はまもなく公開します。プレビューは今すぐ保存できます。',
+        sold: '決済ページを開いています…'
+      },
+      footer: { data: '気象データ: Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — 今日' },
+      diff: { cloud: '雲量', precip: '降水' },
+      spec: {
+        high: '最高気温', low: '最低気温', cloud: '雲量', precip: '降水量', wind: '最大風速',
+        sun: '日の出 / 日の入', coord: '座標', source: 'データ'
+      },
+      source: { archive: 'ERA5 アーカイブ', forecast: 'ICON 予報' },
+      sun: { rise: '日の出', set: '日の入', day: '昼の長さ', h: '時間', m: '分' },
+      err: {
+        date_required: '日付を選んでください。',
+        bad_date: '日付の形式が正しくありません。',
+        bad_calendar_date: '存在しない日付です。',
+        date_too_early: '1940年1月1日以降の日付だけひらけます。',
+        date_in_future: 'まだ来ていない日の空は記録にありません。',
+        bad_coords: '場所を選んでください。',
+        coords_range: '座標が範囲外です。',
+        bad_hour: '時刻が範囲外です。',
+        upstream_failed: '気象記録を読み込めませんでした。少し後でもう一度お試しください。',
+        network: 'オフラインのようです。',
+        generic: '問題が発生しました。もう一度お試しください。'
+      },
+      wmo: {
+        0: '快晴', 1: '晴れ', 2: '晴れ時々曇り', 3: '曇り', 45: '霧', 48: '着氷性の霧',
+        51: '弱い霧雨', 53: '霧雨', 55: '濃い霧雨', 56: '着氷性の霧雨', 57: '着氷性の霧雨',
+        61: '弱い雨', 63: '雨', 65: '強い雨', 66: '着氷性の雨', 67: '着氷性の雨',
+        71: '弱い雪', 73: '雪', 75: '強い雪', 77: '霧雪',
+        80: '弱いにわか雨', 81: 'にわか雨', 82: '激しいにわか雨', 85: 'にわか雪', 86: '強いにわか雪',
+        95: '雷雨', 96: '雹を伴う雷雨', 99: '雹を伴う雷雨'
+      },
+      family: { clear: '快晴', partly: '晴れ時々曇り', cloud: '曇り', fog: '霧', rain: '雨', snow: '雪', storm: '嵐' },
+      quotes: {
+        clear: [
+          '雲ひとつない空は、何も語らない。だからこそ、すべてを語る。',
+          '青すぎて、時間を忘れる。',
+          '理由もなく、ずっと覚えている空がある。',
+          'こんな空の下では、小さなことがもっと小さくなる。',
+          '光はゆっくり来て、それから一気に満ちる。'
+        ],
+        partly: [
+          '雲が通り過ぎたあとに、光が残った。',
+          '半分笑って、半分考えている空。',
+          '雲のあいだから、ちょうど必要なだけの日差し。',
+          '完璧じゃないから、いい。',
+          '少しだけ、隠しごとをしている空。'
+        ],
+        cloud: [
+          '灰色の空は、考えるのにいい日だ。',
+          '光はない。でも温度は残っている。',
+          '雲は世界を少し低くする。',
+          '見るものは何もない。それでも見てしまう。',
+          '雲の向こうに太陽はある。今日はそれで十分。'
+        ],
+        fog: [
+          '霧の中では、近くのものだけが見える。それでいい。',
+          '世界が半透明になった。',
+          '遠くのことは、しばらく忘れていい。',
+          '霧はゆっくり晴れる。急がなくていい。',
+          'ものの輪郭が、やわらかくなった。'
+        ],
+        rain: [
+          '雨は、空が語るいちばん古い物語だ。',
+          '窓の外の音が、少しだけ大きくなった。',
+          '濡れた地面のにおいは、いつもそこにある。',
+          '雨の日は、家がもっと家らしくなる。',
+          '空は今、静かに降りつづけている。'
+        ],
+        snow: [
+          '雪は音を立てない。だから、長く残る。',
+          '世界が一瞬、静かになった。',
+          '冷たい空気の向こうに、春が立っていた。',
+          '空が降りてきて、座ったみたいだ。',
+          '足あとはすぐ消える。だから長く残る。'
+        ],
+        storm: [
+          '雷は、空が出すいちばん低い音だ。',
+          '世界が一度、大きく息を吸った。',
+          '稲妻がどこへ消えたか、覚えている人はいない。',
+          '嵐は過ぎ、湿った空気だけが残る。',
+          '怖い空も、いつかは終わる。'
+        ]
+      }
+    }
+  };
+
+  var LANGS = ['en', 'ko', 'ja'];
+
+  function get(lang, key) {
+    var table = DICT[lang] || DICT.en;
+    var parts = key.split('.');
+    var cur = table;
+    for (var i = 0; i < parts.length; i++) {
+      if (cur == null) return undefined;
+      cur = cur[parts[i]];
+    }
+    if (cur === undefined) {
+      cur = DICT.en;
+      for (var j = 0; j < parts.length; j++) {
+        if (cur == null) return key;
+        cur = cur[parts[j]];
+      }
+    }
+    return cur === undefined ? key : cur;
+  }
+
+  function t(lang, key, vars) {
+    var v = get(lang, key);
+    if (typeof v !== 'string') return v;
+    if (vars) {
+      v = v.replace(/\{(\w+)\}/g, function (m, k) {
+        return vars[k] !== undefined ? String(vars[k]) : m;
+      });
+    }
+    return v;
+  }
+
+  function detect() {
+    var cands = [];
+    try {
+      if (navigator.languages && navigator.languages.length) cands = cands.concat(navigator.languages);
+      if (navigator.language) cands.push(navigator.language);
+    } catch (e) { /* noop */ }
+    for (var i = 0; i < cands.length; i++) {
+      var tag = String(cands[i] || '').toLowerCase();
+      if (tag.indexOf('ko') === 0) return 'ko';
+      if (tag.indexOf('ja') === 0) return 'ja';
+      if (tag.indexOf('en') === 0) return 'en';
+    }
+    return 'en';
+  }
+
+  /** data-i18n / data-i18n-ph / data-i18n-aria / data-i18n-title 를 화면에 채운다 */
+  function apply(root, lang) {
+    var scope = root || document;
+    var nodes = scope.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < nodes.length; i++) {
+      var v = t(lang, nodes[i].getAttribute('data-i18n'));
+      if (typeof v === 'string') nodes[i].textContent = v;
+    }
+    var ph = scope.querySelectorAll('[data-i18n-ph]');
+    for (var p = 0; p < ph.length; p++) {
+      var pv = t(lang, ph[p].getAttribute('data-i18n-ph'));
+      if (typeof pv === 'string') ph[p].setAttribute('placeholder', pv);
+    }
+    var ar = scope.querySelectorAll('[data-i18n-aria]');
+    for (var a = 0; a < ar.length; a++) {
+      var av = t(lang, ar[a].getAttribute('data-i18n-aria'));
+      if (typeof av === 'string') ar[a].setAttribute('aria-label', av);
+    }
+    var ti = scope.querySelectorAll('[data-i18n-title]');
+    for (var q = 0; q < ti.length; q++) {
+      var tv = t(lang, ti[q].getAttribute('data-i18n-title'));
+      if (typeof tv === 'string') ti[q].setAttribute('title', tv);
+    }
+  }
+
+  global.SkyI18n = {
+    LANGS: LANGS,
+    DICT: DICT,
+    t: t,
+    get: get,
+    detect: detect,
+    apply: apply,
+    quote: function (lang, family, index) {
+      var arr = get(lang, 'quotes.' + family) || get(lang, 'quotes.clear');
+      if (!arr || !arr.length) return '';
+      return arr[((index | 0) % arr.length + arr.length) % arr.length];
+    },
+    weather: function (lang, code, family) {
+      var v = get(lang, 'wmo.' + code);
+      if (typeof v === 'string' && v) return v;
+      return t(lang, 'family.' + (family || 'cloud'));
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

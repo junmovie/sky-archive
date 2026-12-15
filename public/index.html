@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0A0B0D">
+<title>SkyArchive — Atmospheric Sky Reconstruction</title>
+<meta name="description" content="Look up the actual sky over any place on any day since 1940. Real weather records, reconstructed as a poster you can keep.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SkyArchive">
+<meta property="og:title" content="SkyArchive — Atmospheric Sky Reconstruction">
+<meta property="og:description" content="Any place. Any day since 1940. Reconstructed from real weather records.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SkyArchive — Atmospheric Sky Reconstruction">
+<meta name="twitter:description" content="Any place. Any day since 1940. Reconstructed from real weather records.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+KR:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/styles.css">
+<script>
+  // 언어는 화면이 그려지기 전에 정한다 (깜빡임 방지)
+  (function(){try{var s=localStorage.getItem('sa.lang');var l=s||navigator.language||'en';l=String(l).toLowerCase();
+  document.documentElement.lang=l.indexOf('ko')===0?'ko':l.indexOf('ja')===0?'ja':'en';}catch(e){}})();
+</script>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="wordmark">SkyArchive</div>
+      <div class="tagline" data-i18n="brand.tagline">Archive of Skies · since 1940</div>
+    </div>
+    <div class="head-right">
+      <div class="langs" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" data-lang="ko">KO</button>
+        <button type="button" class="lang-btn" data-lang="ja">JA</button>
+      </div>
+      <div class="modes" role="group" data-i18n-aria="mode.label">
+        <button type="button" class="mode-btn is-on" id="modeOne" aria-pressed="true">
+          <span data-i18n="mode.one">My sky</span><span class="n">1</span>
+        </button>
+        <button type="button" class="mode-btn" id="modeTwo" aria-pressed="false">
+          <span data-i18n="mode.two">Two skies</span><span class="n">2</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <div class="plates" id="plates">
+        <figure class="plate" id="figA">
+          <canvas id="plateA" class="plate-canvas" width="1080" height="1920" role="img" data-i18n-aria="mode.one"></canvas>
+        </figure>
+        <figure class="plate" id="figB" hidden>
+          <canvas id="plateB" class="plate-canvas" width="1080" height="1920" role="img" data-i18n-aria="mode.two"></canvas>
+        </figure>
+      </div>
+      <div class="stage-note" id="stageNote"></div>
+      <div class="diff" id="diff" hidden></div>
+    </section>
+
+    <section class="tools">
+      <button type="button" class="tool" id="btnSound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3l4.5 3.5v-12L7 9.5H4z"/><path d="M15.5 9a4.5 4.5 0 010 6"/><path d="M18.2 6.4a8.2 8.2 0 010 11.2"/></svg>
+        <span class="t-label" data-i18n="tool.sound">Ambience</span>
+        <span class="t-sub" id="soundSub" data-i18n="tool.soundOff">Off</span>
+      </button>
+      <button type="button" class="tool" id="btnSave">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>
+        <span class="t-label" data-i18n="tool.save">Save image</span>
+        <span class="t-sub" id="saveSub" data-i18n="save.sub">9:16 · 1080px</span>
+      </button>
+      <button type="button" class="tool" id="btnShare">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5v-12"/><path d="M8.2 7.3L12 3.5l3.8 3.8"/><path d="M5.5 13.5v5A1.5 1.5 0 007 20h10a1.5 1.5 0 001.5-1.5v-5"/></svg>
+        <span class="t-label" data-i18n="tool.share">Share</span>
+        <span class="t-sub">X · Insta</span>
+      </button>
+      <button type="button" class="tool tool-buy" id="btnPack">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.6l8.5-4.1"/><path d="M12 11.6v8.9"/></svg>
+        <span class="t-label" data-i18n="tool.pack">Print pack</span>
+        <span class="t-sub" data-i18n="tool.packSub">$7 preview</span>
+      </button>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="label" data-i18n="panel.head">Draw a sky</span>
+        <span class="hint" id="formHint">1940 — today</span>
+      </div>
+      <form id="form" autocomplete="off" novalidate>
+        <div class="field">
+          <label class="flabel" for="dateA" data-i18n="field.date">Date</label>
+          <div class="row">
+            <input class="input" type="date" id="dateA" min="1940-01-01">
+            <button type="button" class="mini" id="btnToday" data-i18n="btn.today">Today</button>
+          </div>
+          <div class="chips" id="quickDates"></div>
+        </div>
+
+        <div class="field">
+          <label class="flabel" for="cityA" data-i18n="field.city">Place</label>
+          <div class="city-wrap">
+            <input class="input" id="cityA" placeholder="City name" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-ph="placeholder.city">
+            <div class="list" id="listA" hidden role="listbox"></div>
+          </div>
+          <div class="chips" id="chipsA"></div>
+        </div>
+
+        <div class="field">
+          <div class="flabel-row">
+            <span class="flabel" data-i18n="field.slot">Time of day</span>
+            <span class="time-now mono" id="hourLabelA">12:00</span>
+          </div>
+          <div class="segs" id="slotA"></div>
+          <div class="skybar" id="skybarA">
+            <div class="skybar-fill tinted" id="barFillA"></div>
+            <div class="skybar-ticks" id="barTicksA"></div>
+            <div class="skybar-now" id="barNowA"><i></i></div>
+            <input type="range" id="hourA" min="0" max="1439" step="1" value="720" data-i18n-aria="field.slot">
+          </div>
+          <div class="skybar-scale mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+          <div class="sunline" id="sunlineA"></div>
+        </div>
+
+        <div class="field">
+          <span class="flabel"><span data-i18n="field.tone">Tone</span></span>
+          <div class="tones" id="tones"></div>
+        </div>
+
+        <div class="field">
+          <span class="flabel"><span data-i18n="field.photo">Have a photo from that day?</span> <span class="opt" data-i18n="opt">optional</span></span>
+          <div class="photo-pick" id="photoPick">
+            <button type="button" class="photo-btn" id="btnPhoto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10.5" r="1.4"/><path d="M4 17l4.5-4.5 3 3L15 12l5 5"/></svg>
+              <span data-i18n="photo.pick">Pull the sky colour from a photo</span>
+            </button>
+            <input type="file" id="photoInput" accept="image/*" class="photo-input" aria-label="Photo">
+          </div>
+          <div class="photo-on" id="photoOn" hidden>
+            <img id="photoThumb" alt="">
+            <div class="photo-info">
+              <div class="sw" id="photoSwatches"></div>
+              <div class="small mono" data-i18n="photo.inUse">Using the photo’s sky colour</div>
+            </div>
+            <button type="button" class="mini" id="photoClear" data-i18n="photo.clear">Clear</button>
+          </div>
+          <div class="skybar-note" id="photoNote" data-i18n="photo.note" hidden></div>
+        </div>
+
+        <div class="field">
+          <label class="flabel" for="noteA"><span data-i18n="field.note">Caption</span> <span class="opt" data-i18n="opt">optional</span></label>
+          <input class="input" id="noteA" maxlength="24" placeholder="A name or a date" data-i18n-ph="placeholder.note">
+        </div>
+
+        <div id="blockB" hidden>
+          <div class="split-lab">
+            <span class="label" data-i18n="split.label">Second sky</span><span class="rule"></span>
+            <span class="hint" data-i18n="split.hint">Same day · somewhere else</span>
+          </div>
+          <div class="field">
+            <label class="flabel" for="cityB" data-i18n="field.city">Place</label>
+            <div class="city-wrap">
+              <input class="input" id="cityB" placeholder="City name" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-ph="placeholder.city">
+              <div class="list" id="listB" hidden role="listbox"></div>
+            </div>
+            <div class="chips" id="chipsB"></div>
+          </div>
+          <div class="field">
+            <div class="flabel-row">
+              <span class="flabel" data-i18n="field.slot">Time of day</span>
+              <span class="time-now mono" id="hourLabelB">12:00</span>
+            </div>
+            <div class="segs" id="slotB"></div>
+            <div class="skybar" id="skybarB">
+              <div class="skybar-fill tinted" id="barFillB"></div>
+              <div class="skybar-ticks" id="barTicksB"></div>
+              <div class="skybar-now" id="barNowB"><i></i></div>
+              <input type="range" id="hourB" min="0" max="1439" step="1" value="720" data-i18n-aria="field.slot">
+            </div>
+            <div class="skybar-scale mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+            <div class="sunline" id="sunlineB"></div>
+          </div>
+          <div class="field">
+            <label class="flabel" for="noteB"><span data-i18n="field.note">Caption</span> <span class="opt" data-i18n="opt">optional</span></label>
+            <input class="input" id="noteB" maxlength="24" placeholder="Their name" data-i18n-ph="placeholder.noteB">
+          </div>
+        </div>
+
+        <button class="go" id="btnGo" type="submit" data-i18n="btn.open">Open this sky</button>
+      </form>
+    </section>
+
+    <footer>
+      <span><span data-i18n="footer.data">Weather data by Open-Meteo (ERA5 · CC BY 4.0)</span></span>
+      <span data-i18n="footer.era">ERA5 1940 — today</span>
+    </footer>
+  </main>
+</div>
+
+<!-- 패키지 시트 -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button type="button" class="sheet-x" id="sheetClose" aria-label="Close" data-i18n-aria="btn.close">✕</button>
+    <div class="sheet-kicker" data-i18n="pack.kicker">Print pack preview</div>
+    <h2 class="sheet-title" id="sheetTitle" data-i18n="pack.title">High-res print PDF + phone wallpaper</h2>
+    <div class="sheet-price"><span data-i18n="pack.price">$7</span> <span data-i18n="pack.per">one-time · no watermark</span></div>
+    <div class="sheet-previews">
+      <figure><canvas id="packA4" width="1240" height="1754"></canvas><figcaption data-i18n="pack.a4">A4 print · 300dpi</figcaption></figure>
+      <figure><canvas id="packLock" width="1179" height="2556"></canvas><figcaption data-i18n="pack.lock">Lock screen</figcaption></figure>
+    </div>
+    <p class="sheet-note" id="packNote" data-i18n="pack.note">This is a preview sheet.</p>
+    <div class="sheet-acts">
+      <button type="button" class="btn-ghost" id="packSave" data-i18n="pack.save">Save preview PNG</button>
+      <a class="btn-ghost btn-buy" id="packBuy" href="#" target="_blank" rel="noopener" data-i18n="pack.demo">Coming soon</a>
+    </div>
+  </div>
+</div>
+
+<!-- 공유 시트 -->
+<div class="sheet" id="shareSheet" hidden>
+  <div class="sheet-bg" data-close="1"></div>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+    <button type="button" class="sheet-x" id="shareClose" aria-label="Close">✕</button>
+    <div class="sheet-kicker" data-i18n="share.kicker">For X / Instagram</div>
+    <h2 class="sheet-title" id="shareTitle" data-i18n="share.title">Share this sky</h2>
+    <p class="share-caption" id="shareCaption"></p>
+    <p class="sheet-note" data-i18n="share.hint">The link opens the exact same sky for anyone.</p>
+    <div class="sheet-acts">
+      <button type="button" class="btn-ghost" id="shareCopy" data-i18n="share.copy">Copy caption</button>
+      <a class="btn-ghost" id="shareX" href="#" target="_blank" rel="noopener" data-i18n="share.open">Post on X</a>
+    </div>
+    <div class="sheet-acts" style="margin-top:8px">
+      <button type="button" class="btn-ghost" id="shareDownload" data-i18n="share.download">Download image</button>
+      <button type="button" class="btn-ghost" id="shareImage" hidden>Share image</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/assets/config.js"></script>
+<script src="/assets/i18n.js"></script>
+<script src="/assets/render.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

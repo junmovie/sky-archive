@@ -1,0 +1,16 @@
+{
+  "name": "sky-archive-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SkyArchive — any place, any day since 1940, reconstructed from real weather records.",
+  "engines": {
+    "node": "20.x"
+  },
+  "scripts": {
+    "check": "node --check api/sky.js && node --check api/cities.js && node --check lib/engine.js && node --check lib/openmeteo.js && node --check lib/http.js && node --check public/assets/app.js && node --check public/assets/render.js && node --check public/assets/i18n.js && node --check public/assets/config.js",
+    "test": "node --test tests/",
+    "verify": "npm run check && npm test",
+    "hero": "node scripts/build-hero.cjs",
+    "dev": "npx --yes serve public -l 3000"
+  }
+}
