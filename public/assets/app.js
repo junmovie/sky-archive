@@ -347,6 +347,10 @@
     var sky = resolvedSky(which);
     if (!sky) return;
     try { SR.preloadSkies([SR.textureFor(sky)]); } catch (e) { logErr(e); }
+    /* 이 하늘에 얹힐 구름 텍스처 1~3장만 먼저 받는다 */
+    try {
+      if (SR.preloadClouds && SR.cloudIdsFor) SR.preloadClouds(SR.cloudIdsFor(sky));
+    } catch (e) { logErr(e); }
   }
 
   /** 화면 크기가 바뀌면(PC 창 조절·회전·모드 전환) 해상도를 다시 맞춘다 */

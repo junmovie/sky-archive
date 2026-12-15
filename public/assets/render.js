@@ -25,31 +25,69 @@
    */
   var SKY_SLOTS = ['dawn', 'day', 'sunset', 'night'];
   var SKY_WX = ['clear', 'cloudy', 'rain'];
+  var SKY_BASES = ['dawn', 'day', 'sunset', 'night'];
   var SKIES = [];
   for (var _sk = 0; _sk < SKY_SLOTS.length; _sk++) {
     for (var _wx = 0; _wx < SKY_WX.length; _wx++) SKIES.push(SKY_SLOTS[_sk] + '-' + SKY_WX[_wx]);
   }
+  /* 1층 바탕 — 구름 한 점 없는 순수 35mm 필름 하늘 그라데이션 */
+  for (var _sb = 0; _sb < SKY_BASES.length; _sb++) SKIES.push(SKY_BASES[_sb] + '-base');
   var SKY_BASE = '/assets/skies/';
   var SKY_IMG = {};
   var SKY_OK = {};
   var SKY_FNS = [];
 
-  /** 그날 날씨 → clear / cloudy / rain */
-  function skyTextureClass(family, cloud, precip) {
-    if ((precip || 0) > 0.1 || family === 'rain' || family === 'snow' || family === 'storm') return 'rain';
-    if ((cloud || 0) >= 45) return 'cloudy';
-    return 'clear';
+  /* 2층 구름 — 순수 검정(#000) 배경 위에 찍은 흰 실사 구름.
+     screen 합성에서는 검정이 아무것도 더하지 않으므로 구름만 하늘에 얹힌다. */
+  var CLOUD_BASE = '/assets/clouds/';
+  var CLOUD_TYPES = {
+    cirrus: ['cirrus-a', 'cirrus-b'],
+    stratus: ['stratus-a', 'stratus-b'],
+    cumulus: ['cumulus-a', 'cumulus-b'],
+    overcast: ['overcast-a', 'overcast-b']
+  };
+  var CLOUD_IDS = ['cirrus-a', 'cirrus-b', 'stratus-a', 'stratus-b',
+    'cumulus-a', 'cumulus-b', 'overcast-a', 'overcast-b'];
+  var CLOUD_IMG = {};
+  var CLOUD_OK = {};
+
+  /** 비·눈·폭풍 — 바탕은 rain 판을 쓰고 그 위에 구름층을 더 겹친다 */
+  function isWet(family, precip) {
+    return (precip || 0) > 0.1 || family === 'rain' || family === 'snow' || family === 'storm';
   }
 
-  /** 슬롯 × 날씨 → 12장 중 하나 (dawn-clear … night-rain) */
+  /** 운량 4단계 — 0~15 쾌청 / 15~45 구름 조금 / 45~75 구름 많음 / 75~100 흐림 */
+  function skyCloudBand(cloud) {
+    var c = (typeof cloud === 'number' && !isNaN(cloud)) ? cloud : 40;
+    if (c < 15) return 'crisp';
+    if (c < 45) return 'cirrus';
+    if (c < 75) return 'cumulus';
+    return 'overcast';
+  }
+
+  /** 그날 날씨 → 운량 4단계(crisp/cirrus/cumulus/overcast) 또는 rain */
+  function skyTextureClass(family, cloud, precip) {
+    if (isWet(family, precip)) return 'rain';
+    return skyCloudBand(cloud);
+  }
+
+  /** 1층 바탕 사진 이름 — 비가 오면 rain 판, 그 밖에는 구름 없는 base 판 */
   function skyTextureId(slot, family, cloud, precip) {
     var s = (slot === 'dawn' || slot === 'day' || slot === 'sunset' || slot === 'night') ? slot : 'day';
-    return s + '-' + skyTextureClass(family, cloud, precip);
+    return s + (isWet(family, precip) ? '-rain' : '-base');
   }
 
-  /** 그 하늘에 맞는 사진 이름 */
+  /** 바탕이 아직 안 왔을 때의 예전 12장 대체 후보 */
+  function skyFallbackId(slot, family, cloud, precip) {
+    var s = (slot === 'dawn' || slot === 'day' || slot === 'sunset' || slot === 'night') ? slot : 'day';
+    var cls = skyTextureClass(family, cloud, precip);
+    if (cls === 'rain') return s + '-rain';
+    return s + (cls === 'crisp' ? '-clear' : '-cloudy');
+  }
+
+  /** 그 하늘에 맞는 바탕 사진 이름 */
   function textureFor(sky) {
-    if (!sky) return 'day-clear';
+    if (!sky) return 'day-base';
     return skyTextureId(sky.slot, sky.family, sky.cloud, sky.precip);
   }
 
@@ -76,6 +114,28 @@
         img.src = SKY_BASE + id + '.jpg';
       })(list[i]);
     }
+  }
+
+  /** 구름 텍스처를 미리 받아 둔다 — 인자를 주면 그 장들만 */
+  function preloadClouds(ids) {
+    if (typeof Image === 'undefined') return;
+    var list = (ids && ids.length) ? ids : CLOUD_IDS;
+    for (var i = 0; i < list.length; i++) {
+      (function (id) {
+        if (!id || CLOUD_IMG[id]) return;
+        var img = new Image();
+        img.onload = function () { CLOUD_OK[id] = true; fireSkyReady(); };
+        img.onerror = function () { CLOUD_OK[id] = false; };
+        CLOUD_IMG[id] = img;
+        img.src = CLOUD_BASE + id + '.jpg';
+      })(list[i]);
+    }
+  }
+
+  /** 구름 텍스처가 한 장이라도 떴는지 — 떴다면 예전 cloudy 판 대신 바탕+레이어로 그린다 */
+  function anyCloudReady() {
+    for (var i = 0; i < CLOUD_IDS.length; i++) if (CLOUD_OK[CLOUD_IDS[i]]) return true;
+    return false;
   }
 
   function onReady(fn) {
@@ -106,8 +166,13 @@
     var zoom = o.zoom || 1;
     var s = Math.max(w / iw, h / ih) * zoom;
     var dw = iw * s, dh = ih * s;
-    var dx = x + (w - dw) / 2 + (o.ox || 0) * w;
-    var dy = y + (h - dh) / 2 + (o.oy || 0) * h;
+    /* 확대·이동 폭이 커져도 판 밖으로 밀려 빈 틈이 생기지 않게 — 남는 여백의 절반까지만 */
+    var maxOx = Math.max(0, (dw - w) / 2);
+    var maxOy = Math.max(0, (dh - h) / 2);
+    var ox = clamp((o.ox || 0) * w, -maxOx, maxOx);
+    var oy = clamp((o.oy || 0) * h, -maxOy, maxOy);
+    var dx = x + (w - dw) / 2 + ox;
+    var dy = y + (h - dh) / 2 + oy;
     if (o.flip) {
       // 중심축 기준 좌우 반전 — 크롭한 위치 그대로 거울상으로 앉힌다
       var cx = x + w / 2;
@@ -127,14 +192,292 @@
     var r = mulberry32(((seed >>> 0) ^ 0x9E3779B1) || 0x2545F491);
     return {
       flip: r() < 0.5,
-      zoom: 1.06,
-      ox: r() * 0.06 - 0.03,
-      oy: r() * 0.06 - 0.03
+      zoom: 1.16 + r() * 0.16,          // 1.16 ~ 1.32
+      ox: r() * 0.26 - 0.13,            // ± 13%
+      oy: r() * 0.18 - 0.09             // ± 9%
     };
   }
 
-  /** 실사 사진 위에 그날의 기상 팔레트를 얇게 입혀 색온도를 맞춘다 */
-  function tintSky(ctx, x, y, w, h, pal) {
+  /* --------------------------------------- 계절·기온 색온도 (4 시간대) */
+
+  /** HSL(0~360, 0~100, 0~100) → #rrggbb */
+  function hslHex(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s = clamp(s, 0, 100) / 100;
+    l = clamp(l, 0, 100) / 100;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+  }
+
+  /**
+   * 그날·그 시간대의 색온도.
+   *
+   * 낮    겨울(<7°C) 페일 아이스 / 봄 세룰리안·에메랄드 / 여름(>=25°C) 코발트 /
+   *       가을 높고 선명한 코발트 — 3월과 10월 낮이 같은 하늘로 보이지 않게 한다.
+   * 새벽  보랏빛 위쪽 + 복숭아·산호 지평선 (월·기온·시드로 매일 조금씩 달라진다)
+   * 노을  자줏빛 위쪽 + 산호·금빛 지평선 (더우면 금빛, 추우면 자줏빛으로 기운다)
+   * 밤    감색·남보라. 달이 밝으면 구름에 은빛이 돈다 (구름 빛은 cloudLightFor).
+   */
+  function seasonTone(sky, slot) {
+    var date = String((sky && sky.date) || '');
+    var month = parseInt(date.slice(5, 7), 10);
+    if (!(month >= 1 && month <= 12)) month = 6;
+    var tmax = (sky && typeof sky.temp_max === 'number') ? sky.temp_max : null;
+    var htemp = (sky && typeof sky.hour_temp === 'number') ? sky.hour_temp : null;
+    var temp = (tmax === null) ? htemp : tmax;
+    var seed = ((sky && sky.seed) >>> 0) || 1;
+    var r = mulberry32(seed ^ 0x1B873593);
+    var j1 = r() * 2 - 1, j2 = r() * 2 - 1, j3 = r() * 2 - 1;
+    var cov = clamp(typeof (sky && sky.cloud) === 'number' ? sky.cloud : 40, 0, 100) / 100;
+    var atmo = clamp(1 - cov * 0.5, 0.45, 1);            // 구름이 덮을수록 색온도는 눌린다
+    var cold = temp === null ? 0 : clamp((14 - temp) / 14, -1, 1);   // + 추움 / − 더움
+    var season = month >= 3 && month <= 5 ? 'spring'
+      : month >= 6 && month <= 8 ? 'summer'
+        : month >= 9 && month <= 11 ? 'autumn' : 'winter';
+    if (temp !== null && temp < 7) season = 'winter';        // 저온은 계절보다 먼저
+    else if (temp !== null && temp >= 25) season = 'summer'; // 고온도 마찬가지
+    var T = { key: season, month: month, temp: temp, atmo: atmo, cold: cold, slot: slot };
+
+    if (slot === 'day') {
+      var D = {
+        winter: { h: 199, s: 48, l: 92, a: [0.34, 0.28, 0.18], veil: '#e9f7ff', va: 0.16, vm: 'screen', band: '#ffffff', ba: 0.05 },
+        spring: { h: 184, s: 52, l: 79, a: [0.28, 0.25, 0.16], veil: '#d9fff2', va: 0.07, vm: 'screen', band: '#ffd8b8', ba: 0.11 },
+        summer: { h: 218, s: 86, l: 51, a: [0.36, 0.30, 0.18], veil: '#143a8c', va: 0.13, vm: 'multiply', band: '#ffcf9a', ba: 0.05 },
+        autumn: { h: 205, s: 82, l: 53, a: [0.34, 0.27, 0.14], veil: '#2a68cc', va: 0.07, vm: 'multiply', band: '#ffe3bd', ba: 0.08 }
+      }[season];
+      var dh = D.h + j1 * 4 + clamp(cold * 5, -6, 6);
+      T.top = hslHex(dh - 5, D.s * 0.95, D.l - 8); T.topA = D.a[0] * atmo;
+      T.mid = hslHex(dh, D.s * 0.9, D.l); T.midA = D.a[1] * atmo;
+      T.low = hslHex(dh + 10, D.s * 0.62, D.l + 12); T.lowA = D.a[2] * atmo;
+      T.veil = D.veil; T.veilA = D.va * atmo; T.veilMode = D.vm;
+      T.band = D.band; T.bandA = D.ba * atmo;
+      T.cloudTop = mix('#ffffff', hslHex(dh, D.s, Math.min(96, D.l + 10)), 0.30);
+      T.cloudLow = mix('#ffffff', D.band, 0.26);
+    } else if (slot === 'sunset') {
+      var S = {
+        spring: { gold: 24, rose: 350, violet: 282, s: 58 },
+        summer: { gold: 33, rose: 356, violet: 292, s: 66 },
+        autumn: { gold: 10, rose: 331, violet: 262, s: 56 },
+        winter: { gold: 19, rose: 343, violet: 252, s: 48 }
+      }[season];
+      var warmShift = clamp(-cold * 7, -9, 9);       // 더우면 금빛, 추우면 자줏빛
+      var gHue = S.gold + warmShift + j1 * 6;
+      var rHue = S.rose + j2 * 7 - warmShift * 0.35;
+      var vHue = S.violet + j3 * 9 - warmShift * 0.5;
+      T.top = hslHex(vHue, S.s * 0.7, 32); T.topA = 0.30 * atmo;
+      T.mid = hslHex(rHue, S.s, 66); T.midA = 0.30 * atmo;
+      T.low = hslHex(gHue, Math.min(96, S.s + 28), 74); T.lowA = 0.27 * atmo;
+      T.veil = hslHex(gHue + 4, 88, 78); T.veilA = 0.10 * atmo; T.veilMode = 'screen';
+      T.band = hslHex(gHue + 2, 92, 77); T.bandA = (0.18 + r() * 0.12) * atmo;
+      T.cloudTop = mix(hslHex(rHue, S.s, 80), '#ffffff', 0.16);
+      T.cloudLow = hslHex(gHue, 92, 82);
+    } else if (slot === 'dawn') {
+      var A = {
+        spring: { peach: 20, rose: 340, violet: 254, s: 44 },
+        summer: { peach: 29, rose: 352, violet: 266, s: 52 },
+        autumn: { peach: 12, rose: 326, violet: 238, s: 42 },
+        winter: { peach: 18, rose: 338, violet: 228, s: 36 }
+      }[season];
+      var aw = clamp(-cold * 5, -7, 7);
+      var aPeach = A.peach + aw + j1 * 6;
+      var aRose = A.rose + j2 * 7 - aw * 0.3;
+      var aViolet = A.violet + j3 * 9 - aw * 0.4;
+      T.top = hslHex(aViolet, A.s * 0.72, 30); T.topA = 0.27 * atmo;
+      T.mid = hslHex(aRose, A.s, 62); T.midA = 0.25 * atmo;
+      T.low = hslHex(aPeach, Math.min(92, A.s + 26), 72); T.lowA = 0.23 * atmo;
+      T.veil = hslHex(aPeach + 6, 70, 76); T.veilA = 0.07 * atmo; T.veilMode = 'screen';
+      T.band = hslHex(aPeach + 3, 84, 74); T.bandA = (0.13 + r() * 0.11) * atmo;
+      T.cloudTop = mix(hslHex(aRose, A.s + 10, 76), '#ffffff', 0.12);
+      T.cloudLow = hslHex(aPeach, 88, 80);
+    } else {
+      var N = {
+        spring: { h: 232, s: 36, l: 34 },
+        summer: { h: 246, s: 44, l: 30 },
+        autumn: { h: 228, s: 34, l: 32 },
+        winter: { h: 224, s: 28, l: 38 }
+      }[season];
+      var nh = N.h + j1 * 5 + clamp(cold * 4, -5, 5);
+      T.top = hslHex(nh, N.s, N.l); T.topA = 0.16 * atmo;
+      T.mid = hslHex(nh + 5, N.s * 0.9, N.l + 6); T.midA = 0.13 * atmo;
+      T.low = hslHex(nh + 10, N.s * 0.75, N.l + 12); T.lowA = 0.15 * atmo;
+      T.veil = null; T.veilA = 0; T.veilMode = 'screen';
+      T.band = hslHex(nh - 16, 26, 44); T.bandA = 0.08 * atmo;
+      T.cloudTop = mix('#9fb2d6', '#e6efff', 0.30);
+      T.cloudLow = hslHex(nh, N.s + 8, N.l + 22);
+    }
+    return T;
+  }
+
+  /** 시간대·구름 종류·달빛 → 구름 텍스처에 입힐 빛깔 (검정 위 흰 구름을 물들인다) */
+  function cloudLightFor(slot, type, tone, env) {
+    var c;
+    if (slot === 'night') {
+      var m = clamp((env && env.moonIllum) || 0, 0, 1);
+      c = mix('#1c2233', '#d4ddf1', 0.08 + m * 0.64);
+      if (type === 'overcast') c = mix(c, '#39415a', 0.55);
+      else if (type === 'stratus') c = mix(c, '#4a5472', 0.34);
+      else if (type === 'cirrus') c = mix(c, '#7f8dae', 0.22);
+      return c;
+    }
+    if (slot === 'sunset' || slot === 'dawn') {
+      c = (type === 'cirrus')
+        ? mix(tone.cloudLow, '#ffffff', 0.26)
+        : mix(tone.cloudLow, tone.cloudTop, type === 'overcast' ? 0.55 : 0.34);
+    } else {
+      c = (type === 'cirrus') ? mix(tone.cloudTop, '#ffffff', 0.34) : mix(tone.cloudTop, '#ffffff', 0.12);
+      if (type === 'cumulus') c = mix(c, '#d6dde7', 0.24);
+    }
+    if (type === 'overcast') c = mix(c, '#a8aeb9', 0.34);
+    if (type === 'stratus') c = mix(c, '#c6ccd6', 0.16);
+    return c;
+  }
+
+  /**
+   * 운량·바람·시드 → 구름 레이어 계획 (0~3겹).
+   * 0~8% 는 하늘을 거의 비우고(가끔 아주 옅은 권운 한 결),
+   * 운량이 올라갈수록 권운 → 층운 → 적운 → 흐린 층 순으로 겹쳐 올린다.
+   */
+  function cloudPlan(sky, tone, env) {
+    var cov = clamp(typeof (sky && sky.cloud) === 'number' ? sky.cloud : 40, 0, 100) / 100;
+    var seed = ((sky && sky.seed) >>> 0) || 1;
+    var family = (sky && sky.family) || 'clear';
+    var precip = (sky && sky.precip) || 0;
+    var wind = (sky && typeof sky.wind === 'number') ? sky.wind : 0;
+    var slot = (sky && sky.slot) || 'day';
+    var r = mulberry32((seed ^ 0xC2B2AE35) + Math.round(cov * 100) * 0x9E3779B1);
+    var drift = clamp(wind / 45, 0, 1);          // 바람이 세면 구름을 더 옆으로 밀어 놓는다
+    var out = [];
+
+    function pick(type) {
+      var pool = CLOUD_TYPES[type];
+      return pool[Math.floor(r() * pool.length) % pool.length];
+    }
+    function layer(type, alpha, sLo, sHi, yLo, yHi) {
+      var L = {
+        type: type,
+        id: pick(type),
+        alpha: clamp(alpha * 0.86, 0.03, 0.9),
+        scale: sLo + r() * (sHi - sLo),                 // 1.0 ~ 1.45
+        ox: (r() - 0.5) * (0.30 + drift * 0.22),
+        oy: yLo + r() * (yHi - yLo),
+        flip: r() < 0.5
+      };
+      L.light = cloudLightFor(slot, type, tone, env);
+      out.push(L);
+    }
+
+    if (isWet(family, precip)) {
+      layer('overcast', 0.40 + r() * 0.18, 1.06, 1.30, -0.06, 0.05);
+      layer('stratus', 0.26 + r() * 0.14, 1.10, 1.40, -0.04, 0.16);
+      if (cov > 0.72 || family === 'storm') layer('cumulus', 0.14 + r() * 0.10, 1.12, 1.42, 0.02, 0.18);
+      return out;
+    }
+    if (cov <= 0.08) {
+      if (r() < 0.5) return out;                        // 완전히 빈 하늘
+      layer('cirrus', 0.10 + r() * 0.07, 1.00, 1.18, -0.12, 0.08);
+      return out;
+    }
+    if (cov < 0.15) { layer('cirrus', 0.16 + r() * 0.10, 1.00, 1.24, -0.14, 0.06); return out; }
+    if (cov < 0.30) {
+      layer('cirrus', 0.24 + r() * 0.14, 1.00, 1.28, -0.16, 0.02);
+      if (r() < 0.7) layer('stratus', 0.16 + r() * 0.10, 1.06, 1.32, 0.02, 0.16);
+      return out;
+    }
+    if (cov < 0.45) {
+      layer('stratus', 0.24 + r() * 0.12, 1.04, 1.30, -0.06, 0.10);
+      layer('cirrus', 0.18 + r() * 0.12, 1.00, 1.26, -0.18, 0.00);
+      if (r() < 0.6) layer('cumulus', 0.13 + r() * 0.10, 1.08, 1.34, 0.04, 0.18);
+      return out;
+    }
+    if (cov < 0.60) {
+      layer('cumulus', 0.22 + r() * 0.14, 1.08, 1.36, 0.00, 0.14);
+      layer('stratus', 0.20 + r() * 0.12, 1.06, 1.32, -0.08, 0.06);
+      if (r() < 0.7) layer('cirrus', 0.13 + r() * 0.10, 1.00, 1.24, -0.18, -0.02);
+      return out;
+    }
+    if (cov < 0.75) {
+      layer('cumulus', 0.28 + r() * 0.16, 1.10, 1.40, -0.02, 0.12);
+      layer('stratus', 0.24 + r() * 0.14, 1.08, 1.36, -0.08, 0.08);
+      layer('overcast', 0.18 + r() * 0.12, 1.10, 1.40, -0.06, 0.06);
+      return out;
+    }
+    layer('overcast', 0.38 + r() * 0.18, 1.06, 1.32, -0.06, 0.04);
+    layer('stratus', 0.26 + r() * 0.14, 1.10, 1.40, -0.06, 0.08);
+    if (r() < 0.75) layer('cumulus', 0.16 + r() * 0.12, 1.12, 1.42, 0.00, 0.16);
+    return out;
+  }
+
+  /** 그 하늘에 쓸 구름 텍스처 이름들 (미리 받을 때) */
+  function cloudIdsFor(sky) {
+    if (!sky) return [];
+    var plan = cloudPlan(sky, seasonTone(sky, sky.slot || 'day'), {});
+    var out = [];
+    for (var i = 0; i < plan.length; i++) if (out.indexOf(plan[i].id) < 0) out.push(plan[i].id);
+    return out;
+  }
+
+  /**
+   * 실사 구름 레이어 — 검정 배경 위 구름 텍스처를 그 시간대의 빛깔로 물들여
+   * main 캔버스에 screen 으로 얹는다. 검정(#000)은 screen 에서 아무것도 더하지 않는다.
+   */
+  function drawCloudLayers(ctx, x, y, w, h, plan, q) {
+    if (!plan || !plan.length) return 0;
+    var drawn = 0;
+    for (var i = 0; i < plan.length; i++) {
+      var L = plan[i];
+      var img = CLOUD_IMG[L.id];
+      if (!img || !CLOUD_OK[L.id]) continue;
+      var iw = img.naturalWidth || img.width || 0;
+      var ih = img.naturalHeight || img.height || 0;
+      if (!iw || !ih) continue;
+      var sc = q < 1 ? 0.5 : 0.8;
+      var cw = Math.max(2, Math.round(w * sc)), chh = Math.max(2, Math.round(h * sc));
+      var cv = createCanvas(cw, chh);
+      var g = cv && cv.getContext ? cv.getContext('2d') : null;
+      if (!g) continue;
+      prepareCtx(g);
+      var s = Math.max(cw / iw, chh / ih) * (L.scale || 1.1);
+      var dw = iw * s, dh = ih * s;
+      /* 구름 판은 스스로 검정 여백을 가진 사진이라 판 밖으로 나가도 빈 틈이 생기지 않는다 */
+      var dx = (cw - dw) / 2 + clamp(L.ox || 0, -0.5, 0.5) * cw;
+      var dy = (chh - dh) / 2 + clamp(L.oy || 0, -0.5, 0.5) * chh;
+      if (L.flip) {
+        g.save();
+        g.translate(cw / 2, 0);
+        g.scale(-1, 1);
+        g.drawImage(img, cw / 2 - dx - dw, dy, dw, dh);
+        g.restore();
+      } else {
+        g.drawImage(img, dx, dy, dw, dh);
+      }
+      /* 검정 배경은 검정으로 남기고 구름만 시간대 빛깔로 (multiply) */
+      g.globalCompositeOperation = 'multiply';
+      g.fillStyle = L.light || '#ffffff';
+      g.fillRect(dx, dy, dw, dh);
+      g.globalCompositeOperation = 'source-over';
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = clamp(L.alpha, 0, 1);
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(cv, x, y, w, h);
+      ctx.restore();
+      drawn++;
+    }
+    return drawn;
+  }
+
+  /** 실사 사진 위에 그날의 기상 팔레트와 계절·기온 색온도를 얇게 입힌다 */
+  function tintSky(ctx, x, y, w, h, pal, tone) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y, w, h);
@@ -153,6 +496,33 @@
     g2.addColorStop(1, rgba(pal[3], 0.34));
     ctx.fillStyle = g2;
     ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
+
+    /* 계절·기온 색온도 — 사진의 명암은 그대로 두고 색만 옮긴다 (color) */
+    if (tone) {
+      ctx.globalCompositeOperation = 'color';
+      var sg = ctx.createLinearGradient(0, y, 0, y + h);
+      sg.addColorStop(0, rgba(tone.top, clamp(tone.topA, 0, 0.6)));
+      sg.addColorStop(0.55, rgba(tone.mid, clamp(tone.midA, 0, 0.6)));
+      sg.addColorStop(1, rgba(tone.low, clamp(tone.lowA, 0, 0.6)));
+      ctx.fillStyle = sg;
+      ctx.fillRect(x, y, w, h);
+      /* 겨울은 뿌옇게, 여름은 짙게 — 밝기 쪽 보정 */
+      if (tone.veilA > 0.004) {
+        ctx.globalCompositeOperation = tone.veilMode || 'screen';
+        ctx.fillStyle = rgba(tone.veil, clamp(tone.veilA, 0, 0.5));
+        ctx.fillRect(x, y, w, h);
+      }
+      /* 새벽·노을의 지평선 빛 띠 */
+      if (tone.bandA > 0.004) {
+        ctx.globalCompositeOperation = 'screen';
+        var bg = ctx.createLinearGradient(0, y + h * 0.52, 0, y + h);
+        bg.addColorStop(0, rgba(tone.band, 0));
+        bg.addColorStop(0.72, rgba(tone.band, clamp(tone.bandA * 0.55, 0, 0.5)));
+        bg.addColorStop(1, rgba(tone.band, clamp(tone.bandA, 0, 0.5)));
+        ctx.fillStyle = bg;
+        ctx.fillRect(x, y + h * 0.52, w, h * 0.48);
+      }
+    }
     ctx.restore();
   }
 
@@ -571,13 +941,29 @@
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
 
-    /* ── 1.5 실사 하늘 사진 — 그날의 기상에 맞는 한 장을 덮고, 기상 팔레트로 색을 맞춘다.
+    /* ── 1.5 1층 실사 하늘 바탕 — 구름이 거의 없는 35mm 필름 하늘 위에
+       그날의 기상 팔레트와 계절·기온 색온도를 입힌다.
+       구름은 2층(실사 구름 텍스처)에서 따로 얹으므로 바탕은 순수하게 둔다.
        (아직 안 받았거나 실패하면 위 그라데이션이 그대로 남는다) */
+    var tone = seasonTone(sky, slot);
+    var band = skyCloudBand(cloud);
     var texId = skyTextureId(slot, family, cloud, precip);
+    /* 구름 텍스처가 한 장도 없으면 예전 cloudy 판을 바탕으로 대신한다 (흐린 날이 맑은 하늘이 되지 않게) */
+    if (!isWet(family, precip) && band !== 'crisp' && !anyCloudReady()) {
+      texId = skyFallbackId(slot, family, cloud, precip);
+    }
     var tex = opts.photo === false ? null : SKY_IMG[texId];
+    if (!tex || !SKY_OK[texId]) {
+      var fbId = skyFallbackId(slot, family, cloud, precip);
+      if (fbId !== texId && SKY_IMG[fbId] && SKY_OK[fbId]) { texId = fbId; tex = SKY_IMG[fbId]; }
+    }
+    var hasBase = false;
     if (tex && SKY_OK[texId] && (tex.width || tex.naturalWidth)) {
-      // 같은 사진이라도 도시·날짜 시드에 따라 반전·미세 크롭이 달라진다
-      if (drawCover(ctx, tex, x, y, w, h, skyTextureTransform(seed))) tintSky(ctx, x, y, w, h, pal);
+      // 같은 바탕이라도 도시·날짜 시드에 따라 반전·확대 크롭이 달라진다
+      if (drawCover(ctx, tex, x, y, w, h, skyTextureTransform(seed))) {
+        tintSky(ctx, x, y, w, h, pal, tone);
+        hasBase = true;
+      }
     }
 
     /* ── 2. 태양/달의 자리 */
@@ -769,12 +1155,17 @@
       ctx.restore();
     }
 
-    /* ── 7. 구름: 고층 권운 → 중층 적운 → 저층 운저 (반해상도로 그려 대기에 녹인다) */
-    drawSoftClouds(ctx, x, y, w, h, {
-      pal: pal, slot: slot, cloud: cloud, family: family, rnd: rnd, seed: seed,
-      sunX: sunX, sunY: sunY, litColor: litColor, shadowColor: shadowColor,
-      warm: warm, night: night, q: q, u: u, draft: draft
-    });
+    /* ── 7. 구름 2층: 검은 배경 실사 구름 텍스처를 시간대 빛깔로 물들여 screen 합성.
+       도형 구름은 그리지 않는다 — 텍스처도 바탕도 없을 때만 예전 띠로 대신한다. */
+    var plan = opts.photo === false ? [] : cloudPlan(sky, tone, { moonIllum: moonIllum });
+    var drew = plan.length ? drawCloudLayers(ctx, x, y, w, h, plan, q) : 0;
+    if (!drew && (opts.photo === false || !hasBase)) {
+      drawSoftClouds(ctx, x, y, w, h, {
+        pal: pal, slot: slot, cloud: cloud, family: family, rnd: rnd, seed: seed,
+        sunX: sunX, sunY: sunY, litColor: litColor, shadowColor: shadowColor,
+        warm: warm, night: night, q: q, u: u, draft: draft
+      });
+    }
 
     if (family === 'rain' || family === 'storm') {
       ctx.fillStyle = rgba(mix(pal[0], pal[1], 0.5), family === 'storm' ? 0.14 : 0.08);
@@ -1567,8 +1958,11 @@
     applyTone: applyTone,
     onReady: onReady,
     preloadSkies: preloadSkies,
+    preloadClouds: preloadClouds,
+    cloudIdsFor: cloudIdsFor,
     textureFor: textureFor,
     SKIES: SKIES,
+    CLOUDS: CLOUD_IDS,
     fmtTemp: fmtTemp,
     fmtNum: fmtNum,
     TONES: TONES,
@@ -1576,15 +1970,20 @@
     _internal: {
       mulberry32: mulberry32, mix: mix, rgba: rgba, softEllipse: softEllipse,
       setSkyImage: setSkyImage, skyTextureId: skyTextureId, skyTextureClass: skyTextureClass,
-      skyTextureTransform: skyTextureTransform
+      skyTextureTransform: skyTextureTransform, skyFallbackId: skyFallbackId,
+      skyCloudBand: skyCloudBand, seasonTone: seasonTone, cloudPlan: cloudPlan,
+      cloudLightFor: cloudLightFor, cloudIdsFor: cloudIdsFor, hslHex: hslHex,
+      drawCloudLayers: drawCloudLayers
     }
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.SkyRender = api;
 
-  /* 브라우저라면 그리자마자 12장을 조용히 받기 시작한다 (첫 화면은 app.js 가 필요한 한 장부터) */
+  /* 브라우저라면 그리자마자 바탕·구름을 조용히 받기 시작한다 (첫 화면은 app.js 가 필요한 장부터) */
   if (typeof document !== 'undefined' && typeof Image !== 'undefined') {
-    try { setTimeout(function () { preloadSkies(); }, 1200); } catch (e) { /* noop */ }
+    try {
+      setTimeout(function () { preloadSkies(); preloadClouds(); }, 1200);
+    } catch (e) { /* noop */ }
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

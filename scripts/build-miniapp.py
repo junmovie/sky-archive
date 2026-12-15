@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SkyArchive 웹(v1.1.0) → 미니앱 index.html 한 파일로 묶는다.
+"""SkyArchive 웹(v1.2.0) → 미니앱 index.html 한 파일로 묶는다.
 
 public/index.html 의 마크업에 styles.css · config.js · urlstate.js · i18n.js ·
 render.js · app.js 를 그대로 인라인하고, 미니앱 환경에서만 다른 점만 바꾼다.
@@ -93,12 +93,19 @@ render = must(
     "  };",
     "render fonts",
 )
-# 실사 하늘 사진은 미니앱 폴더의 skies/ 에 함께 들어간다 (절대 경로는 미니앱에서 404)
+# 실사 하늘 바탕(1층)과 구름 텍스처(2층)는 미니앱 폴더의 skies/ · clouds/ 에 함께 들어간다
+# (절대 경로는 미니앱에서 404)
 render = must(
     render,
     "var SKY_BASE = '/assets/skies/';",
     "var SKY_BASE = 'skies/';",
     "sky base path",
+)
+render = must(
+    render,
+    "var CLOUD_BASE = '/assets/clouds/';",
+    "var CLOUD_BASE = 'clouds/';",
+    "cloud base path",
 )
 
 # ─────────────────────────────────────────────── 앱 로직
@@ -282,21 +289,26 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w", encoding="utf-8") as f:
     f.write(html)
 
-# 실사 하늘 사진 6장도 미니앱 폴더로 복사한다 (페이지가 skies/… 로 부른다)
+# 실사 하늘 바탕(skies/)과 구름 텍스처(clouds/)도 미니앱 폴더로 복사한다
 import shutil
 
-skies_src = os.path.join(PUB, "assets", "skies")
-skies_dst = os.path.join(os.path.dirname(OUT), "skies")
-if os.path.isdir(skies_src):
-    os.makedirs(skies_dst, exist_ok=True)
+
+def copy_jpgs(src_dir, dst_name):
+    if not os.path.isdir(src_dir):
+        sys.exit("빌드 실패: %s 가 없습니다" % src_dir)
+    dst = os.path.join(os.path.dirname(OUT), dst_name)
+    os.makedirs(dst, exist_ok=True)
     copied = []
-    for name in sorted(os.listdir(skies_src)):
+    for name in sorted(os.listdir(src_dir)):
         if not name.lower().endswith(".jpg"):
             continue
-        shutil.copyfile(os.path.join(skies_src, name), os.path.join(skies_dst, name))
+        shutil.copyfile(os.path.join(src_dir, name), os.path.join(dst, name))
         copied.append(name)
-    print("   skies:", ", ".join(copied))
-else:
-    sys.exit("빌드 실패: public/assets/skies 가 없습니다")
+    print("   %s:" % dst_name, ", ".join(copied))
+    return copied
+
+
+copy_jpgs(os.path.join(PUB, "assets", "skies"), "skies")
+copy_jpgs(os.path.join(PUB, "assets", "clouds"), "clouds")
 print("OK →", OUT)
 print("   %d lines, %d bytes" % (html.count("\n") + 1, len(html.encode("utf-8"))))

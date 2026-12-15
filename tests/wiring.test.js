@@ -410,98 +410,243 @@ test('톤 4종은 ctx.filter 없이 캔버스 블렌딩으로 칠하고 paintSky
   assert.match(render, /paintSky\(ctx, 0, 0, half, h, a, \{ tone: \(optsA \|\| \{\}\)\.tone/, 'drawDuo 가 톤을 넘기지 않는다');
 });
 
-/* ── 실사 하늘 사진 베이스 ── */
+/* ── 실사 하늘 2층: 순수 바탕(1층) + 검정 위 실사 구름(2층) ── */
 
-test('실사 하늘 사진 12장(슬롯 4 × 날씨 3)이 public/assets/skies 에 최적화된 JPEG 로 있다', () => {
+function jpegWidth(buf) {
+  let i = 2, wd = 0;
+  while (i < buf.length - 8) {
+    if (buf[i] !== 0xFF) { i++; continue; }
+    const m = buf[i + 1];
+    if (m === 0xC0 || m === 0xC1 || m === 0xC2) { wd = buf.readUInt16BE(i + 7); break; }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return wd;
+}
+
+test('1층 바탕 4장(dawn·day·sunset·night-base)이 public/assets/skies 에 최적화된 JPEG 로 있다', () => {
   const dir = path.join(ROOT, 'public/assets/skies');
   const slots = ['dawn', 'day', 'sunset', 'night'];
-  const wx = ['clear', 'cloudy', 'rain'];
   const ids = render.match(/var SKY_SLOTS = \[([^\]]+)\]/);
-  const wxs = render.match(/var SKY_WX = \[([^\]]+)\]/);
-  assert.ok(ids && wxs, 'render.js 에 SKIES 구성이 없다');
+  assert.ok(ids, 'render.js 에 SKY_SLOTS 구성이 없다');
   slots.forEach((s) => assert.ok(ids[1].indexOf("'" + s + "'") >= 0, 'SKY_SLOTS 에 ' + s + ' 없음'));
-  wx.forEach((w) => assert.ok(wxs[1].indexOf("'" + w + "'") >= 0, 'SKY_WX 에 ' + w + ' 없음'));
   slots.forEach((s) => {
-    wx.forEach((w) => {
-      const id = s + '-' + w;
-      const f = path.join(dir, id + '.jpg');
-      assert.ok(fs.existsSync(f), id + '.jpg 가 없다');
-      const buf = fs.readFileSync(f);
-      assert.strictEqual(buf[0], 0xFF, id + '.jpg 가 JPEG 가 아니다');
-      assert.strictEqual(buf[1], 0xD8, id + '.jpg 가 JPEG 가 아니다');
-      assert.ok(buf.length < 250 * 1024, id + '.jpg 가 너무 크다 (' + Math.round(buf.length / 1024) + 'KB)');
-      // 폭 900px 이하 (JPEG SOF0/SOF2 헤더)
-      let i = 2, wd = 0;
-      while (i < buf.length - 8) {
-        if (buf[i] !== 0xFF) { i++; continue; }
-        const m = buf[i + 1];
-        if (m === 0xC0 || m === 0xC1 || m === 0xC2) { wd = buf.readUInt16BE(i + 7); break; }
-        i += 2 + buf.readUInt16BE(i + 2);
-      }
-      assert.ok(wd > 0 && wd <= 900, id + '.jpg 폭이 900px 이하다 (' + wd + ')');
-    });
+    const f = path.join(dir, s + '-base.jpg');
+    assert.ok(fs.existsSync(f), s + '-base.jpg 가 없다');
+    const buf = fs.readFileSync(f);
+    assert.strictEqual(buf[0], 0xFF, s + '-base.jpg 가 JPEG 가 아니다');
+    assert.strictEqual(buf[1], 0xD8, s + '-base.jpg 가 JPEG 가 아니다');
+    assert.ok(buf.length < 200 * 1024, s + '-base.jpg 가 너무 크다 (' + Math.round(buf.length / 1024) + 'KB)');
+    assert.ok(jpegWidth(buf) > 0 && jpegWidth(buf) <= 900, s + '-base.jpg 폭이 900px 이하다');
   });
-  // 6장만 남은 예전 이름(clear-day.jpg 등)은 없다
-  ['clear-day.jpg', 'sunset.jpg', 'dawn.jpg', 'cloudy.jpg', 'rain.jpg', 'night.jpg'].forEach((old) => {
-    assert.strictEqual(fs.existsSync(path.join(dir, old)), false, '예전 사진이 남아 있다: ' + old);
+  // 비·눈·폭풍의 바탕으로 쓰는 rain 판은 남겨 둔다
+  slots.forEach((s) => assert.ok(fs.existsSync(path.join(dir, s + '-rain.jpg')), s + '-rain.jpg 가 없다'));
+});
+
+test('2층 구름 8장이 public/assets/clouds 에 있고, 종류별 2장씩 검정 위 흰 구름이다', () => {
+  const cdir = path.join(ROOT, 'public/assets/clouds');
+  const m = render.match(/var CLOUD_IDS = \[([\s\S]*?)\];/);
+  assert.ok(m, 'render.js 에 CLOUD_IDS 가 없다');
+  const names = (m[1].match(/'[a-z-]+'/g) || []).map((x) => x.slice(1, -1));
+  assert.strictEqual(names.length, 8, '구름 텍스처는 8장이다 (지금 ' + names.length + ')');
+  ['cirrus', 'stratus', 'cumulus', 'overcast'].forEach((k) => {
+    assert.ok(names.filter((n) => n.indexOf(k + '-') === 0).length >= 2, k + ' 텍스처가 2장 미만이다');
+  });
+  names.forEach((n) => {
+    const f = path.join(cdir, n + '.jpg');
+    assert.ok(fs.existsSync(f), n + '.jpg 가 없다');
+    const buf = fs.readFileSync(f);
+    assert.strictEqual(buf[0], 0xFF, n + '.jpg 가 JPEG 가 아니다');
+    assert.strictEqual(buf[1], 0xD8, n + '.jpg 가 JPEG 가 아니다');
+    assert.ok(buf.length > 20 * 1024, n + '.jpg 가 너무 작다 — 빈 검정 판일 수 있다');
+    assert.ok(buf.length < 200 * 1024, n + '.jpg 가 너무 크다 (' + Math.round(buf.length / 1024) + 'KB)');
+    assert.ok(jpegWidth(buf) > 0 && jpegWidth(buf) <= 900, n + '.jpg 폭이 900px 이하다');
   });
 });
 
-test('사진 선택은 슬롯×날씨 규칙을 그대로 따르고, 시드로 반전·미세 크롭이 달라진다', () => {
+test('바탕 선택은 운량 4단계 · 비/눈/폭풍 rain 판을 따르고, 바탕이 없을 때만 예전 판으로 떨어진다', () => {
   const R = require('../public/assets/render.js');
+  const cls = R._internal.skyTextureClass;
   const pick = R._internal.skyTextureId;
-  assert.strictEqual(pick('dawn', 'clear', 10, 0), 'dawn-clear');
-  assert.strictEqual(pick('day', 'partly', 60, 0), 'day-cloudy');
-  assert.strictEqual(pick('day', 'clear', 44, 0), 'day-clear');
+  const fb = R._internal.skyFallbackId;
+  // 0~15 쾌청 / 15~45 구름 조금 / 45~75 구름 많음 / 75~100 흐림
+  assert.strictEqual(cls('clear', 0, 0), 'crisp');
+  assert.strictEqual(cls('clear', 14, 0), 'crisp');
+  assert.strictEqual(cls('clear', 15, 0), 'cirrus');
+  assert.strictEqual(cls('clear', 44, 0), 'cirrus');
+  assert.strictEqual(cls('clear', 45, 0), 'cumulus');
+  assert.strictEqual(cls('clear', 74, 0), 'cumulus');
+  assert.strictEqual(cls('clear', 75, 0), 'overcast');
+  assert.strictEqual(cls('rain', 20, 0.4), 'rain');
+  assert.strictEqual(cls('snow', 30, 0.6), 'rain');
+  assert.strictEqual(cls('storm', 90, 8), 'rain');
+  assert.strictEqual(cls('clear', 90, 0.2), 'rain');
+
+  // 1층은 슬롯 base 판 (구름은 2층이 맡는다)
+  assert.strictEqual(pick('dawn', 'clear', 10, 0), 'dawn-base');
+  assert.strictEqual(pick('day', 'partly', 60, 0), 'day-base');
   assert.strictEqual(pick('sunset', 'rain', 90, 4.2), 'sunset-rain');
   assert.strictEqual(pick('night', 'snow', 30, 0.6), 'night-rain');
-  assert.strictEqual(pick('night', 'clear', 5, 0), 'night-clear');
-  assert.strictEqual(pick(undefined, 'clear', 5, 0), 'day-clear');
+  assert.strictEqual(pick(undefined, 'clear', 5, 0), 'day-base');
+  // 바탕이 아직 안 왔을 때의 대체 후보
+  assert.strictEqual(fb('day', 'clear', 5, 0), 'day-clear');
+  assert.strictEqual(fb('day', 'clear', 60, 0), 'day-cloudy');
+  assert.strictEqual(fb('night', 'rain', 90, 3), 'night-rain');
+});
 
-  // 시드 → 반전·확대·이동 (같은 시드 = 같은 결과)
+test('시드 변형은 확대 1.16~1.32 · 이동 ±13%/±9% 안에서 결정적이고, 그리기는 판 밖으로 새지 않게 클램프한다', () => {
+  const R = require('../public/assets/render.js');
   const t = R._internal.skyTextureTransform;
   assert.deepStrictEqual(t(1234), t(1234));
-  assert.strictEqual(t(1).zoom, 1.06);
+  for (let s = 1; s <= 60; s++) {
+    const v = t(s);
+    assert.ok(v.zoom >= 1.16 && v.zoom <= 1.32, '확대 범위를 벗어났다: ' + v.zoom);
+    assert.ok(v.ox >= -0.13 && v.ox <= 0.13, '가로 이동이 ±13% 를 벗어났다');
+    assert.ok(v.oy >= -0.09 && v.oy <= 0.09, '세로 이동이 ±9% 를 벗어났다');
+    assert.strictEqual(typeof v.flip, 'boolean');
+  }
   const flips = new Set();
   for (let s = 1; s <= 40; s++) flips.add(t(s).flip);
   assert.strictEqual(flips.size, 2, '시드에 따라 반전이 갈리지 않는다');
-  for (let s = 1; s <= 40; s++) {
-    const v = t(s);
-    assert.ok(v.ox >= -0.03 && v.ox <= 0.03 && v.oy >= -0.03 && v.oy <= 0.03, '오프셋 ± 3% 범위를 벗어났다');
-  }
-  assert.ok(render.indexOf('skyTextureTransform(seed)') > 0, 'paintSky 가 시드 변형을 쓰지 않는다');
-  assert.ok(render.indexOf('ctx.scale(-1, 1)') > 0, '좌우 반전이 없다');
+
+  // drawCover — 남는 여백의 절반까지만 움직인다 (확대·이동이 커도 빈 틈 없음)
+  const cover = render.slice(render.indexOf('function drawCover'), render.indexOf('function skyTextureTransform'));
+  assert.match(cover, /var maxOx = Math\.max\(0, \(dw - w\) \/ 2\)/, '가로 클램프가 없다');
+  assert.match(cover, /var maxOy = Math\.max\(0, \(dh - h\) \/ 2\)/, '세로 클램프가 없다');
+  assert.match(cover, /clamp\(\(o\.ox \|\| 0\) \* w, -maxOx, maxOx\)/, '가로 클램프 식이 다르다');
+  assert.match(cover, /clamp\(\(o\.oy \|\| 0\) \* h, -maxOy, maxOy\)/, '세로 클램프 식이 다르다');
 });
 
-test('paintSky 가 실사 사진 → 팔레트 틴트 → 기존 효과 → 톤 순서로 얹고, 로딩 전엔 그라데이션으로 떨어진다', () => {
+test('2층 구름은 운량·바람·시드로 0~3겹을 고르고, 검정은 screen 으로 지우고 구름만 시간대 빛깔로 물든다', () => {
+  const R = require('../public/assets/render.js');
+  const plan = R._internal.cloudPlan;
+  const tone = R._internal.seasonTone;
+  const mk = (cloud, extra) => Object.assign({
+    date: '2024-05-05', slot: 'day', cloud: cloud, seed: 4321,
+    family: 'clear', precip: 0, wind: 6, temp_max: 20
+  }, extra || {});
+  const run = (sky) => plan(sky, tone(sky, sky.slot), { moonIllum: 0.5 });
+
+  // 0~8% — 하늘을 거의 비우거나 아주 옅은 새털구름 한 결만
+  for (let s = 1; s <= 12; s++) {
+    const p = run(mk(4, { seed: s }));
+    assert.ok(p.length <= 1, '맑은 하늘에 구름이 여러 겹 깔렸다');
+    if (p.length) {
+      assert.strictEqual(p[0].type, 'cirrus');
+      assert.ok(p[0].alpha <= 0.2, '맑은 날 구름이 너무 진하다');
+    }
+  }
+  // 운량이 올라가면 1~3겹
+  [20, 35, 55, 70, 88, 97].forEach((c) => {
+    const p = run(mk(c));
+    assert.ok(p.length >= 1 && p.length <= 3, c + '% 에서 겹 수가 1~3이 아니다 (' + p.length + ')');
+  });
+  assert.ok(run(mk(90)).length >= 2, '흐린 날 구름층이 두 겹 미만이다');
+  assert.ok(run(mk(90, { family: 'rain', precip: 3 })).length >= 2, '비 오는 날 구름층이 부족하다');
+  assert.strictEqual(run(mk(95, { family: 'rain', precip: 4 }))[0].type, 'overcast', '비는 흐린 층부터 깔려야 한다');
+
+  // 레이어 파라미터 — 스케일 1.0~1.45, 같은 시드는 같은 배치
+  const a = run(mk(60)), b = run(mk(60));
+  assert.deepStrictEqual(a, b, '같은 시드인데 구름 배치가 달라졌다');
+  a.forEach((L) => {
+    assert.ok(L.scale >= 1.0 && L.scale <= 1.45, '구름 스케일이 1.0~1.45 를 벗어났다: ' + L.scale);
+    assert.ok(L.alpha > 0 && L.alpha <= 0.92, '구름 불투명도가 범위를 벗어났다');
+    assert.ok(typeof L.light === 'string' && L.light.charAt(0) === '#', '구름 빛깔이 없다');
+  });
+  assert.notDeepStrictEqual(run(mk(30)), run(mk(80)), '운량이 달라도 구름 배치가 같다');
+
+  // 그리기 — 오프스크린에서 구름 → multiply 로 빛깔 → main 에 screen
+  const layers = render.slice(render.indexOf('function drawCloudLayers'), render.indexOf('function tintSky'));
+  assert.ok(layers.indexOf("g.globalCompositeOperation = 'multiply'") > 0, '구름 빛깔을 multiply 로 입히지 않는다');
+  assert.ok(layers.indexOf("ctx.globalCompositeOperation = 'screen'") > 0, '구름을 screen 으로 얹지 않는다');
+  assert.ok(layers.indexOf('g.scale(-1, 1)') > 0, '구름 좌우 반전이 없다');
+  assert.ok(render.indexOf('drawCloudLayers(ctx, x, y, w, h, plan, q)') > 0, 'paintSky 가 구름 레이어를 쓰지 않는다');
+  // 도형 구름은 텍스처도 바탕도 없을 때만
+  assert.match(render, /if \(!drew && \(opts\.photo === false \|\| !hasBase\)\)/, '도형 구름 폴백 조건이 없다');
+});
+
+test('계절·기온 색온도: 3월 낮과 10월 낮이 갈리고, 새벽·노을·밤도 날마다 달라진다', () => {
+  const R = require('../public/assets/render.js');
+  const tone = R._internal.seasonTone;
+  const mk = (o) => Object.assign({ date: '2024-03-15', slot: 'day', cloud: 10, seed: 11, temp_max: 13 }, o);
+  const hex2rgb = (h) => [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16));
+  const dist = (a, b) => {
+    const A = hex2rgb(a), B = hex2rgb(b);
+    return Math.sqrt(Math.pow(A[0] - B[0], 2) + Math.pow(A[1] - B[1], 2) + Math.pow(A[2] - B[2], 2));
+  };
+  const lum = (h) => { const c = hex2rgb(h); return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; };
+
+  const mar = tone(mk({}), 'day');
+  const oct = tone(mk({ date: '2024-10-15', temp_max: 17, seed: 22 }), 'day');
+  const jul = tone(mk({ date: '2024-07-20', temp_max: 30, seed: 33 }), 'day');
+  const jan = tone(mk({ date: '2024-01-10', temp_max: -3, seed: 44 }), 'day');
+  assert.strictEqual(mar.key, 'spring');
+  assert.strictEqual(oct.key, 'autumn');
+  assert.strictEqual(jul.key, 'summer');
+  assert.strictEqual(jan.key, 'winter');
+  assert.notStrictEqual(mar.mid, oct.mid, '3월과 10월 낮의 중단 색이 같다');
+  assert.ok(dist(mar.top, oct.top) > 55, '3월/10월 상단 색 차이가 너무 작다: ' + Math.round(dist(mar.top, oct.top)));
+  assert.ok(dist(mar.mid, oct.mid) > 30, '3월/10월 중단 색 차이가 너무 작다: ' + Math.round(dist(mar.mid, oct.mid)));
+  // 겨울은 밝고 옅은 페일 아이스, 여름은 짙은 코발트
+  assert.ok(lum(jan.mid) - lum(jul.mid) > 60, '겨울/여름 밝기 차이가 부족하다');
+  assert.ok(mar.topA > 0.1 && oct.topA > 0.1, '색온도 세기가 너무 약하다');
+  // 저온·고온은 계절보다 먼저 본다
+  assert.strictEqual(tone(mk({ date: '2024-04-10', temp_max: 3 }), 'day').key, 'winter');
+  assert.strictEqual(tone(mk({ date: '2024-05-10', temp_max: 27 }), 'day').key, 'summer');
+
+  // 새벽·노을 — 같은 계절이라도 날짜 시드에 따라 조금씩 달라진다
+  const s1 = tone(mk({ date: '2024-04-10', slot: 'sunset', seed: 101, temp_max: 16 }), 'sunset');
+  const s2 = tone(mk({ date: '2024-04-10', slot: 'sunset', seed: 202, temp_max: 16 }), 'sunset');
+  assert.notStrictEqual(s1.mid + s1.low, s2.mid + s2.low, '노을빛이 날마다 달라지지 않는다');
+  assert.ok(s1.bandA > 0.05, '노을 지평선 빛 띠가 없다');
+  const d1 = tone(mk({ date: '2024-03-01', slot: 'dawn', seed: 7, temp_max: 8 }), 'dawn');
+  const d2 = tone(mk({ date: '2024-03-02', slot: 'dawn', seed: 8, temp_max: 8 }), 'dawn');
+  assert.notStrictEqual(d1.low, d2.low, '새벽빛이 날마다 달라지지 않는다');
+
+  // 밤 — 달 밝기가 밤구름 빛깔(은빛)을 바꾼다
+  const lightFor = R._internal.cloudLightFor;
+  const dark = lightFor('night', 'stratus', null, { moonIllum: 0.02 });
+  const bright = lightFor('night', 'stratus', null, { moonIllum: 0.98 });
+  assert.notStrictEqual(dark, bright, '달 밝기에 따라 밤구름 빛이 변하지 않는다');
+  assert.ok(lum(bright) - lum(dark) > 40, '보름달 밤구름이 은빛으로 밝아지지 않는다');
+  const n = tone(mk({ date: '2024-12-20', slot: 'night', temp_max: 1 }), 'night');
+  assert.ok(lum(n.top) < 110, '밤 색온도가 너무 밝다');
+});
+
+test('paintSky 는 바탕 → 틴트 → 구름 → 톤 순서로 얹고, 로딩 전엔 그라데이션으로 떨어진다', () => {
   const from = render.indexOf('function paintSky');
   const to = render.indexOf('function drawSoftClouds');
   const paint = render.slice(from, to);
   const grad = paint.indexOf('ctx.createLinearGradient(0, y, 0, y + h)');
   const cover = paint.indexOf('drawCover(ctx, tex, x, y, w, h');
-  const tint = paint.indexOf('tintSky(ctx, x, y, w, h, pal)');
-  const moon = paint.indexOf('drawMoon(ctx');
+  const tint = paint.indexOf('tintSky(ctx, x, y, w, h, pal, tone)');
+  const clouds = paint.indexOf('drawCloudLayers(ctx, x, y, w, h, plan, q)');
   const tone = paint.indexOf('applyTone(ctx, x, y, w, h, opts.tone)');
-  assert.ok(grad > 0 && cover > grad && tint > cover, '사진·틴트 순서가 어긋났다');
-  assert.ok(tone > tint, '톤이 사진 위에 오지 않는다');
-  assert.ok(moon > 0 && moon < tone, '달 위상이 톤 아래에 있다');
+  assert.ok(grad > 0 && cover > grad, '바탕 그라데이션 → 사진 순서가 어긋났다');
+  assert.ok(tint > cover, '틴트가 바탕 위에 오지 않는다');
+  assert.ok(clouds > tint, '구름 레이어가 틴트 위에 오지 않는다');
+  assert.ok(tone > clouds, '톤이 구름 위에 오지 않는다');
   // 이미지가 없으면(로딩 전·Node) 그라데이션이 그대로 남는다
   assert.match(paint, /if \(tex && SKY_OK\[texId\] && \(tex\.width \|\| tex\.naturalWidth\)\)/);
   assert.ok(render.indexOf("if (typeof Image === 'undefined') return;") > 0, 'Node 폴백이 없다');
-  // 준비 콜백 + 첫 화면 한 장 우선
+  // 준비 콜백 + 첫 화면 한 장 우선, 구름도 같은 하늘 것부터
   assert.ok(render.indexOf('onReady: onReady') > 0, 'onReady 가 export 되지 않는다');
   assert.ok(render.indexOf('preloadSkies: preloadSkies') > 0, 'preloadSkies 가 export 되지 않는다');
+  assert.ok(render.indexOf('preloadClouds: preloadClouds') > 0, 'preloadClouds 가 export 되지 않는다');
   assert.ok(render.indexOf('textureFor: textureFor') > 0, 'textureFor 가 export 되지 않는다');
   assert.ok(app.indexOf('SR.onReady(') > 0, 'app.js 가 사진 로딩 뒤 다시 그리지 않는다');
   assert.match(app, /SR\.onReady\([\s\S]{0,320}renderPlate\('A', 1\)/, 'onReady 콜백이 포스터를 다시 그리지 않는다');
-  assert.match(app, /preloadSkyImage[\s\S]{0,240}SR\.preloadSkies\(\[SR\.textureFor/, '필요한 한 장을 먼저 받지 않는다');
-  assert.ok(render.indexOf("ctx.globalCompositeOperation = 'soft-light'") > 0, '틴트가 블렌딩이 아니다');
+  assert.match(app, /preloadSkyImage[\s\S]{0,240}SR\.preloadSkies\(\[SR\.textureFor/, '필요한 바탕 한 장을 먼저 받지 않는다');
+  assert.match(app, /SR\.preloadClouds\(SR\.cloudIdsFor\(sky\)\)/, '이 하늘의 구름 텍스처를 먼저 받지 않는다');
+  assert.ok(render.indexOf("ctx.globalCompositeOperation = 'soft-light'") > 0, '기상 틴트가 블렌딩이 아니다');
+  assert.ok(render.indexOf("ctx.globalCompositeOperation = 'color'") > 0, '계절 색온도가 color 블렌딩이 아니다');
 });
 
 test('미니앱 빌드는 사진 경로를 상대 경로로 바꾸고 skies 폴더를 함께 내보낸다', () => {
   const build = fs.readFileSync(path.join(ROOT, 'scripts/build-miniapp.py'), 'utf8');
   assert.ok(build.indexOf("var SKY_BASE = 'skies/'") > 0, '미니앱 상대 경로 치환이 없다');
+  assert.ok(build.indexOf("var CLOUD_BASE = 'clouds/'") > 0, '미니앱 구름 경로 치환이 없다');
   assert.ok(build.indexOf('skies_dst') > 0, 'skies 폴더 복사가 없다');
+  assert.ok(build.indexOf('clouds_dst') > 0, 'clouds 폴더 복사가 없다');
   assert.strictEqual(html.indexOf('/assets/skies/'), -1, 'index.html 에 사진 경로가 박혀 있다');
 });
 
