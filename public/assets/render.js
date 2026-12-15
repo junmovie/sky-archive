@@ -1009,18 +1009,27 @@
       ctx.fillStyle = cg;
       ctx.fillRect(x, y, w, h);
     } else if (tone === 'film') {
+      // 아날로그 필름: 암부 매트 페이드 + 따뜻한 크림 하이라이트 + 비네트 + 필름 입자
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = 'rgba(28,44,50,0.22)';
+      ctx.fillRect(x, y, w, h);
       ctx.globalCompositeOperation = 'soft-light';
-      ctx.fillStyle = 'rgba(255,236,204,0.42)';
+      ctx.fillStyle = 'rgba(255,224,178,0.65)';
       ctx.fillRect(x, y, w, h);
       ctx.globalCompositeOperation = 'overlay';
       var fg2 = ctx.createLinearGradient(0, y, 0, y + h);
-      fg2.addColorStop(0, 'rgba(40,46,60,0.18)');
-      fg2.addColorStop(0.55, 'rgba(120,110,96,0.02)');
-      fg2.addColorStop(1, 'rgba(255,226,186,0.2)');
+      fg2.addColorStop(0, 'rgba(30,44,58,0.24)');
+      fg2.addColorStop(0.5, 'rgba(130,115,98,0.04)');
+      fg2.addColorStop(1, 'rgba(255,212,160,0.32)');
       ctx.fillStyle = fg2;
       ctx.fillRect(x, y, w, h);
       ctx.globalCompositeOperation = 'source-over';
-      addGrain(ctx, x, y, w, h, 0.05);
+      var vg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.45, w * 0.28, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.72);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(12,10,18,0.28)');
+      ctx.fillStyle = vg;
+      ctx.fillRect(x, y, w, h);
+      addGrain(ctx, x, y, w, h, 0.11);
     }
     ctx.restore();
   }
