@@ -285,11 +285,21 @@
   <button type="button" class="lb-x" id="lightboxClose" aria-label="Close" data-i18n-aria="btn.close">✕</button>
 </div>
 
-<script src="/assets/config.js?v=20261215y"></script>
-<script src="/assets/urlstate.js?v=20261215y"></script>
-<script src="/assets/i18n.js?v=20261215y"></script>
-<script src="/assets/render.js?v=20261215y"></script>
-<script src="/assets/app.js?v=20261215y"></script>
+<!-- 인앱 브라우저 / 사진첩 저장용 실제 <img> 모달 (길게 눌러 사진 앱에 저장) -->
+<div class="lightbox save-modal" id="saveModal" hidden role="dialog" aria-modal="true">
+  <div class="lb-bg" data-close="1"></div>
+  <div class="save-hold-badge" data-i18n="save.hold">Long-press the image to Save to Photos</div>
+  <figure class="lb-fig save-fig">
+    <img id="savePreviewImg" class="save-preview-img" alt="SkyArchive Poster">
+  </figure>
+  <button type="button" class="lb-x" id="saveModalClose" aria-label="Close" data-i18n-aria="btn.close">✕</button>
+</div>
+
+<script src="/assets/config.js?v=20261215z"></script>
+<script src="/assets/urlstate.js?v=20261215z"></script>
+<script src="/assets/i18n.js?v=20261215z"></script>
+<script src="/assets/render.js?v=20261215z"></script>
+<script src="/assets/app.js?v=20261215z"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

@@ -1107,22 +1107,88 @@
       target.toBlob(function (blob) {
         if (!blob) return;
         if (state.ready && state.ready.url && window.URL && URL.revokeObjectURL) URL.revokeObjectURL(state.ready.url);
-        state.ready = (blob && window.URL) ? { url: URL.createObjectURL(blob), key: posterKey() } : null;
+        state.ready = (blob && window.URL) ? { blob: blob, url: URL.createObjectURL(blob), key: posterKey() } : null;
       }, 'image/png');
     } catch (e) { logErr(e); }
   }
   function posterKey() {
     var a = resolvedSky('A');
     if (!a) return '';
-    return [state.mode, state.date, a.city, a.hour_label, state.A.note, state.B.note,
+    return [state.mode, state.ratio, state.date, a.city, a.hour_label, state.A.note, state.B.note,
       state.tone, (state.photo ? 'p' : ''), (state.skyB ? state.skyB.city : '')].join('|');
+  }
+
+  function isInAppBrowser() {
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    return /Instagram|KAKAOTALK|FBAN|FBAV|Line|NAVER|Threads/i.test(ua);
+  }
+  function isTouchMobile() {
+    var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    return /iPhone|iPad|iPod|Android/i.test(ua);
+  }
+
+  function openSaveModal(srcUrl) {
+    var box = $('saveModal'), img = $('savePreviewImg');
+    if (!box || !img || !srcUrl) return false;
+    img.src = srcUrl;
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+    return true;
+  }
+  function closeSaveModal() {
+    var box = $('saveModal');
+    if (!box) return;
+    box.hidden = true;
+    if ($('lightbox') && !$('lightbox').hidden) return;
+    if ($('shareSheet') && !$('shareSheet').hidden) return;
+    document.body.style.overflow = '';
   }
 
   function saveImage() {
     if (!state.skyA) { toast(t('err.bad_coords')); return; }
     var name = posterName();
-    if (state.ready && state.ready.url && state.ready.key === posterKey()) {
-      tapDownload(state.ready.url, name, false);
+    var ready = (state.ready && state.ready.key === posterKey()) ? state.ready : null;
+
+    // 1) 인앱 브라우저(인스타·카톡 등) — 다운로드가 막히므로 길게 눌러 사진첩에 저장하는 실제 <img> 모달
+    if (isInAppBrowser()) {
+      var src = ready && ready.url ? ready.url : null;
+      if (!src) {
+        var cIn = exportCanvas(1);
+        if (!cIn) return;
+        src = cIn.toDataURL('image/png');
+      }
+      openSaveModal(src);
+      return;
+    }
+
+    // 2) 일반 모바일 브라우저(iOS Safari / Android Chrome) — 클릭 동기 컨텍스트에서 바로 navigator.share(files)
+    if (isTouchMobile()) {
+      if (ready && ready.blob && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        try {
+          var file = new File([ready.blob], name, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'SkyArchive' }).catch(function (err) {
+              if (err && err.name === 'AbortError') return;
+              if (ready.url) openSaveModal(ready.url);
+            });
+            return;
+          }
+        } catch (e) { logErr(e); }
+      }
+      // 사전 캐시가 아직 없거나 파일 공유 미지원 모바일 — 길게 눌러 저장 모달로 폴백
+      var srcMob = ready && ready.url ? ready.url : null;
+      if (!srcMob) {
+        var cMob = exportCanvas(1);
+        if (!cMob) return;
+        srcMob = cMob.toDataURL('image/png');
+      }
+      openSaveModal(srcMob);
+      return;
+    }
+
+    // 3) PC 데스크톱 — 즉시 파일 다운로드
+    if (ready && ready.url) {
+      tapDownload(ready.url, name, false);
       state.ready = null;
       toast(t('save.done'));
       scheduleExportBuild();
@@ -1270,6 +1336,7 @@
     updateSaveSub();
     store('sa.ratio', id);
     renderAll(1);
+    scheduleExportBuild();
   }
 
   /* ------------------------------------------- 포스터 전체화면 확대 */
@@ -1764,6 +1831,10 @@
     $('lightboxClose').addEventListener('click', closeLightbox);
     // 확대 화면은 어디를 눌러도 닫힌다 (폰에서는 배경 여백이 좁다)
     $('lightbox').addEventListener('click', closeLightbox);
+    if ($('saveModalClose')) $('saveModalClose').addEventListener('click', closeSaveModal);
+    if ($('saveModal')) $('saveModal').addEventListener('click', function (e) {
+      if (e.target && e.target.getAttribute('data-close')) closeSaveModal();
+    });
     ['chipsA', 'chipsB'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener('scroll', updateChipFade, { passive: true });
@@ -1776,6 +1847,7 @@
       if (e.key !== 'Escape') return;
       closeSheets();
       closeLightbox();
+      closeSaveModal();
     });
     $('shareCopy').addEventListener('click', function () {
       copyText($('shareCaption').textContent);
