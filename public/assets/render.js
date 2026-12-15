@@ -1100,7 +1100,11 @@
     if (note) {
       ctx.fillStyle = 'rgba(255,255,255,0.66)';
       setFont(ctx, F.sans, 24 * u, 400);
-      ctx.fillText('— ' + note + ' —', w / 2, metaY + 46 * u);
+      var noteLines = wrapLines(ctx, '— ' + note + ' —', w - 160 * u);
+      if (noteLines.length > 2) noteLines = noteLines.slice(0, 2);
+      for (var ni = 0; ni < noteLines.length; ni++) {
+        ctx.fillText(noteLines[ni], w / 2, metaY + (44 + ni * 30) * u, w - 140 * u);
+      }
     }
     ctx.textAlign = 'left';
 
