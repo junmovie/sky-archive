@@ -201,7 +201,14 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   .plates{--plate-h:min(72svh,760px)}
   .tools{margin:0}
   .panel{grid-column:2;grid-row:1 / span 2;border-top:0;padding-top:2px}
-  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(58svh,660px)}
+  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(68svh,720px)}
+  /* ── 2분할(우리의 하늘 2)일 때 ─────────────────────────────
+     기본 왼쪽 칼럼(300~430px)에서는 카드가 209×372px 로 줄어 글씨가 안 읽혔다.
+     2분할에서만 페이지를 조금 넓히고 왼쪽 칼럼을 580px 이상 확보해
+     카드 한 장이 300×530px 이상으로 커진다. 1분할은 예전 균형 그대로 둔다. */
+  body.is-two .app{max-width:1240px}
+  body.is-two main{grid-template-columns:minmax(480px,1.35fr) minmax(300px,1fr)}
+  body.is-two .plates.two{--plate-h:min(68svh,720px)}
   footer{grid-column:1 / -1}
 }
 

@@ -697,6 +697,14 @@
 
   /* ------------------------------------------------------------- 모드 */
 
+  /** 2분할이면 body 에 is-two 를 단다 — PC(900px~)에서 카드 두 장이 들어가도록
+   *  왼쪽 칼럼 폭을 넓히는 CSS 스위치 (1분할은 예전 그대로) */
+  function syncModeClass() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (state.mode === 'two') document.body.classList.add('is-two');
+    else document.body.classList.remove('is-two');
+  }
+
   function setMode(m) {
     state.mode = m;
     var one = m === 'one';
@@ -707,6 +715,7 @@
     $('figB').hidden = one;
     $('blockB').hidden = one;
     $('plates').className = 'plates' + (one ? '' : ' two');
+    syncModeClass();
     $('saveSub').textContent = one ? t('save.sub') : t('save.subDuo');
     $('stageNote').textContent = stageNoteText();
     updateDiff();
@@ -1430,6 +1439,7 @@
       $('figB').hidden = false;
       $('blockB').hidden = false;
       $('plates').className = 'plates two';
+      syncModeClass();
       $('modeTwo').className = 'mode-btn is-on';
       $('modeOne').className = 'mode-btn';
       $('modeTwo').setAttribute('aria-pressed', 'true');

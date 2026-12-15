@@ -678,7 +678,17 @@
 
   /* --------------------------------------------------------------- 구름 */
 
-  /* FBM(다층 노이즈) — 구름 알갱이의 결. 한 번 만들어 두고 쓴다. */
+  /*
+   * 구름은 '가로로 길게 퍼지는 얇은 띠'로만 그린다.
+   *
+   * 예전에는 작은 솜덩이(적운)를 수십 개씩 찍어 구름을 만들었는데, 그 둥근 덩어리가
+   * 하늘에 붙여 놓은 스티커처럼 보여 가짜 티가 났다. 지금은 둥근 구름 스프라이트를
+   * 아예 쓰지 않고, 한 겹이 가로:세로 12:1 이상인 아주 평평한 타원(새털구름·층운)만
+   * 겹겹이 깐다. 띠의 개수·길이·두께·농도·높이 범위는 모두 운량에 비례한다.
+   */
+
+  /* FBM(다층 노이즈) — 띠의 결. 한 번 만들어 두고 쓴다.
+     가로로 늘여 찍기 때문에 알갱이가 아니라 섬유(fiber)처럼 보인다. */
   var NOISE_CACHE = { key: '', cv: null };
   function noiseTile(seed, size) {
     var key = (seed >>> 0) + ':' + size;
@@ -719,10 +729,11 @@
     var d = img.data;
     for (var i = 0; i < acc.length; i++) {
       var v = acc[i] / norm;                    // 0~1
-      var al = Math.pow(clamp((v - 0.22) / 0.62, 0, 1), 1.15);  // 대부분 옅고 일부만 진하게
+      // 결이 성긴 곳은 알파를 깎아, 띠가 섬유처럼 흩어지게 한다 (0.42 ~ 1)
+      var al = Math.pow(clamp((v - 0.20) / 0.60, 0, 1), 1.25);
       var o4 = i * 4;
       d[o4] = d[o4 + 1] = d[o4 + 2] = 255;
-      d[o4 + 3] = Math.round((0.8 + al * 0.2) * 255);
+      d[o4 + 3] = Math.round((0.26 + al * 0.74) * 255);
     }
     g.putImageData(img, 0, 0);
     NOISE_CACHE.key = key; NOISE_CACHE.cv = cv;
@@ -730,32 +741,69 @@
   }
 
   /**
-   * 구름 층을 반해상도 캔버스에 그려 FBM 결로 알갱이를 넣고, 다시 키워 얹는다.
-   * 타원 하나하나의 테가 사라지고 실제 구름처럼 결이 살아난다.
-   * 캔버스를 못 만들면(드물다) 그대로 한 번에 그린다.
+   * 띠를 한 겹 그린다 — 가운데가 평평하고 가장자리로 아주 길게 사라지는 평평한 타원과
+   * 그 위에 겹치는 가느다란 실 몇 가닥. 어느 것도 세로가 가로의 1/6 을 넘지 않으므로
+   * 뭉게 덩어리(솜사탕)로 보이지 않는다.
+   * rh 는 rw 의 1/12 을 넘지 않는다 (= 띠 자체는 가로:세로 12:1 이상 보장).
+   */
+  function cloudStroke(ctx, bx, by, rw, rh, a, cTop, cLow, rot, rnd, strands) {
+    if (a <= 0.0015 || rw <= 1) return;
+    rh = Math.max(0.8, Math.min(rh, rw / 12));
+    rnd = rnd || Math.random;
+
+    /* 바탕 — 띠 전체를 아주 옅게 덮는 평평한 타원 (틈을 메운다) */
+    softEllipse(ctx, bx, by, rw, rh * 1.2, rot, mix(cTop, cLow, 0.3), a * 0.34, 0.22);
+
+    /* 실 — 길이·두께·높이를 조금씩 달리한 가느다란 가닥을 겹쳐 결을 만든다.
+       가닥마다 가로:세로 12:1 이상인 평평한 타원이라 뭉게 덩어리로 보이지 않는다. */
+    var n = Math.max(2, strands || 6);
+    for (var i = 0; i < n; i++) {
+      var off = (rnd() - 0.5) * 2;                     // -1 ~ 1 (띠 안 위치)
+      var lenK = 0.45 + 0.55 * Math.sqrt(Math.max(0, 1 - off * off * 0.75));
+      var sw = rw * lenK * (0.55 + rnd() * 0.45);
+      var sh = Math.min(rh * (0.30 + rnd() * 0.55), sw / 6);   // 가로:세로 6:1 이상 보장
+      var sx = bx + rw * off * 0.34;
+      var sy = by + rh * (rnd() - 0.5) * 1.9;
+      var sa = a * (0.20 + rnd() * 0.34) * (1 - Math.abs(off) * 0.35);
+      var sk = Math.abs(off) * 0.5 + rnd() * 0.2;
+      softEllipse(ctx, sx, sy, sw, sh, rot + (rnd() - 0.5) * 0.006,
+        mix(cTop, cLow, clamp(sk, 0, 1)), sa, 0.26);
+    }
+
+    /* 윗면 — 볕을 받아 조금 밝은 실 한 가닥 (구름이 공중에 떠 있는 느낌) */
+    softEllipse(ctx, bx, by - rh * 0.6, rw * 0.94, rh * 0.28, rot, cTop, a * 0.13, 0.2);
+    /* 아래로 아주 옅게 번지는 바탕 — 띠의 밑면이 하늘에 녹는다 */
+    softEllipse(ctx, bx, by + rh * 0.35, rw * 0.9, rh * 1.85, rot, cLow, a * 0.18, 0.06);
+  }
+
+  /**
+   * 구름 띠 전체. 반해상도 캔버스에 그린 뒤 FBM 결로 알파를 깎고(가로로 크게 늘여
+   * 섬유질로), 다시 키워 얹는다 — 타원 하나하나의 테가 사라지고 실제 구름처럼 결이 산다.
    */
   function drawSoftClouds(ctx, x, y, w, h, o) {
-    var sc = 0.5;
+    // 초안(드래그 중)은 더 낮은 해상도로 — 손가락을 따라오는 속도가 먼저다
+    var sc = o.draft ? 0.4 : 0.55;
     var cc = createCanvas(Math.max(2, Math.round(w * sc)), Math.max(2, Math.round(h * sc)));
     var cctx = cc && cc.getContext ? cc.getContext('2d') : null;
-    if (!cctx) { drawClouds(ctx, x, y, w, h, o); return; }
+    if (!cctx) { drawCloudBands(ctx, x, y, w, h, o); return; }
     prepareCtx(cctx);
     cctx.scale(sc, sc);
     cctx.translate(-x, -y);
-    drawClouds(cctx, x, y, w, h, o);
+    drawCloudBands(cctx, x, y, w, h, o);
 
-    // FBM 결 — 구름 알파를 얼룩덜룩하게 깎아 섬유·솜 질감을 준다
+    // FBM 결 — 구름 알파를 가로로 크게 늘인(3.4배 × 세로 0.72배) 얼룩으로 깎는다.
+    // 가로로 늘이기 때문에 알갱이가 아니라 실오라기처럼 끊긴다.
     var tile = noiseTile(o.seed || 1, 256);
     if (tile) {
       var pat = cctx.createPattern(tile, 'repeat');
       if (pat) {
+        var kx = 3.4, ky = 0.72;
         cctx.save();
         cctx.setTransform(1, 0, 0, 1, 0, 0);
         cctx.globalCompositeOperation = 'destination-in';
-        var kk = 1.15;
-        cctx.scale(kk, kk);
+        cctx.scale(kx, ky);
         cctx.fillStyle = pat;
-        cctx.fillRect(0, 0, Math.ceil(cc.width / kk) + 1, Math.ceil(cc.height / kk) + 1);
+        cctx.fillRect(0, 0, Math.ceil(cc.width / kx) + 2, Math.ceil(cc.height / ky) + 2);
         cctx.restore();
       }
     }
@@ -767,155 +815,98 @@
     ctx.restore();
   }
 
-  function drawClouds(ctx, x, y, w, h, o) {
+  function drawCloudBands(ctx, x, y, w, h, o) {
     var rnd = o.rnd, u = o.u, q = o.q;
-    var cloud = o.cloud, slot = o.slot, family = o.family;
-    var sunX = o.sunX;
-    var cov = cloud / 100;
-    var bgTone = mix(o.pal[2], o.pal[3], 0.35);
+    var cov = clamp(o.cloud / 100, 0, 1);
+    if (cov <= 0.015) return;                    // 맑음 — 구름 없음
+
+    var bgTone = mix(o.pal[2], o.pal[3], 0.3);
     // 구름이 하늘을 덮을수록 대비가 낮아진다 (흐린 날 구름은 회색 덩어리)
     var flat = clamp((cov - 0.45) * 1.2, 0, 0.6);
-    var lit = mix(o.litColor, bgTone, flat);
-    var shd = mix(o.shadowColor, bgTone, flat * 0.75);
-    var body = mix(lit, shd, 0.45);
+    var lit = mix(o.litColor, bgTone, flat * 0.9);
+    var shd = mix(o.shadowColor, bgTone, flat * 0.55);
+    var sunX = o.sunX, warm = o.warm, night = o.night;
+    var minH = 1.5 * u;
 
-    /* (a) 고층 권운 — 새털처럼 가로로 길게 */
-    if (cloud < 82) {
-      var wisps = Math.max(2, Math.round((4 + cov * 6) * q));
-      for (var i = 0; i < wisps; i++) {
-        var wx = x + w * (0.02 + rnd() * 0.96);
-        var wy = y + h * (0.03 + rnd() * 0.4);
-        var wrx = w * (0.10 + rnd() * 0.2);
-        var wry = wrx * (0.045 + rnd() * 0.07);
-        var rot = (rnd() - 0.5) * 0.22;
-        var wa = (0.018 + rnd() * 0.03) * (1 - cov * 0.3);
-        var segs = Math.max(4, Math.round(7 * q));
-        for (var j = 0; j < segs; j++) {
-          var tt = j / (segs - 1) - 0.5;
-          softEllipse(ctx,
-            wx + tt * wrx * 1.7 + (rnd() - 0.5) * wrx * 0.1,
-            wy + tt * wrx * 0.2 + (rnd() - 0.5) * wry,
-            wrx * (0.2 + rnd() * 0.3) * (1 - Math.abs(tt) * 0.55),
-            wry * (0.5 + rnd() * 0.7), rot,
-            mix(lit, '#ffffff', 0.3), wa * (0.5 + rnd() * 0.9), 0.03);
-        }
+    function prox(bx) { return clamp(1 - Math.abs(bx - sunX) / (w * 0.85), 0, 1); }
+    // 띠의 색: 그림자색 ↔ 볕 받은 색. 해 쪽 띠는 밝게 뜬다
+    var bright = night ? '#c3cfe6' : '#ffffff';
+    // 흐릴수록 구름은 흰색이 아니라 회색이 된다 (맑은 날 얇은 구름만 하얗다)
+    var wb = night ? 1 : (1 - flat * 0.85);
+    function bandColor(px, jitter) {
+      var p = prox(px);
+      var c = mix(shd, lit, clamp(0.42 + jitter * 0.4 + p * 0.22, 0, 1));
+      // 낮 구름은 하늘보다 확실히 밝아야 '구름'으로 읽힌다 (밤은 달빛 쪽만 살짝)
+      var toB = (night ? 0.10 + p * 0.22 : 0.42 + p * 0.30) * wb;
+      return { top: mix(c, bright, toB), low: mix(c, lit, 0.35 + p * 0.4), p: p };
+    }
+
+    /* (1) 새털구름 — 하늘 위쪽을 길게 가로지르는 아주 얇은 띠 */
+    var hiN = Math.max(2, Math.round((3 + cov * 7) * q));
+    for (var i = 0; i < hiN; i++) {
+      var cy = y + h * (0.02 + Math.pow(rnd(), 0.72) * (0.40 + cov * 0.16));
+      var rw = w * (0.42 + rnd() * 0.55);
+      var rh = Math.max(minH, rw * (0.016 + rnd() * 0.026));
+      var bx = x + w * (0.5 + (rnd() - 0.5) * 0.8);
+      var a = (0.12 + cov * 0.16) * (0.55 + rnd() * 0.7) * (night ? 1 : 1.15);
+      var bc = bandColor(bx, rnd());
+      cloudStroke(ctx, bx, cy, rw, rh, a, bc.top, bc.low, (rnd() - 0.5) * 0.014, rnd, Math.max(2, Math.round(5 * q)));
+    }
+
+    /* (2) 중층 띠 — 운량이 늘수록 하늘 아래쪽까지 띠가 내려온다 */
+    var midN = Math.round(3 + Math.pow(cov, 1.6) * 22 * q);
+    for (var m = 0; m < midN; m++) {
+      var my = y + h * (0.05 + Math.pow(rnd(), 0.85) * (0.38 + cov * 0.34));
+      var mw = w * (0.40 + rnd() * 0.58);
+      var mh = Math.max(minH, mw * (0.02 + rnd() * 0.038));
+      var mx = x + w * (0.5 + (rnd() - 0.5) * 0.8);
+      var ma = (0.12 + cov * 0.22) * (0.5 + rnd() * 0.8) * (night ? 1 : 1.12);
+      var mc = bandColor(mx, rnd());
+      cloudStroke(ctx, mx, my, mw, mh, ma, mc.top, mc.low, (rnd() - 0.5) * 0.02, rnd, Math.max(2, Math.round(6 * q)));
+      // 볕을 받는 윗면 — 같은 띠의 위 가장자리에 아주 얇은 밝은 결
+      if (mc.p > 0.34 && !night) {
+        cloudStroke(ctx, mx + mw * (rnd() - 0.5) * 0.2, my - mh * 0.75, mw * (0.45 + rnd() * 0.4),
+          mh * (0.3 + rnd() * 0.35), ma * (0.4 + mc.p * 0.5), mix(mc.top, lit, 0.55), mc.top,
+          (rnd() - 0.5) * 0.015, rnd, Math.max(2, Math.round(4 * q)));
       }
     }
 
-    /* (b) 적운 — 작은 솜덩이를 수십 개 겹쳐 실루엣을 만든다 (큰 타원 테가 보이지 않게) */
-    var cumulusAmount = clamp((cloud - 3) / 34, 0, 1) * clamp((100 - cloud) / 46, 0, 1);
-    var clusters = Math.round(cumulusAmount * cumulusAmount * 9 * q);
-    for (var c = 0; c < clusters; c++) {
-      var depth = Math.pow(rnd(), 0.85);              // 0 = 멀리, 1 = 가까이
-      var cx = x + w * (0.02 + rnd() * 0.96);
-      var cy = y + h * (0.10 + depth * 0.52);
-      var R = w * (0.055 + rnd() * 0.045) * (0.6 + depth * 0.9) * (0.85 + cov * 0.35);
-      var thin = 0.44 + (1 - depth) * 0.22;
-      var baseY = Math.min(cy + R * thin * 0.55, y + h * 0.95);
-      var hazeMix = (1 - depth) * 0.45;
-
-      var dSun = Math.sqrt(Math.pow(cx - sunX, 2) + Math.pow((cy - sunYof(o)) * 1.3, 2)) / (w * 0.9);
-      var prox = clamp(1 - dSun, 0, 1);
-      var clit = mix(mix(lit, o.pal[3], hazeMix), '#ffffff', prox * 0.22);
-      // 한낮의 적운은 볕을 받은 윗면이 흰색에 가깝다
-      if (slot === 'day') clit = mix(clit, '#ffffff', 0.24 + prox * 0.3);
-      var cshd = mix(mix(shd, o.pal[3], hazeMix * 0.6), clit, 0.16);
-      var aPuff = clamp(0.55 + cov * 0.5, 0.3, 0.95) * (1 - depth * 0.18);
-      var sunDir = sunX >= cx ? 1 : -1;
-      var capH = R * thin * (1.0 + 0.5 * (1 - depth));
-
-      // 아주 옅은 바탕 — 덩어리가 하늘에 떠 있는 느낌만 준다
-      softEllipse(ctx, cx, baseY - capH * 0.42, R * 1.7, capH * 0.95, 0,
-        mix(clit, cshd, 0.55), aPuff * 0.45, 0.03);
-
-      // 솜덩이 — 아래(그늘) → 몸통 → 위(볕) 순서로 겹쳐 입체를 만든다.
-      // 한 번에 섞어 그리면 평균색으로 뭉개지므로, 마지막에 칠하는 층이
-      // 공간적으로 갈리도록 세 번에 나눠 찍는다.
-      var puffs = Math.max(26, Math.round((34 + R / (w * 0.009)) * q));
-      var modes = ['body', 'shade', 'light'];
-      for (var ph = 0; ph < 3; ph++) {
-        var mode = modes[ph];
-        var count = mode === 'body' ? puffs : Math.max(6, Math.round(puffs * 0.5));
-        for (var p = 0; p < count; p++) {
-          var px01 = rnd() * 2 - 1;                              // -1 .. 1
-          var dome = Math.sqrt(Math.max(0, 1 - px01 * px01 * 0.85));
-          var px = cx + px01 * R * (0.95 + 0.3 * rnd());
-          var rise, col, al, pr2;
-          if (mode === 'light') {
-            rise = capH * (0.58 + 0.5 * dome) * (0.72 + 0.34 * rnd());
-            col = mix(clit, '#ffffff', 0.12 + prox * 0.3);
-            al = aPuff * (0.3 + 0.3 * rnd());
-          } else if (mode === 'shade') {
-            rise = capH * (0.02 + 0.34 * rnd()) * (0.35 + 0.75 * dome);
-            col = mix(shade(cshd, -0.1), cshd, 0.55);
-            al = aPuff * (0.14 + 0.18 * rnd());
-          } else {
-            rise = Math.pow(rnd(), 0.7) * capH * (0.15 + 0.9 * dome);
-            var tUp = clamp((rise / Math.max(1, capH) - 0.16) / 0.72, 0, 1);
-            col = mix(shade(cshd, -0.05), clit, Math.pow(tUp, 0.7));
-            al = aPuff * (0.34 + 0.38 * rnd());
-          }
-          var py = baseY - rise;
-          pr2 = R * (0.26 + 0.3 * rnd()) * (0.62 + 0.55 * dome) * (mode === 'body' ? 1 : (mode === 'shade' ? 1.15 : 0.82));
-          if (mode === 'body' && (sunDir > 0 ? px > cx : px < cx)) col = mix(col, clit, 0.1 + prox * 0.22);
-          softEllipse(ctx, px, py, pr2, pr2 * (0.74 + 0.28 * rnd()), (rnd() - 0.5) * 0.4, col, al, 0.06);
-        }
-      }
-    }
-
-    /* (c) 층운 — 흐린 날 하늘을 덮는 긴 띠. 위 가장자리만 뭉게, 아래는 부드럽게 */
-    if (cloud > 64) {
-      var ov = (cloud - 64) / 36;
-      var deckCol = slot === 'night' ? mix(o.pal[1], lit, 0.2) : mix(o.pal[2], lit, 0.42);
-      // 천정은 두껍고 지평선 쪽은 얇아지는 결
-      var dg = ctx.createLinearGradient(0, y, 0, y + h * 0.92);
-      dg.addColorStop(0, rgba(mix(deckCol, shd, 0.4), 0.15 * ov));
-      dg.addColorStop(0.45, rgba(mix(deckCol, shd, 0.15), 0.1 * ov));
-      dg.addColorStop(0.8, rgba(deckCol, 0.03 * ov));
-      dg.addColorStop(1, rgba(deckCol, 0));
-      ctx.fillStyle = dg;
+    /* (3) 층운 — 흐린 날 하늘을 덮는 두꺼운 띠. 천정은 두껍고 지평선 쪽은 얇아진다 */
+    if (cov > 0.5) {
+      var ov = (cov - 0.5) / 0.5;                 // 0 ~ 1
+      var deckCol = night ? mix(o.pal[1], lit, 0.22) : mix(o.pal[2], lit, 0.4);
+      var deckDark = mix(deckCol, shade(o.pal[1], -0.22), 0.5);
+      // 천정은 무겁고 지평선은 옅다 — 흐린 하늘의 세로 결
+      var zg = ctx.createLinearGradient(0, y, 0, y + h * 0.7);
+      zg.addColorStop(0, rgba(deckDark, 0.16 * ov));
+      zg.addColorStop(1, rgba(deckDark, 0));
+      ctx.fillStyle = zg;
+      ctx.fillRect(x, y, w, h * 0.7);
+      // 전체를 옅게 덮는 베일 — 띠 사이의 틈을 메워 '흐린 하늘'로 만든다
+      var vg = ctx.createLinearGradient(0, y, 0, y + h * 0.94);
+      vg.addColorStop(0, rgba(mix(deckCol, shd, 0.42), 0.14 * ov));
+      vg.addColorStop(0.42, rgba(mix(deckCol, shd, 0.12), 0.1 * ov));
+      vg.addColorStop(0.78, rgba(deckCol, 0.035 * ov));
+      vg.addColorStop(1, rgba(deckCol, 0));
+      ctx.fillStyle = vg;
       ctx.fillRect(x, y, w, h);
 
-      // 하늘을 가로지르는 층의 물결 — 넓게 번지는 안개와 가느다란 결로만
-      var bands = Math.max(4, Math.round((6 + ov * 9) * q));
-      for (var b2 = 0; b2 < bands; b2++) {
-        var bTop = y + h * (0.02 + rnd() * 0.66);
-        var bH = h * (0.03 + rnd() * 0.08) * (0.7 + ov * 0.65);
-        var ba = (0.03 + ov * 0.075) * (0.6 + rnd() * 0.7);
-        var bx0 = x + w * (rnd() * 0.5 - 0.2);
-        var bW = w * (0.55 + rnd() * 0.6);
-        var c0 = mix(deckCol, shd, 0.25 + rnd() * 0.35);
-        var c1 = mix(deckCol, lit, 0.15 + rnd() * 0.2);
-
-        // 넓고 옅은 안개 veil
-        softEllipse(ctx, bx0 + bW * 0.5, bTop + bH * 0.4, bW * 0.55, bH * 1.15, 0, c0, ba * 0.7, 0.02);
-
-        // 얇은 결 — 조금씩 어긋난 가느다란 띠 여러 개
-        var lines = Math.max(3, Math.round((4 + rnd() * 4) * q));
-        for (var k2 = 0; k2 < lines; k2++) {
-          var ly = bTop + bH * (0.15 + 0.7 * (k2 / Math.max(1, lines - 1))) + (rnd() - 0.5) * bH * 0.15;
-          var lw2 = bW * (0.35 + 0.55 * rnd());
-          var lx = bx0 + bW * 0.5 + (rnd() - 0.5) * bW * 0.3;
-          softEllipse(ctx, lx, ly, lw2, bH * (0.12 + rnd() * 0.2), 0,
-            k2 > lines * 0.6 ? mix(c1, '#ffffff', 0.15) : c0, ba * (0.55 + 0.5 * rnd()), 0.05);
-        }
-
-        // 뭉게진 윗면 — 작은 솜덩이를 성기게
-        var lbl = Math.max(5, Math.round((8 + rnd() * 6) * q));
-        for (var k3 = 0; k3 < lbl; k3++) {
-          var kx01 = rnd();
-          var dome2 = Math.sin(Math.PI * clamp(kx01, 0, 1));
-          var kx = bx0 + bW * kx01;
-          var ky = bTop - bH * (0.25 * dome2) * (0.4 + 0.8 * rnd());
-          var kr = bH * (0.3 + 0.35 * rnd()) * (0.5 + 0.7 * dome2);
-          softEllipse(ctx, kx, ky, kr * 1.6, kr * 0.7, 0,
-            mix(deckCol, lit, 0.15 + 0.25 * rnd()), ba * (0.4 + 0.5 * dome2), 0.08);
-        }
+      var dn = Math.max(4, Math.round((5 + ov * 9) * q));
+      for (var n2 = 0; n2 < dn; n2++) {
+        var t = dn > 1 ? n2 / (dn - 1) : 0;
+        var ny = y + h * (0.03 + t * (0.70 + ov * 0.22)) + (rnd() - 0.5) * h * 0.03;
+        var nw = w * (0.80 + rnd() * 0.75);
+        var nh = Math.max(minH * 2, nw * (0.03 + rnd() * 0.038) * (0.8 + ov * 0.7));
+        var na = (0.10 + ov * 0.18) * (0.6 + rnd() * 0.6) * (1 - t * 0.3);
+        var nc = bandColor(x + w * 0.5, rnd() * 0.5);
+        cloudStroke(ctx, x + w * (0.5 + (rnd() - 0.5) * 0.4), ny, nw, nh, na,
+          mix(mix(nc.low, deckCol, 0.2), lit, 0.16), mix(mix(nc.low, shd, 0.3), deckDark, 0.35),
+          (rnd() - 0.5) * 0.01, rnd, Math.max(3, Math.round(8 * q)));
       }
     }
 
-    /* (d) 폭풍: 운저를 더 낮고 무겁게 */
-    if (family === 'storm') {
+    /* (4) 폭풍: 운저를 더 낮고 무겁게 */
+    if (o.family === 'storm') {
       var stg = ctx.createLinearGradient(0, y + h * 0.12, 0, y + h);
       stg.addColorStop(0, rgba(mix(o.pal[0], '#0a0c14', 0.3), 0.06));
       stg.addColorStop(1, rgba(mix(o.pal[0], '#05060a', 0.55), 0.3));
@@ -924,8 +915,6 @@
       flareBand(ctx, sunX, y + h * 0.68, w * 0.22, h * 0.06, mix(lit, '#ffffff', 0.4), 0.07);
     }
   }
-
-  function sunYof(o) { return o.sunY; }
 
   /* --------------------------------------------------------------- 강수 */
 
