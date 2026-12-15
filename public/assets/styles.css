@@ -284,7 +284,9 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   .more-body{padding:0;animation:none}
   #blockB .more .more-body{padding-top:2px}
 
-  .split-lab{align-items:center;margin:2px 0 10px}
+  .split-lab{align-items:center;gap:8px;margin:2px 0 10px}
+  /* 좁은 화면에서 '같은 날 · 다른 곳' 은 잘리기만 한다 — 라벨과 줄만 남긴다 */
+  .split-lab .hint{display:none}
   .skybar{height:46px;margin-top:6px}
   .skybar-scale{margin-top:3px}
   .seg{padding:9px 2px;font-size:11px;letter-spacing:.04em}
