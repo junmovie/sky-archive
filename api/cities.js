@@ -10,15 +10,16 @@ const { geocode } = require('../lib/openmeteo');
 const { query, sendJson, methodOk, logError } = require('../lib/http');
 
 // 지오코딩이 죽었을 때 쓰는 안전망. 이름은 언어별로 갖고 있는다.
+// 전 세계 대표 도시 8곳 — 어느 언어로 열어도 같은 도시가 같은 순서로 보인다.
 const FALLBACK = [
-  { names: { en: 'Yeosu', ko: '여수', ja: '麗水' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin1: { en: 'Jeollanam-do', ko: '전라남도', ja: '全羅南道' }, lat: 34.7601, lon: 127.6621, tz: 'Asia/Seoul' },
   { names: { en: 'Seoul', ko: '서울', ja: 'ソウル' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin1: { en: 'Seoul', ko: '서울특별시', ja: 'ソウル特別市' }, lat: 37.5665, lon: 126.978, tz: 'Asia/Seoul' },
-  { names: { en: 'Busan', ko: '부산', ja: '釜山' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin1: { en: 'Busan', ko: '부산광역시', ja: '釜山広域市' }, lat: 35.1796, lon: 129.0756, tz: 'Asia/Seoul' },
   { names: { en: 'Tokyo', ko: '도쿄', ja: '東京' }, country: { en: 'Japan', ko: '일본', ja: '日本' }, admin1: { en: 'Tokyo', ko: '도쿄도', ja: '東京都' }, lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
-  { names: { en: 'Paris', ko: '파리', ja: 'パリ' }, country: { en: 'France', ko: '프랑스', ja: 'フランス' }, admin1: { en: 'Île-de-France', ko: '일드프랑스', ja: 'イル・ド・フランス' }, lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
   { names: { en: 'New York', ko: '뉴욕', ja: 'ニューヨーク' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin1: { en: 'New York', ko: '뉴욕주', ja: 'ニューヨーク州' }, lat: 40.7128, lon: -74.006, tz: 'America/New_York' },
+  { names: { en: 'Paris', ko: '파리', ja: 'パリ' }, country: { en: 'France', ko: '프랑스', ja: 'フランス' }, admin1: { en: 'Île-de-France', ko: '일드프랑스', ja: 'イル・ド・フランス' }, lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
   { names: { en: 'London', ko: '런던', ja: 'ロンドン' }, country: { en: 'United Kingdom', ko: '영국', ja: 'イギリス' }, admin1: { en: 'England', ko: '잉글랜드', ja: 'イングランド' }, lat: 51.5074, lon: -0.1278, tz: 'Europe/London' },
-  { names: { en: 'Kyoto', ko: '교토', ja: '京都' }, country: { en: 'Japan', ko: '일본', ja: '日本' }, admin1: { en: 'Kyoto', ko: '교토부', ja: '京都府' }, lat: 35.0116, lon: 135.7681, tz: 'Asia/Tokyo' }
+  { names: { en: 'Rome', ko: '로마', ja: 'ローマ' }, country: { en: 'Italy', ko: '이탈리아', ja: 'イタリア' }, admin1: { en: 'Lazio', ko: '라치오', ja: 'ラツィオ' }, lat: 41.9028, lon: 12.4964, tz: 'Europe/Rome' },
+  { names: { en: 'Sydney', ko: '시드니', ja: 'シドニー' }, country: { en: 'Australia', ko: '호주', ja: 'オーストラリア' }, admin1: { en: 'New South Wales', ko: '뉴사우스웨일스', ja: 'ニューサウスウェールズ' }, lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney' },
+  { names: { en: 'Reykjavik', ko: '레이캬비크', ja: 'レイキャビク' }, country: { en: 'Iceland', ko: '아이슬란드', ja: 'アイスランド' }, admin1: { en: 'Capital Region', ko: '수도권', ja: '首都圏' }, lat: 64.1466, lon: -21.9426, tz: 'Atlantic/Reykjavik' }
 ];
 
 const CACHE = new Map();
@@ -116,3 +117,5 @@ module.exports = async function handler(req, res) {
 };
 
 module.exports.config = { maxDuration: 10 };
+// 테스트에서 추천 도시(앱 칩)와 기본 목록이 어긋나지 않았는지 비교하려고 내보낸다.
+module.exports.FALLBACK = FALLBACK;

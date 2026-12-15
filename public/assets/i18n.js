@@ -28,7 +28,7 @@
       btn: { today: 'Today', open: 'Open this sky', close: 'Close' },
       quick: { today: 'Today', yday: 'Yesterday', year: 'A year ago', decade: '10 years ago' },
       placeholder: {
-        city: 'City name — Seoul, Paris, Kyoto',
+        city: 'City name — Seoul, Tokyo, Paris',
         note: 'A name or a date to remember',
         noteB: 'Their name'
       },
@@ -67,9 +67,15 @@
       diff: { cloud: 'Cloud', precip: 'Rain' },
       spec: {
         high: 'HIGH', low: 'LOW', cloud: 'CLOUD', precip: 'PRECIP', wind: 'WIND',
-        sun: 'SUNRISE / SUNSET', coord: 'COORD', source: 'SOURCE'
+        sun: 'SUNRISE / SUNSET', coord: 'COORD', source: 'SOURCE', temp: 'THIS HOUR'
       },
       source: { archive: 'ERA5 archive', forecast: 'ICON forecast' },
+      src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
+      prov: {
+        tpl: '{src} · {hour} observed · cloud {cloud}% · rain {precip}mm',
+        fcst: '{src} · {hour} forecast · cloud {cloud}% · rain {precip}mm',
+        daily: '{src} · {hour} · daily record · cloud {cloud}% · rain {precip}mm'
+      },
       sun: { rise: 'Sunrise', set: 'Sunset', day: 'Daylight', h: 'h', m: 'm' },
       err: {
         date_required: 'Pick a date first.',
@@ -164,7 +170,7 @@
       opt: '선택',
       btn: { today: '오늘', open: '이 하늘 열기', close: '닫기' },
       quick: { today: '오늘', yday: '어제', year: '1년 전', decade: '10년 전' },
-      placeholder: { city: '도시 이름 — 여수, Paris, 京都', note: '이름이나 기념일을 남겨보세요', noteB: '그 사람의 이름' },
+      placeholder: { city: '도시 이름 — 서울, 도쿄, 파리', note: '이름이나 기념일을 남겨보세요', noteB: '그 사람의 이름' },
       city: { empty: '검색 결과가 없습니다. 다른 이름으로 시도해 보세요.', search: '찾는 중…' },
       slot: { dawn: '새벽', day: '낮', sunset: '노을', night: '밤' },
       tone: { natural: '원본', warm: '따뜻하게', cool: '서늘하게', film: '필름' },
@@ -200,9 +206,15 @@
       diff: { cloud: '운량', precip: '강수' },
       spec: {
         high: '최고기온', low: '최저기온', cloud: '운량', precip: '강수량', wind: '최대풍속',
-        sun: '일출 / 일몰', coord: '좌표', source: '기록 출처'
+        sun: '일출 / 일몰', coord: '좌표', source: '기록 출처', temp: '시각 기온'
       },
       source: { archive: 'ERA5 아카이브', forecast: 'ICON 예보' },
+      src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
+      prov: {
+        tpl: '{src} · {hour} 관측 · 운량 {cloud}% · 강수 {precip}mm',
+        fcst: '{src} · {hour} 예보 · 운량 {cloud}% · 강수 {precip}mm',
+        daily: '{src} · {hour} · 하루 기록 · 운량 {cloud}% · 강수 {precip}mm'
+      },
       sun: { rise: '일출', set: '일몰', day: '낮 길이', h: '시간', m: '분' },
       err: {
         date_required: '날짜를 먼저 골라 주세요.',
@@ -293,7 +305,7 @@
       opt: '任意',
       btn: { today: '今日', open: 'この空をひらく', close: '閉じる' },
       quick: { today: '今日', yday: '昨日', year: '1年前', decade: '10年前' },
-      placeholder: { city: '都市名 — ソウル、Paris、京都', note: '名前や記念日を残せます', noteB: 'その人の名前' },
+      placeholder: { city: '都市名 — ソウル、東京、パリ', note: '名前や記念日を残せます', noteB: 'その人の名前' },
       city: { empty: '見つかりません。別の名前で試してください。', search: '検索中…' },
       slot: { dawn: '夜明け', day: '昼', sunset: '夕暮れ', night: '夜' },
       tone: { natural: 'オリジナル', warm: '暖かく', cool: '涼しく', film: 'フィルム' },
@@ -329,9 +341,15 @@
       diff: { cloud: '雲量', precip: '降水' },
       spec: {
         high: '最高気温', low: '最低気温', cloud: '雲量', precip: '降水量', wind: '最大風速',
-        sun: '日の出 / 日の入', coord: '座標', source: 'データ'
+        sun: '日の出 / 日の入', coord: '座標', source: 'データ', temp: '時刻の気温'
       },
       source: { archive: 'ERA5 アーカイブ', forecast: 'ICON 予報' },
+      src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
+      prov: {
+        tpl: '{src} · {hour} 観測 · 雲量 {cloud}% · 降水 {precip}mm',
+        fcst: '{src} · {hour} 予報 · 雲量 {cloud}% · 降水 {precip}mm',
+        daily: '{src} · {hour} · 1日の記録 · 雲量 {cloud}% · 降水 {precip}mm'
+      },
       sun: { rise: '日の出', set: '日の入', day: '昼の長さ', h: '時間', m: '分' },
       err: {
         date_required: '日付を選んでください。',

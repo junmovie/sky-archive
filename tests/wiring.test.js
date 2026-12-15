@@ -93,3 +93,35 @@ test('상단 좌측 여백 변수(--chrome-left)가 준비돼 있다', () => {
   assert.ok(css.indexOf('--chrome-left') >= 0);
   assert.ok(app.indexOf('--chrome-left') >= 0);
 });
+
+test('추천 도시 칩과 /api/cities 기본 목록이 같은 도시·같은 순서다', () => {
+  const fallback = require('../api/cities.js').FALLBACK;
+  assert.ok(Array.isArray(fallback) && fallback.length >= 6);
+
+  const chips = [];
+  const re = /id: '([a-z]+)', names: \{ en: '([^']+)', ko: '([^']+)', ja: '([^']+)' \}[^}]*?}\)*[^\n]*?lat: (-?\d+(?:\.\d+)?), lon: (-?\d+(?:\.\d+)?), tz: '([^']+)' \}/g;
+  let m;
+  while ((m = re.exec(app)) !== null) {
+    chips.push({ id: m[1], en: m[2], ko: m[3], ja: m[4], lat: +m[5], lon: +m[6], tz: m[7] });
+  }
+  assert.strictEqual(chips.length, fallback.length, '칩 개수와 기본 목록 개수가 다르다');
+
+  chips.forEach((c, i) => {
+    const f = fallback[i];
+    ['en', 'ko', 'ja'].forEach((lang) => {
+      assert.strictEqual(c[lang], f.names[lang], i + '번째 ' + lang + ' 이름');
+    });
+    assert.strictEqual(c.lat, f.lat, c.id + ' lat');
+    assert.strictEqual(c.lon, f.lon, c.id + ' lon');
+    assert.strictEqual(c.tz, f.tz, c.id + ' tz');
+  });
+});
+
+test('추천 칩에 국내 지역(여수·부산)이 남아 있지 않다', () => {
+  const fallback = require('../api/cities.js').FALLBACK;
+  const names = fallback.map((c) => c.names.ko + '/' + c.names.en).join(',');
+  ['여수', '부산', 'Yeosu', 'Busan', 'Kyoto'].forEach((n) => {
+    assert.strictEqual(names.indexOf(n) < 0, true, n + ' 가 기본 목록에 남아 있다');
+  });
+  assert.strictEqual(app.indexOf('여수'), -1);
+});

@@ -815,12 +815,12 @@
     var spec = [
       [L.high || 'HIGH', fmtTemp(sky.temp_max)],
       [L.low || 'LOW', fmtTemp(sky.temp_min)],
+      [L.temp || 'THIS HOUR', fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max)],
       [L.cloud || 'CLOUD', (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%')],
       [L.precip || 'PRECIP', fmtNum(sky.precip, 1) + ' mm'],
       [L.wind || 'WIND', fmtNum(sky.wind, 1) + ' km/h'],
       [L.sun || 'SUNRISE / SUNSET', (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')],
-      [L.coord || 'COORD', sky.coord_label || '—'],
-      [L.source || 'SOURCE', sky.source_label || ((sky.source === 'forecast' || sky.source === 'forecast-auto') ? (L.srcForecast || 'ICON forecast') : (L.srcArchive || 'ERA5 archive'))]
+      [L.coord || 'COORD', sky.coord_label || '—']
     ];
     var colW = (w - pad * 2) * 0.5;
     var rowH = 66 * u;
@@ -837,6 +837,23 @@
       var valW = ctx.measureText(spec[k][1]).width;
       if (valW > colW * 0.94) setFont(ctx, F.mono, 27 * u * (colW * 0.94) / valW, 400);
       fillSpaced(ctx, spec[k][1], gx, gy + 30 * u, 0.8 * u, 'left');
+    }
+
+    /* 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
+    var prov = String(sky.provenance || '').trim();
+    if (prov) {
+      var provY = gridY + 4 * rowH + 22 * u;
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(pad, provY - 24 * u, w - pad * 2, 1 * u);
+      var provSize = 15 * u;
+      setFont(ctx, F.mono, provSize, 400);
+      var provW = measureSpaced(ctx, prov, 1.1 * u);
+      if (provW > w - pad * 2) {
+        provSize = provSize * (w - pad * 2) / provW;
+        setFont(ctx, F.mono, provSize, 400);
+      }
+      ctx.fillStyle = 'rgba(242,237,226,0.58)';
+      fillSpaced(ctx, prov, pad, provY + 16 * u, 1.1 * u, 'left');
     }
 
     if (opts.watermark !== false) {
@@ -878,9 +895,9 @@
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       setFont(ctx, F.mono, 15, 400);
       fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 212, 1.6, 'center');
-      fillSpaced(ctx, fmtTemp(sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 182, 1.2, 'center');
+      fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 182, 1.2, 'center');
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      fillSpaced(ctx, sky.date_label || '', ox + iw / 2, h - 140, 2, 'center');
+      fillSpaced(ctx, (sky.date_label || '') + (sky.hour_label ? ' · ' + sky.hour_label : ''), ox + iw / 2, h - 140, 2, 'center');
       var nt = String(o.note || '').trim();
       if (nt) {
         ctx.fillStyle = 'rgba(255,255,255,0.62)';
@@ -927,6 +944,18 @@
     ctx.fillStyle = dim;
     setFont(ctx, F.mono, 23, 400);
     fillSpaced(ctx, sky.date_full || sky.date_label || '', pad, y + 164, 1.4, 'left');
+    var prov = String(sky.provenance || '').trim();
+    if (prov) {
+      var provSize = 15;
+      setFont(ctx, F.mono, provSize, 400);
+      var provW = measureSpaced(ctx, prov, 1);
+      var provMax = pw * 0.52;
+      if (provW > provMax) {
+        provSize = provSize * provMax / provW;
+        setFont(ctx, F.mono, provSize, 400);
+      }
+      fillSpaced(ctx, prov, w - pad, y + 164, 1, 'right');
+    }
 
     ctx.fillStyle = ink;
     setFont(ctx, F.sans, 28, 300);

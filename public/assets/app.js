@@ -15,15 +15,16 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
   })();
 
-  /* 도시 칩 — 언어별 이름을 함께 갖는다 */
+  /* 도시 칩 — 언어별 이름을 함께 갖는다 (전 세계 대표 도시 8곳) */
   var CHIPS = [
-    { id: 'yeosu', names: { en: 'Yeosu', ko: '여수', ja: '麗水' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin: { en: 'Jeollanam-do', ko: '전라남도', ja: '全羅南道' }, lat: 34.7601, lon: 127.6621, tz: 'Asia/Seoul' },
     { id: 'seoul', names: { en: 'Seoul', ko: '서울', ja: 'ソウル' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin: { en: 'Seoul', ko: '서울특별시', ja: 'ソウル特別市' }, lat: 37.5665, lon: 126.9780, tz: 'Asia/Seoul' },
-    { id: 'busan', names: { en: 'Busan', ko: '부산', ja: '釜山' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin: { en: 'Busan', ko: '부산광역시', ja: '釜山広域市' }, lat: 35.1796, lon: 129.0756, tz: 'Asia/Seoul' },
     { id: 'tokyo', names: { en: 'Tokyo', ko: '도쿄', ja: '東京' }, country: { en: 'Japan', ko: '일본', ja: '日本' }, admin: { en: 'Tokyo', ko: '도쿄도', ja: '東京都' }, lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
-    { id: 'paris', names: { en: 'Paris', ko: '파리', ja: 'パリ' }, country: { en: 'France', ko: '프랑스', ja: 'フランス' }, admin: { en: 'Île-de-France', ko: '일드프랑스', ja: 'イル・ド・フランス' }, lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
     { id: 'newyork', names: { en: 'New York', ko: '뉴욕', ja: 'ニューヨーク' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin: { en: 'New York', ko: '뉴욕주', ja: 'ニューヨーク州' }, lat: 40.7128, lon: -74.0060, tz: 'America/New_York' },
-    { id: 'london', names: { en: 'London', ko: '런던', ja: 'ロンドン' }, country: { en: 'United Kingdom', ko: '영국', ja: 'イギリス' }, admin: { en: 'England', ko: '잉글랜드', ja: 'イングランド' }, lat: 51.5074, lon: -0.1278, tz: 'Europe/London' }
+    { id: 'paris', names: { en: 'Paris', ko: '파리', ja: 'パリ' }, country: { en: 'France', ko: '프랑스', ja: 'フランス' }, admin: { en: 'Île-de-France', ko: '일드프랑스', ja: 'イル・ド・フランス' }, lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
+    { id: 'london', names: { en: 'London', ko: '런던', ja: 'ロンドン' }, country: { en: 'United Kingdom', ko: '영국', ja: 'イギリス' }, admin: { en: 'England', ko: '잉글랜드', ja: 'イングランド' }, lat: 51.5074, lon: -0.1278, tz: 'Europe/London' },
+    { id: 'rome', names: { en: 'Rome', ko: '로마', ja: 'ローマ' }, country: { en: 'Italy', ko: '이탈리아', ja: 'イタリア' }, admin: { en: 'Lazio', ko: '라치오', ja: 'ラツィオ' }, lat: 41.9028, lon: 12.4964, tz: 'Europe/Rome' },
+    { id: 'sydney', names: { en: 'Sydney', ko: '시드니', ja: 'シドニー' }, country: { en: 'Australia', ko: '호주', ja: 'オーストラリア' }, admin: { en: 'New South Wales', ko: '뉴사우스웨일스', ja: 'ニューサウスウェールズ' }, lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney' },
+    { id: 'reykjavik', names: { en: 'Reykjavik', ko: '레이캬비크', ja: 'レイキャビク' }, country: { en: 'Iceland', ko: '아이슬란드', ja: 'アイスランド' }, admin: { en: 'Capital Region', ko: '수도권', ja: '首都圏' }, lat: 64.1466, lon: -21.9426, tz: 'Atlantic/Reykjavik' }
   ];
 
   var HERO = {
@@ -145,6 +146,11 @@
 
   var SLOT_IDS = ['dawn', 'day', 'sunset', 'night'];
 
+  function numOr(v) {
+    var n = Number(v);
+    return isFinite(n) ? n : 0;
+  }
+
   function timelinePalette(sky, hour) {
     var tl = sky.timeline;
     if (!tl || tl.length < 2) return sky.palette;
@@ -153,6 +159,70 @@
     var x = (h - tl[idx].h) / 2;
     var a = tl[idx].pal, b = tl[idx + 1].pal;
     return [lerpHex(a[0], b[0], x), lerpHex(a[1], b[1], x), lerpHex(a[2], b[2], x), lerpHex(a[3], b[3], x)];
+  }
+
+  /**
+   * 그 시각의 실제 기상값과 팔레트 — 서버가 준 hourly 24개 사이를 보간한다.
+   * 슬라이더를 움직일 때 서버를 다시 부르지 않고 바로 이 값을 쓴다.
+   */
+  function hourlyAt(sky, hour) {
+    var hl = sky && sky.hourly;
+    if (!hl || hl.length < 2) return null;
+    var h = clamp(hour, 0, 24);
+    var i0 = Math.min(Math.floor(h), hl.length - 1);
+    var i1 = Math.min(i0 + 1, hl.length - 1);
+    var t = h - i0;
+    var a = hl[i0], b = hl[i1];
+    var near = t < 0.5 ? a : b;
+    function mix(key, digits) {
+      var m = Math.pow(10, digits || 0);
+      var x = numOr(a[key]), y = numOr(b[key]);
+      return Math.round((x + (y - x) * t) * m) / m;
+    }
+    var pal = sky.palette;
+    if (a.pal && b.pal && a.pal.length >= 4 && b.pal.length >= 4) {
+      pal = [lerpHex(a.pal[0], b.pal[0], t), lerpHex(a.pal[1], b.pal[1], t),
+        lerpHex(a.pal[2], b.pal[2], t), lerpHex(a.pal[3], b.pal[3], t)];
+    }
+    return {
+      code: near.code == null ? sky.weather_code : near.code,
+      family: near.family || sky.family || 'clear',
+      cloud: mix('cloud', 0),
+      precip: mix('precip', 1),
+      temp: mix('temp', 1),
+      wind: mix('wind', 1),
+      pal: pal
+    };
+  }
+
+  function dataSourceLabel(sky) {
+    var id = sky && sky.data_source_id;
+    if (id === 'era5') return t('src.era5');
+    if (id === 'icon') return t('src.icon');
+    if (sky && sky.data_source) return String(sky.data_source);
+    if (sky && (sky.source === 'forecast' || sky.source === 'forecast-auto')) return t('src.icon');
+    return t('src.era5');
+  }
+
+  /** 포스터·미리보기 아래에 붙는 관측 근거 문장 */
+  function provenanceText(sky, hour, view) {
+    if (!sky) return '';
+    var key = 'prov.tpl';
+    if (!sky.hourly || sky.hourly_source === 'derived') key = 'prov.daily';
+    else if (sky.hourly_source !== 'era5') key = 'prov.fcst';
+    return t(key, {
+      src: dataSourceLabel(sky),
+      hour: hhmm(hour),
+      cloud: (view && view.cloud != null) ? Math.round(view.cloud) : '—',
+      precip: (view && view.precip != null) ? fmtNum(view.precip, 1) : '—'
+    });
+  }
+
+  function updateProv(which) {
+    var el = $(which === 'A' ? 'provA' : 'provB');
+    if (!el) return;
+    var sky = resolvedSky(which);
+    el.textContent = sky ? (sky.provenance || '') : '';
   }
 
   function slotAtHour(hour, sky) {
@@ -169,9 +239,10 @@
     if (!sky) return null;
     var st = which === 'A' ? state.A : state.B;
     var hour = (st.hour == null) ? (sky.hour == null ? 12 : sky.hour) : st.hour;
+    var now = hourlyAt(sky, hour);
     var pal;
     if (which === 'A' && state.photo && state.photo.palette) pal = state.photo.palette;
-    else pal = timelinePalette(sky, hour);
+    else pal = now ? now.pal : timelinePalette(sky, hour);
 
     var out = {};
     for (var k in sky) if (Object.prototype.hasOwnProperty.call(sky, k)) out[k] = sky[k];
@@ -180,13 +251,26 @@
     out.hour_label = hhmm(hour);
     out.slot = slotAtHour(hour, sky);
     out.slot_label = t('slot.' + out.slot);
-    out.weather = I18.weather(state.lang, sky.weather_code, sky.family);
+    // 그 시각의 실제 구름·강수·기온 (슬라이더를 움직이면 즉시 바뀐다)
+    if (now) {
+      out.weather_code = now.code;
+      out.family = now.family;
+      out.cloud = now.cloud;
+      out.precip = now.precip;
+      out.wind = now.wind;
+      out.hour_temp = now.temp;
+    } else {
+      out.hour_temp = null;
+    }
+    out.weather = I18.weather(state.lang, out.weather_code, out.family);
     out.source_label = t('source.' + (sky.source === 'archive' ? 'archive' : 'forecast'));
+    out.provenance = provenanceText(sky, hour, out);
     out.city = cityLabel(st.city) || sky.city || '';
     out.country = countryLabel(st.city) || sky.country || '';
     out.date_label = dateLabel(sky.date);
     out.date_full = dateFull(sky.date);
-    var q = I18.quote(state.lang, sky.family, sky.quote_index == null ? 0 : sky.quote_index);
+    // 문구도 그 시각의 날씨를 따라간다 (맑은 시각에 비 문구가 나오지 않도록)
+    var q = I18.quote(state.lang, out.family, sky.quote_index == null ? 0 : sky.quote_index);
     out.quote = String(q || '').replace(/\{t\}/g, out.slot_label.toLowerCase());
     return out;
   }
@@ -194,6 +278,7 @@
   function specLabels() {
     return {
       high: t('spec.high').toUpperCase(), low: t('spec.low').toUpperCase(),
+      temp: t('spec.temp').toUpperCase(),
       cloud: t('spec.cloud').toUpperCase(), precip: t('spec.precip').toUpperCase(),
       wind: t('spec.wind').toUpperCase(), sun: t('spec.sun').toUpperCase(),
       coord: t('spec.coord').toUpperCase(), source: t('spec.source').toUpperCase()
@@ -275,6 +360,9 @@
 
     var bar = $(which === 'A' ? 'skybarA' : 'skybarB');
     if (bar) bar.style.opacity = (which === 'A' && state.photo) ? '0.4' : '1';
+
+    // 관측 근거 표시도 같은 시각을 따라간다
+    updateProv(which);
   }
 
   /* ------------------------------------------------------------ 시간대 */
@@ -1272,9 +1360,10 @@
     }
 
     if (!state.A.city) {
-      var dflt = lang === 'ko' ? 'seoul' : lang === 'ja' ? 'tokyo' : 'paris';
+      // 기본 도시는 언제나 전 세계 대표 도시 — 첫 화면(1974-03-21 서울)과 같은 서울로 맞춘다
+      var dflt = lang === 'ko' ? 'seoul' : lang === 'ja' ? 'tokyo' : lang === 'en' ? 'newyork' : 'seoul';
       if (!restored) dflt = 'seoul';
-      var chip = CHIPS.filter(function (c) { return c.id === dflt; })[0] || CHIPS[1];
+      var chip = CHIPS.filter(function (c) { return c.id === dflt; })[0] || CHIPS[0];
       state.A.city = chipToCity(chip);
     }
     if (!state.B.city) {

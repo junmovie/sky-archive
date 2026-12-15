@@ -180,3 +180,115 @@ test('slotAtHour / pickSound 경계', () => {
   assert.strictEqual(engine.pickSound(23, 407, 1132, 'clear', 0, 5), 'night');
   assert.strictEqual(engine.pickSound(12, 407, 1132, 'clear', 0, 30), 'wind');
 });
+
+/* ------------------------------------------------------------ hourly */
+
+/** 24시간짜리 시간별 관측을 가진 행 — 14시만 맑고 21시만 비 */
+function hourlyRow() {
+  const hours = [];
+  for (let h = 0; h < 24; h++) {
+    hours.push({ h: h, code: 3, cloud: 70, precip: 0, temp: 10, wind: 8 });
+  }
+  hours[14] = { h: 14, code: 0, cloud: 10, precip: 0, temp: 24, wind: 5.5 };
+  hours[21] = { h: 21, code: 61, cloud: 95, precip: 6, temp: 9, wind: 22 };
+  return Object.assign({}, ROW, { hourly: hours });
+}
+
+test('buildSky: 14시 맑음·21시 비 — 그 시각 실제 관측으로 날씨가 갈린다', async () => {
+  engine.cacheClear();
+  const clear = await engine.buildSky(Object.assign({ hour: 14, ttl: 0 }, SEOUL), stub(hourlyRow()));
+  const rain = await engine.buildSky(Object.assign({ hour: 21, ttl: 0 }, SEOUL), stub(hourlyRow()));
+
+  assert.strictEqual(clear.hour_family, 'clear');
+  assert.strictEqual(clear.hour_cloud, 10);
+  assert.strictEqual(clear.hour_precip, 0);
+  assert.strictEqual(clear.hour_temp, 24);
+  assert.strictEqual(clear.hour_weather_code, 0);
+  assert.strictEqual(clear.sound, 'clear');
+
+  assert.strictEqual(rain.hour_family, 'rain');
+  assert.strictEqual(rain.hour_cloud, 95);
+  assert.strictEqual(rain.hour_precip, 6);
+  assert.strictEqual(rain.hour_temp, 9);
+  assert.strictEqual(rain.hour_weather_code, 61);
+  assert.strictEqual(rain.hour_wind, 22);
+  assert.strictEqual(rain.sound, 'rain');
+
+  // 하늘 자체도 달라진다
+  assert.notDeepStrictEqual(clear.palette, rain.palette);
+  assert.strictEqual(clear.weather_code, 3);   // 하루 대표값은 그대로
+  assert.strictEqual(clear.cloud, 58);
+});
+
+test('buildSky: hourly 24개를 시간별 팔레트와 함께 내려준다', async () => {
+  engine.cacheClear();
+  const sky = await engine.buildSky(Object.assign({ hour: 14, ttl: 0 }, SEOUL), stub(hourlyRow()));
+
+  assert.strictEqual(sky.hourly.length, 24);
+  assert.strictEqual(sky.hourly_complete, 24);
+  assert.strictEqual(sky.hourly_source, 'era5');
+  sky.hourly.forEach((hh, i) => {
+    assert.strictEqual(hh.h, i);
+    assert.strictEqual(hh.pal.length, 4);
+    hh.pal.forEach((c) => assert.match(c, /^#[0-9a-f]{6}$/));
+    assert.ok(typeof hh.cloud === 'number' && hh.cloud >= 0 && hh.cloud <= 100);
+    assert.ok(typeof hh.family === 'string');
+  });
+  assert.strictEqual(sky.hourly[14].cloud, 10);
+  assert.strictEqual(sky.hourly[21].cloud, 95);
+  assert.strictEqual(sky.hourly[21].precip, 6);
+  assert.deepStrictEqual(sky.hourly[14].pal, sky.palette);
+
+  // 2시간 키프레임 13칸은 시간별 팔레트에서 뽑아 쓴다
+  assert.strictEqual(sky.timeline.length, 13);
+  [0, 2, 4, 6, 8, 10, 12].forEach((h) => {
+    assert.deepStrictEqual(sky.timeline[h / 2].pal, sky.hourly[h].pal);
+  });
+});
+
+test('buildSky: 시간별 값이 없으면 하루 대표값으로 메우고 그렇게 표시한다', async () => {
+  engine.cacheClear();
+  const sky = await engine.buildSky(Object.assign({ hour: 14, ttl: 0 }, SEOUL), stub());
+  assert.strictEqual(sky.hourly.length, 24);
+  assert.strictEqual(sky.hourly_complete, 0);
+  assert.strictEqual(sky.hourly_source, 'derived');
+  assert.strictEqual(sky.hour_family, 'cloud');
+  assert.strictEqual(sky.hour_cloud, 58);
+  sky.hourly.forEach((hh) => assert.strictEqual(hh.cloud, 58));
+  assert.strictEqual(sky.data_source, 'ECMWF ERA5');
+  assert.strictEqual(sky.data_source_id, 'era5');
+});
+
+test('buildSky: 출처 메타 — archive 는 ERA5, forecast 는 ECMWF / ICON', async () => {
+  const forecast = async function () {
+    return { row: hourlyRow(), source: 'forecast', errors: [] };
+  };
+  engine.cacheClear();
+  const sky = await engine.buildSky(Object.assign({ hour: 14, ttl: 0 }, SEOUL), forecast);
+  assert.strictEqual(sky.data_source, 'ECMWF / ICON');
+  assert.strictEqual(sky.data_source_id, 'icon');
+  assert.strictEqual(sky.hourly_source, 'icon');
+  assert.strictEqual(sky.source, 'forecast');
+});
+
+test('hourlyPaletteAt / hourSnapshot — 소수 시각은 두 시간 사이를 보간한다', () => {
+  const red = ['#ff0000', '#ff0000', '#ff0000', '#ff0000'];
+  const blue = ['#0000ff', '#0000ff', '#0000ff', '#0000ff'];
+  const pal24 = new Array(24).fill(red).map((p, i) => (i === 15 ? blue.slice() : p.slice()));
+  assert.deepStrictEqual(engine.hourlyPaletteAt(pal24, 14), red);
+  assert.deepStrictEqual(engine.hourlyPaletteAt(pal24, 15), blue);
+  const mid = engine.hourlyPaletteAt(pal24, 14.5);
+  assert.strictEqual(mid[0], '#800080');
+  assert.deepStrictEqual(engine.hourlyPaletteAt(pal24, 24), red);
+
+  const hours = [];
+  for (let h = 0; h < 24; h++) hours.push({ h: h, code: 3, family: 'cloud', cloud: 40, precip: 0, temp: 10, wind: 5 });
+  hours[21] = { h: 21, code: 61, family: 'rain', cloud: 96, precip: 6, temp: 12, wind: 20 };
+  const snap = engine.hourSnapshot(hours, 21.4);
+  assert.strictEqual(snap.family, 'rain');
+  assert.strictEqual(snap.cloud, 74);     // 21시(96) → 22시(40)
+  assert.strictEqual(snap.precip, 3.6);
+  const before = engine.hourSnapshot(hours, 20.4);
+  assert.strictEqual(before.family, 'cloud');
+  assert.strictEqual(before.cloud, 62);
+});

@@ -4,6 +4,7 @@
 미니앱 시제품(`mini-apps/sky-archive/`)을 Vercel에 바로 올릴 수 있는 형태로 다시 만든 것입니다.
 
 - 실데이터: Open-Meteo **ERA5 재분석**(1940~) + 최근 날짜는 **ICON 예보**로 자동 대체 + **Geocoding** 검색
+  - **1시간 단위(`hourly`)**: 하루 대표값만이 아니라 00:00~23:00 시각별 실제 `weather_code`·`cloud_cover`·`precipitation`·`temperature_2m`·`wind_speed_10m`을 함께 받아, 낮에 맑고 밤에 비 온 날은 시간대마다 하늘이 갈립니다.
 - 그림: 서버가 만든 결정론적 4색 팔레트 + 브라우저 캔버스가 그리는 대기 산란·구름·별·강수·필름 그레인
 - 언어: **영어 기본**, 브라우저 언어가 `ko`면 한국어, `ja`면 일본어. 우측 상단 `EN / KO / JA`로 즉시 전환
 - 의존성 **0개** (npm install 없음). Node 20 런타임의 전역 `fetch`만 씁니다.
@@ -109,7 +110,7 @@ window.SkyConfig = {
 
 ```bash
 npm run check    # 모든 JS 문법 검사 (node --check)
-npm test         # 단위 테스트 30개 (엔진·API·번역·정적 파일)
+npm test         # 단위 테스트 50개 (엔진·1시간 데이터·API·번역·정적 파일)
 npm run verify   # 위 둘을 한 번에
 npm run hero     # public/assets/hero.json 다시 계산 (실제 ERA5 조회)
 ```
@@ -128,6 +129,10 @@ vercel dev                   # API까지 함께 (권장)
 
 ## 5. 동작 메모
 
+- **1시간 단위가 기준**: `lib/openmeteo.js`가 `daily`와 함께 `hourly`(24칸)를 받고, `lib/engine.js`가 그 시각의 실제 구름·강수·기온으로 팔레트를 만듭니다. 응답에는 현재 시각 스냅샷(`hour_weather_code`·`hour_family`·`hour_temp`·`hour_cloud`·`hour_precip`·`hour_wind`)과 `hourly` 24개(`{h, code, family, cloud, precip, temp, wind, pal}`)가 들어 있어, 슬라이더를 움직여도 서버를 다시 부르지 않고 그림이 바뀝니다.
+- **출처 메타**: `source`(`archive`/`forecast`)와 별도로 `data_source`(`ECMWF ERA5` / `ECMWF / ICON`), `data_source_id`(`era5`/`icon`), `hourly_source`(`era5`/`icon`/`derived`), `hourly_complete`(채워진 시각 수)를 내려줍니다. 포스터 하단에는 `ECMWF ERA5 · 15:00 관측 · 운량 12% · 강수 0mm` 형태의 근거 표기가 찍힙니다.
+- 시간별 값이 비어 오면(아주 최근 날짜 등) 하루 대표값으로 메우고 `hourly_source: 'derived'`로 표시해, 포스터 문구도 `하루 기록`으로 바뀝니다.
+- **추천 도시**: 앱 칩(`public/assets/app.js` `CHIPS`)과 `/api/cities` 기본 목록(`api/cities.js` `FALLBACK`)은 **전 세계 대표 도시 8곳**(서울·도쿄·뉴욕·파리·런던·로마·시드니·레이캬비크)으로 같게 유지합니다. 두 목록이 어긋나면 테스트가 잡습니다.
 - **캐시**: 서버는 인메모리 캐시(인스턴스 단위) + `Cache-Control`(과거 기록 24h, 최근 30분)로 두 번 일하지 않습니다.
 - **날짜 범위**: 1940-01-01 ~ 오늘(KST). 방문자 시간대가 하루 앞설 수 있어 `+1일`까지 허용합니다.
 - **결정론**: (날짜, 좌표, 기온, 운량, 강수)가 같으면 팔레트·구름·별 배치가 항상 같습니다. 새로고침해도 그림이 바뀌지 않습니다.

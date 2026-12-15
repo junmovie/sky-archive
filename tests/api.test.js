@@ -63,6 +63,27 @@ test('GET /api/sky — 1974-03-21 서울 노을 200', async () => {
   assert.strictEqual(r.headers['content-type'], 'application/json; charset=utf-8');
 });
 
+test('GET /api/sky — 시간별 배열·관측 스냅샷·출처 메타를 함께 내린다', async () => {
+  const r = await call(skyHandler, BASE + '&hour=14.5');
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.hourly.length, 24);
+  assert.strictEqual(r.json.hourly[0].h, 0);
+  assert.strictEqual(r.json.hourly[23].h, 23);
+  r.json.hourly.forEach((h) => {
+    assert.strictEqual(h.pal.length, 4);
+    assert.ok(typeof h.cloud === 'number');
+    assert.ok(typeof h.temp === 'number');
+  });
+  // 스냅샷 6종
+  ['hour_weather_code', 'hour_family', 'hour_temp', 'hour_cloud', 'hour_precip', 'hour_wind'].forEach((k) => {
+    assert.ok(k in r.json, k + ' 없음');
+  });
+  assert.strictEqual(r.json.hour_label, '14:30');
+  assert.strictEqual(r.json.data_source, 'ECMWF ERA5');
+  assert.strictEqual(r.json.data_source_id, 'era5');
+  assert.strictEqual(r.json.hourly_source, 'derived'); // 스텁은 hourly 없이 하루값만 준다
+});
+
 test('GET /api/sky — hour 를 주면 그 시각', async () => {
   const r = await call(skyHandler, BASE + '&hour=6.50');
   assert.strictEqual(r.status, 200);
@@ -113,19 +134,24 @@ test('GET /api/sky — POST 는 405', async () => {
   assert.strictEqual(r.json.error, 'method_not_allowed');
 });
 
-test('GET /api/cities — 빈 검색어는 대표 도시, 언어별 이름', async () => {
+test('GET /api/cities — 빈 검색어는 전 세계 대표 도시 8곳, 언어별 이름', async () => {
   const en = await call(citiesHandler, '/api/cities');
   assert.strictEqual(en.status, 200);
   assert.strictEqual(en.json.source, 'default');
   assert.strictEqual(en.json.results.length, 8);
-  assert.strictEqual(en.json.results[0].name, 'Yeosu');
+  const brief = en.json.results.map((c) => c.name).join(',');
+  assert.strictEqual(brief, 'Seoul,Tokyo,New York,Paris,London,Rome,Sydney,Reykjavik');
+  // 국내 지역(여수·부산 등)은 추천 칩목록에 두지 않는다
+  ['Yeosu', 'Busan'].forEach((n) => assert.strictEqual(en.json.results.some((c) => c.name === n), false, n));
 
   const ko = await call(citiesHandler, '/api/cities?lang=ko');
-  assert.strictEqual(ko.json.results[1].name, '서울');
-  assert.strictEqual(ko.json.results[1].country, '대한민국');
+  assert.strictEqual(ko.json.results[0].name, '서울');
+  assert.strictEqual(ko.json.results[0].country, '대한민국');
+  assert.strictEqual(ko.json.results.map((c) => c.name).join(','), '서울,도쿄,뉴욕,파리,런던,로마,시드니,레이캬비크');
 
   const ja = await call(citiesHandler, '/api/cities?lang=ja');
-  assert.strictEqual(ja.json.results[3].name, '東京');
+  assert.strictEqual(ja.json.results[1].name, '東京');
+  assert.strictEqual(ja.json.results[3].name, 'パリ');
 });
 
 test('GET /api/cities — 검색 결과를 그대로 돌려준다', async () => {
@@ -161,4 +187,6 @@ test('실제 Open-Meteo 연결 (선택) — 1974-03-21 서울', async (t) => {
   assert.ok(row.source === 'archive' || row.source === 'forecast' || row.source === 'forecast-auto');
   assert.ok(row.row.sunrise && row.row.sunrise.indexOf('T') > 0, 'sunrise=' + row.row.sunrise);
   assert.ok(typeof row.row.temperature_2m_max === 'number');
+  assert.strictEqual(row.row.hourly.length, 24, 'hourly 24칸');
+  assert.ok(row.row.hourly[14] && typeof row.row.hourly[14].cloud === 'number', 'hourly[14]');
 });
