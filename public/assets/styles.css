@@ -192,6 +192,23 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
 footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line)}
 
+/* ── 모바일(<900px): 상단 포스터를 화면 위에 고정해 조작 시 즉시 변화 확인 ── */
+@media (max-width:899px){
+  .left-col{
+    position:sticky;top:0;z-index:20;
+    background:var(--paper);
+    padding:4px 0 8px;
+    border-bottom:1px solid var(--line);
+  }
+  .stage{padding:0 0 2px}
+  .plates{--plate-h:min(36svh,330px)}
+  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(30svh,270px);gap:8px}
+  .tools{margin:6px 0 0;gap:6px}
+  .tools .btn{padding:8px 10px}
+  .tools .btn-sub{display:none}
+  .panel{border-top:0;padding-top:14px}
+}
+
 @media (min-width:900px){
   .app{padding:0 calc(34px + var(--chrome-left)) 40px 34px;padding-left:calc(34px + var(--chrome-left))}
   main{display:grid;grid-template-columns:minmax(300px,430px) minmax(360px,1fr);gap:52px;align-items:start}
