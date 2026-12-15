@@ -80,7 +80,7 @@
     if (o.mode === 'two') p.set('m', '2');
     if (o.tone && o.tone !== 'natural') p.set('t', o.tone);
     put(p, 'a', o.A);
-    put(p, 'b', o.B);
+    if (o.mode === 'two') put(p, 'b', o.B);
     return p;
   }
 
