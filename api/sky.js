@@ -72,6 +72,12 @@ module.exports = async function handler(req, res) {
   const name = cleanText(q.name, 40);
   const country = cleanText(q.country, 40);
 
+  /* 빛공해 등급 — 인구를 주면 그것으로, 등급(0/1/2)을 주면 그대로 쓴다 */
+  let population = Number(cleanText(q.pop, 16));
+  population = isFinite(population) && population > 0 ? population : null;
+  let level = cleanText(q.level, 1);
+  level = (level === '0' || level === '1' || level === '2') ? Number(level) : null;
+
   // 과거(7일 이전) 기록은 사실상 고정 — 오래 캐시한다.
   const isStable = date <= engine.addDays(today, -7);
   const ttl = isStable ? null : 1800;
@@ -89,6 +95,8 @@ module.exports = async function handler(req, res) {
       hour: hour,
       name: name || null,
       country: country || null,
+      population: population,
+      level: level,
       ttl: ttl
     }, weatherRow);
 

@@ -198,6 +198,33 @@
     };
   }
 
+  /* ------------------------------------------------ 빛공해 등급 (밤하늘)
+   * 0 rural 시골·섬·고원 — 칠흑 같은 밤, 잔별 180~280개와 은하수
+   * 1 town  중소도시(여수 같은 해안 도시) — 별 60~90개, 조건 좋으면 은하수 엷게
+   * 2 metro 대도시(서울·도쿄·뉴욕…) — 밝은 별 15~25개, 지평선에 도시 스카이글로우
+   * 서버가 sky.pollution_code 로 내려주고, 없으면(hero·옛 응답) 이름으로 대략 가른다.
+   */
+  var POLLUTION_LEVELS = ['rural', 'town', 'metro'];
+  var POLLUTION_METRO = /seoul|busan|incheon|daegu|daejeon|gwangju|ulsan|suwon|sejong|tokyo|osaka|yokohama|nagoya|kyoto|fukuoka|sapporo|kobe|new york|los angeles|chicago|san francisco|boston|washington|seattle|houston|miami|atlanta|dallas|philadelphia|london|paris|berlin|rome|madrid|barcelona|amsterdam|vienna|munich|lisbon|moscow|istanbul|warsaw|stockholm|oslo|copenhagen|athens|zurich|brussels|dublin|hong ?kong|singapore|taipei|bangkok|shanghai|beijing|guangzhou|shenzhen|delhi|mumbai|jakarta|manila|kuala lumpur|hanoi|dubai|riyadh|sydney|melbourne|brisbane|perth|auckland|toronto|vancouver|montreal|mexico city|sao paulo|rio de janeiro|buenos aires|santiago|lima|bogota|cairo|lagos|nairobi|johannesburg|cape town/;
+  var POLLUTION_RURAL = /uyuni|troms|reykjav|santorini|dolsan|atacama|namib|wadi rum|village|island|읍|면|리/;
+
+  function pollutionLevel(sky) {
+    if (sky) {
+      if (typeof sky.pollution_code === 'number') return clamp(Math.round(sky.pollution_code), 0, 2);
+      if (typeof sky.pollution === 'string') {
+        var i = POLLUTION_LEVELS.indexOf(sky.pollution);
+        if (i >= 0) return i;
+      }
+      if (typeof sky.urban === 'number') return sky.urban >= 0.6 ? 2 : sky.urban >= 0.25 ? 1 : 0;
+      var nm = String(sky.city || sky.name || '').toLowerCase();
+      if (nm) {
+        if (POLLUTION_RURAL.test(nm)) return 0;
+        if (POLLUTION_METRO.test(nm)) return 2;
+      }
+    }
+    return 1;
+  }
+
   /* --------------------------------------- 계절·기온 색온도 (4 시간대) */
 
   /** HSL(0~360, 0~100, 0~100) → #rrggbb */
@@ -946,6 +973,7 @@
        구름은 2층(실사 구름 텍스처)에서 따로 얹으므로 바탕은 순수하게 둔다.
        (아직 안 받았거나 실패하면 위 그라데이션이 그대로 남는다) */
     var tone = seasonTone(sky, slot);
+    var pol = pollutionLevel(sky);          // 빛공해 등급 0 시골 / 1 중소도시 / 2 대도시
     var band = skyCloudBand(cloud);
     var texId = skyTextureId(slot, family, cloud, precip);
     /* 구름 텍스처가 한 장도 없으면 예전 cloudy 판을 바탕으로 대신한다 (흐린 날이 맑은 하늘이 되지 않게) */
@@ -1061,15 +1089,18 @@
       }, seed);
     }
 
-    /* ── 5. 별: 달빛과 운량이 별을 지운다
+    /* ── 5. 별: 달빛·운량이 별을 지우고, 빛공해 등급이 남는 별의 수를 정한다
        starVisibility = (1 - 운량) * (1 - 달 밝기 * 0.55) */
     var moonIllum = isMoon ? mpMoon.illum : 0;
     var starVis = night
       ? clamp((1 - cloud / 100) * (1 - moonIllum * 0.55), 0, 1)
       : (warm ? clamp((1 - cloud / 100) * 0.18, 0, 0.2) : 0);
+    /* 시골 180~280개 촘촘히 / 중소도시 60~90개 / 대도시 밝은 별 15~25개만 */
+    var starBase = pol === 2 ? 28 : pol === 1 ? 105 : 330;
+    var brightBase = pol === 2 ? 22 : pol === 1 ? 9 : 5;
     if (starVis > 0.02) {
       // 보름달 밤에는 잔별이 줄고, 어두운 밤에는 촘촘히 박힌다
-      var n = Math.round(620 * starVis * (w / 1080) * (h / 1386) * q);
+      var n = Math.round(starBase * starVis * (w / 1080) * (h / 1386) * q);
       var skyTop = y + h * 0.02, skyBottom = y + h * 0.88;
       for (var i = 0; i < n; i++) {
         var sx = x + rnd() * w;
@@ -1093,7 +1124,7 @@
       }
       // 밝은 1등성 몇 개 (십자 반짝임) — 보름달 밤에도 이 몇 개는 남는다
       if (night && !draft) {
-        var bright = Math.max(1, Math.round(1 + starVis * 5));
+        var bright = Math.max(1, Math.round(brightBase * (0.6 + starVis * 0.4)));
         for (var b = 0; b < bright; b++) {
           var bx = x + rnd() * w;
           var by = y + h * (0.03 + rnd() * 0.6);
@@ -1116,9 +1147,12 @@
       }
     }
 
-    /* ── 6. 은하수 띠 (어두운 맑은 밤에만 또렷하다) */
-    if (night && !draft && starVis > 0.34) {
-      var mwA = clamp((starVis - 0.34) / 0.6, 0, 1);
+    /* ── 6. 은하수 띠 (어두운 맑은 밤에만 또렷하다)
+       대도시 0~5% / 중소도시 30~40% / 시골 가장 선명 */
+    var mwGate = pol === 2 ? 0.34 : pol === 1 ? 0.5 : 0.34;
+    var mwK = pol === 2 ? 0.05 : pol === 1 ? 0.38 : 1;
+    if (night && !draft && starVis > mwGate) {
+      var mwA = clamp((starVis - mwGate) / 0.6, 0, 1) * mwK;
       var mcx = x + w * (0.28 + rnd() * 0.44);
       var mcy = y + h * 0.3;
       var bandW = w * 1.6, bandH = h * 0.085;
@@ -1172,6 +1206,40 @@
       ctx.fillRect(x, y, w, h);
     }
 
+    /* ── 7.5 빛공해 — 대도시는 지평선에 따뜻한 스카이글로우, 시골은 빛번짐 없이 더 깊게 */
+    if (night) {
+      if (pol > 0) {
+        var gA = (pol === 2 ? 0.16 : 0.06) * (0.55 + cov0 * 0.9);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        var gband = ctx.createLinearGradient(0, y + h * 0.42, 0, y + h);
+        gband.addColorStop(0, rgba('#20263f', 0));
+        gband.addColorStop(0.55, rgba(mix('#2c2c48', '#6b5340', 0.45), gA * 0.45));
+        gband.addColorStop(1, rgba(pol === 2 ? '#8a6642' : '#4a4356', gA));
+        ctx.fillStyle = gband;
+        ctx.fillRect(x, y + h * 0.42, w, h * 0.58);
+        /* 지평선 아래 한 점에서 퍼지는 둥근 돔 — 도시 불빛이 하늘로 번지는 모양 */
+        var domeR = w * (pol === 2 ? 0.98 : 0.7);
+        var dg = ctx.createRadialGradient(x + w * 0.5, y + h * 1.02, w * 0.04, x + w * 0.5, y + h * 1.02, domeR);
+        dg.addColorStop(0, rgba(pol === 2 ? '#9c7346' : '#544a60', gA * 0.75));
+        dg.addColorStop(0.55, rgba(pol === 2 ? '#6a5238' : '#3d3850', gA * 0.28));
+        dg.addColorStop(1, rgba('#2a2438', 0));
+        ctx.fillStyle = dg;
+        ctx.fillRect(x, y + h * 0.45, w, h * 0.55);
+        ctx.restore();
+      } else {
+        /* 시골 — 아래로 갈수록 살짝 가라앉혀 칠흑에 가깝게 */
+        ctx.save();
+        ctx.globalCompositeOperation = 'multiply';
+        var dk = ctx.createLinearGradient(0, y + h * 0.35, 0, y + h);
+        dk.addColorStop(0, rgba('#ffffff', 0));
+        dk.addColorStop(1, rgba('#b9c6dd', 0.28));
+        ctx.fillStyle = dk;
+        ctx.fillRect(x, y + h * 0.35, w, h * 0.65);
+        ctx.restore();
+      }
+    }
+
     /* ── 8. 강수 질감 */
     if (precip >= 0.2 && (family === 'rain' || family === 'storm')) {
       drawRain(ctx, x, y, w, h, { rnd: rnd, precip: precip, u: u, q: q, storm: family === 'storm', sunX: sunX, night: night });
@@ -1192,15 +1260,30 @@
       }
     }
 
-    /* ── 9. 지평선 헤이즈 (원근감) */
-    var hzA = (warm ? 0.22 : (night ? 0.09 : 0.085)) * (1 - cov0 * 0.45);
-    var hzCol = warm ? mix(pal[3], '#fff3e0', 0.3) : mix(pal[3], '#eef4ff', 0.4);
+    /* ── 9. 지평선 헤이즈 (원근감)
+       도시는 대기 연무가 조금 더 짙고 따뜻하며, 시골은 가장 맑고 깊다 */
+    var hzK = pol === 2 ? 1.45 : pol === 1 ? 1.0 : 0.72;
+    var hzA = (warm ? 0.22 : (night ? 0.09 : 0.085)) * (1 - cov0 * 0.45) * hzK;
+    var hzCol = warm
+      ? mix(pal[3], pol === 0 ? '#ffe9d0' : '#f7ded0', pol === 2 ? 0.42 : 0.3)
+      : mix(pal[3], pol === 0 ? '#eaf3ff' : (pol === 2 ? '#e6ddcf' : '#eef1f0'), pol === 2 ? 0.55 : 0.4);
     var hz = ctx.createLinearGradient(0, y + h * 0.8, 0, y + h);
     hz.addColorStop(0, rgba(hzCol, 0));
     hz.addColorStop(0.62, rgba(hzCol, hzA * 0.55));
     hz.addColorStop(1, rgba(hzCol, hzA));
     ctx.fillStyle = hz;
     ctx.fillRect(x, y + h * 0.8, w, h * 0.2);
+    /* 시골 낮 — 연무 없이 상단부터 깊은 대비 */
+    if (!night && pol === 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      var cl = ctx.createLinearGradient(0, y, 0, y + h * 0.6);
+      cl.addColorStop(0, rgba('#a9c6e8', 0.16));
+      cl.addColorStop(1, rgba('#ffffff', 0));
+      ctx.fillStyle = cl;
+      ctx.fillRect(x, y, w, h * 0.6);
+      ctx.restore();
+    }
 
     /* ── 10. 마감: 비네트 + 그레인 */
     if (!opts.flat) {
@@ -1972,6 +2055,7 @@
       setSkyImage: setSkyImage, skyTextureId: skyTextureId, skyTextureClass: skyTextureClass,
       skyTextureTransform: skyTextureTransform, skyFallbackId: skyFallbackId,
       skyCloudBand: skyCloudBand, seasonTone: seasonTone, cloudPlan: cloudPlan,
+      pollutionLevel: pollutionLevel, POLLUTION_LEVELS: POLLUTION_LEVELS,
       cloudLightFor: cloudLightFor, cloudIdsFor: cloudIdsFor, hslHex: hslHex,
       drawCloudLayers: drawCloudLayers
     }

@@ -180,8 +180,47 @@ def main():
             check(len(buf) > 20 * 1024, "%s 가 너무 작습니다 — 빈 검정 판일 수 있습니다" % n)
             check(len(buf) < 200 * 1024, "%s 가 너무 큽니다 (%dKB)" % (n, len(buf) // 1024))
 
+    # ── 빛공해 등급 (js) — 좌표·인구·이름
+    pol_src = src_pollution = open(os.path.join(ROOT, "lib", "pollution.js"), encoding="utf-8").read()
+    pctx = quickjs.Context()
+    pctx.eval("var module={exports:{}};var exports=module.exports;")
+    pctx.eval(pol_src)
+    pctx.eval("var P=module.exports;")
+    js_cases = [
+        ("강남구", 37.4979, 127.0276, None, "metro"),
+        ("역삼동", 37.5006, 127.0364, 36000, "metro"),
+        ("Seoul", 37.5665, 126.978, None, "metro"),
+        ("Busan", 35.1796, 129.0756, None, "metro"),
+        ("여수", 34.7604, 127.6622, 280000, "town"),
+        ("돌산읍", 34.7167, 127.7333, 12000, "rural"),
+        ("Uyuni", -20.4597, -66.8250, 120000, "rural"),
+        ("Tromso", 69.6492, 18.9553, 77000, "rural"),
+        ("Reykjavik", 64.1466, -21.9426, 135000, "rural"),
+        ("Santorini", 36.3932, 25.4615, 15000, "rural"),
+        ("Smalltown", 35.0, 128.0, 12000, "rural"),
+        ("Metropolis", 35.0, 128.0, 1200000, "metro"),
+    ]
+    got = json.loads(pctx.eval("JSON.stringify(%s.map(function(c){return P.skyPollutionLevel({name:c[0],lat:c[1],lon:c[2],population:c[3]});}))"
+                               % json.dumps(js_cases)))
+    for (case, level) in zip(js_cases, got):
+        check(level == case[4], "빛공해 등급 오판: %s → %s (기대 %s)" % (case[0], level, case[4]))
+
+    # ── 미니앱 백엔드(app.py)의 빛공해 표가 lib/pollution.js 와 같은지
+    py_path = os.path.join(ROOT, "..", "..", "mini-apps", "sky-archive", "app.py")
+    py_path = os.path.abspath(py_path)
+    if os.path.exists(py_path):
+        py = open(py_path, encoding="utf-8").read()
+        js_metro = set(re.findall(r"\['([^']+)',\s*(-?[\d.]+),\s*(-?[\d.]+)\]", src_pollution))
+        py_metro = set(re.findall(r'\("([^"]+)",\s*(-?[\d.]+),\s*(-?[\d.]+)\)', py))
+        check(js_metro == py_metro, "미니앱 app.py 대도시 표가 lib/pollution.js 와 다릅니다 (js %d / py %d)"
+              % (len(js_metro), len(py_metro)))
+        check('sky_pollution_level' in py and 'payload["pollution_code"]' in py,
+              "미니앱 app.py 에 빛공해 등급이 없습니다")
+
     # ── 화면 연결
     check("drawCloudLayers(ctx, x, y, w, h, plan, q)" in src, "paintSky 가 구름 레이어를 쓰지 않습니다")
+    check("var starBase = pol === 2 ? 28 : pol === 1 ? 105 : 330;" in src, "빛공해 등급별 별 밀도가 없습니다")
+    check("var mwK = pol === 2 ? 0.05 : pol === 1 ? 0.38 : 1;" in src, "빛공해 등급별 은하수 세기가 없습니다")
     check("tintSky(ctx, x, y, w, h, pal, tone)" in src, "paintSky 가 계절 색온도를 넘기지 않습니다")
     check("g.globalCompositeOperation = 'multiply'" in src, "구름 빛깔 multiply 가 없습니다")
     check("ctx.globalCompositeOperation = 'screen'" in src, "구름 screen 합성이 없습니다")

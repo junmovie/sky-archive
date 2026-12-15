@@ -52,8 +52,8 @@
     tone: 'natural',
     ratio: 'story',
     edit: 'A',
-    A: { city: null, hour: null, slot: null, note: '' },
-    B: { city: null, hour: null, slot: null, note: '' },
+    A: { city: null, hour: null, slot: null, note: '', level: null },
+    B: { city: null, hour: null, slot: null, note: '', level: null },
     skyA: null,
     skyB: null,
     photo: null,
@@ -142,8 +142,8 @@
     store('sa.mode', state.mode);
     store('sa.date', state.date);
     store('sa.tone', state.tone);
-    store('sa.a', { city: state.A.city, hour: state.A.hour, slot: state.A.slot, note: state.A.note });
-    store('sa.b', { city: state.B.city, hour: state.B.hour, slot: state.B.slot, note: state.B.note });
+    store('sa.a', { city: state.A.city, hour: state.A.hour, slot: state.A.slot, note: state.A.note, level: state.A.level });
+    store('sa.b', { city: state.B.city, hour: state.B.hour, slot: state.B.slot, note: state.B.note, level: state.B.level });
     store('sa.photo', state.photo ? state.photo.palette : null);
   }
 
@@ -563,6 +563,7 @@
   function pickCity(which, c) {
     var st = which === 'A' ? state.A : state.B;
     st.city = c;
+    st.level = null;          /* 도시가 바뀌면 빛공해 등급은 서버가 다시 정한다 */
     var input = $(which === 'A' ? 'cityA' : 'cityB');
     if (input) input.value = cityLabel(c);
     markChips(which);
@@ -605,7 +606,7 @@
         b.appendChild(n);
         b.appendChild(m);
         b.addEventListener('click', function () {
-          pickCity(which, { chip: null, name: c.name, country: c.country || '', admin1: c.admin1 || '', lat: c.lat, lon: c.lon, tz: c.tz || 'auto' });
+          pickCity(which, { chip: null, name: c.name, country: c.country || '', admin1: c.admin1 || '', lat: c.lat, lon: c.lon, tz: c.tz || 'auto', population: c.population || 0 });
         });
         el.appendChild(b);
       });
@@ -655,7 +656,10 @@
       '&time_slot=' + encodeURIComponent(st.slot || 'day') +
       (hour == null ? '' : '&hour=' + hour.toFixed(2)) +
       '&name=' + encodeURIComponent(cityLabel(st.city)) +
-      '&country=' + encodeURIComponent(countryLabel(st.city));
+      '&country=' + encodeURIComponent(countryLabel(st.city)) +
+      /* 빛공해 등급 — 공유 링크로 받은 값(au/bu)이 있으면 그대로, 없으면 서버가 좌표·인구로 정한다 */
+      (st.level == null ? '' : '&level=' + st.level) +
+      (st.city.population ? '&pop=' + encodeURIComponent(st.city.population) : '');
     var token = ++seq[which];
     setBusy(which, true);
     fetch(url)
@@ -688,6 +692,7 @@
     } else {
       st.city.lat = sky.lat; st.city.lon = sky.lon; st.city.tz = sky.timezone;
     }
+    if (typeof sky.pollution_code === 'number') st.level = sky.pollution_code;
     if (st.slot && st.hour == null) st.hour = slotHour(sky, st.slot);
     else if (st.hour == null) st.hour = sky.hour == null ? 12 : sky.hour;
 
@@ -1157,6 +1162,7 @@
       return {
         city: s.city,
         hour: s.hour,
+        level: s.level,
         name: cityLabel(s.city),
         country: countryLabel(s.city)
       };
@@ -1516,6 +1522,7 @@
       };
       st.hour = c.hour;
       st.slot = null;
+      st.level = (c.level == null ? null : c.level);
     });
     return true;
   }
@@ -1535,7 +1542,8 @@
         city: savedA.city.chip ? { chip: matchChip(savedA.city.lat, savedA.city.lon) || null, name: savedA.city.name, country: savedA.city.country, lat: savedA.city.lat, lon: savedA.city.lon, tz: savedA.city.tz } : savedA.city,
         hour: savedA.hour == null ? null : savedA.hour,
         slot: savedA.slot || null,
-        note: savedA.note || ''
+        note: savedA.note || '',
+        level: (savedA.level == null ? null : savedA.level)
       };
       return true;
     }

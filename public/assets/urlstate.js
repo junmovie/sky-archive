@@ -4,8 +4,8 @@
  * 공유 링크에 담기는 상태를 읽고 쓰는 부분만 따로 떼어 두었다.
  * (브라우저 없이 테스트할 수 있게 — 2분할 링크의 b* 파라미터가 사라지던 문제를 잡는다)
  *
- *   ?d=1974-03-21&m=2&t=film
- *    &ala=37.5665&alo=126.978&anm=Seoul&act=South+Korea&atz=Asia/Seoul&ah=16.82
+ *   ?d=1974-03-21&m=2&t=film&au=2
+ *    &ala=37.5665&alo=126.978&anm=Seoul&act=South+Korea&atz=Asia/Seoul&ah=16.82&au=2
  *    &bla=48.8566&blo=2.3522&bnm=Paris&bct=France&btz=Europe/Paris&bh=12.52
  */
 (function (global) {
@@ -30,7 +30,8 @@
       name: p.get(prefix + 'nm') || '',
       country: p.get(prefix + 'ct') || '',
       tz: p.get(prefix + 'tz') || 'auto',
-      hour: num(p.get(prefix + 'h'))
+      hour: num(p.get(prefix + 'h')),
+      level: num(p.get(prefix + 'u'))
     };
   }
 
@@ -54,6 +55,12 @@
     };
   }
 
+  function clampLevel(v) {
+    var n = Math.round(Number(v));
+    if (!isFinite(n)) return 1;
+    return n < 0 ? 0 : n > 2 ? 2 : n;
+  }
+
   function put(p, prefix, st) {
     if (!st || !st.city) return;
     var lat = num(st.city.lat);
@@ -66,6 +73,9 @@
     p.set(prefix + 'tz', st.city.tz || 'auto');
     var h = num(st.hour);
     if (h !== null) p.set(prefix + 'h', h.toFixed(2));
+    /* 빛공해 등급(0 시골 / 1 중소도시 / 2 대도시) — 공유 링크에서도 같은 밤하늘 */
+    var lv = num(st.level);
+    if (lv !== null) p.set(prefix + 'u', String(clampLevel(lv)));
   }
 
   /**

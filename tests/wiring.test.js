@@ -748,3 +748,81 @@ test('2분할 비교 칩은 도시 이름을 붙여 어느 값인지 보여 준�
   // 예: 도쿄 운량 1% · 파리 7%
   assert.ok(app.indexOf("' · '") > 0);
 });
+
+/* ── 빛공해 등급: 밤하늘 도시 vs 시골 ── */
+
+test('빛공해 등급은 좌표·인구·이름으로 metro/town/rural 을 가른다 (강남·역삼도 metro)', () => {
+  const pollution = require('../lib/pollution.js');
+  const lvl = pollution.skyPollutionLevel;
+  // 대도시 중심 25km — 구·동 좌표도 metro
+  assert.strictEqual(lvl({ name: '강남구', lat: 37.4979, lon: 127.0276 }), 'metro');
+  assert.strictEqual(lvl({ name: '역삼동', lat: 37.5006, lon: 127.0364, population: 36000 }), 'metro');
+  assert.strictEqual(lvl({ name: 'Seoul', lat: 37.5665, lon: 126.978 }), 'metro');
+  assert.strictEqual(lvl({ name: 'Tokyo', lat: 35.6762, lon: 139.6503 }), 'metro');
+  assert.strictEqual(lvl({ name: 'Busan', lat: 35.1796, lon: 129.0756 }), 'metro');
+  // 인구 기준
+  assert.strictEqual(lvl({ name: '어딘가', lat: 35.0, lon: 128.0, population: 1200000 }), 'metro');
+  assert.strictEqual(lvl({ name: '여수', lat: 34.7604, lon: 127.6622, population: 280000 }), 'town');
+  assert.strictEqual(lvl({ name: '동네', lat: 35.0, lon: 128.0, population: 12000 }), 'rural');
+  // 자연 명소 칩은 인구와 상관없이 시골
+  ['Uyuni', 'Tromsø', 'Reykjavik', 'Santorini'].forEach((n) => {
+    assert.strictEqual(lvl({ name: n, lat: -20.4, lon: -66.8, population: 120000 }), 'rural', n);
+  });
+  // 읍·면·리
+  assert.strictEqual(lvl({ name: '돌산읍', lat: 34.7167, lon: 127.7333, population: 12000 }), 'rural');
+  // 지명만 (좌표 없이)
+  assert.strictEqual(lvl({ name: 'Paris' }), 'metro');
+  assert.strictEqual(lvl({ name: '여수' }), 'town');
+  // 명시 등급은 그대로
+  assert.strictEqual(lvl({ name: 'Seoul', lat: 37.5665, lon: 126.978, level: 0 }), 'rural');
+  assert.strictEqual(pollution.pollutionCode('rural'), 0);
+  assert.strictEqual(pollution.pollutionCode('town'), 1);
+  assert.strictEqual(pollution.pollutionCode('metro'), 2);
+});
+
+test('render 는 등급별로 별·은하수·도시 글로우를 바꾼다', () => {
+  const R = require('../public/assets/render.js');
+  const pol = R._internal.pollutionLevel;
+  assert.strictEqual(pol({ pollution_code: 2 }), 2);
+  assert.strictEqual(pol({ pollution: 'rural' }), 0);
+  assert.strictEqual(pol({ city: '서울' }), 2);
+  assert.strictEqual(pol({ city: 'Uyuni' }), 0);
+  assert.strictEqual(pol({}), 1);
+
+  // 별 밀도: 시골 > 중소도시 > 대도시
+  assert.match(render, /var starBase = pol === 2 \? 28 : pol === 1 \? 105 : 330;/, '등급별 별 밀도가 없다');
+  assert.match(render, /var brightBase = pol === 2 \? 22 : pol === 1 \? 9 : 5;/, '등급별 밝은 별 수가 없다');
+  // 은하수: 대도시 5% / 중소도시 38% / 시골 100%
+  assert.match(render, /var mwK = pol === 2 \? 0\.05 : pol === 1 \? 0\.38 : 1;/, '등급별 은하수 세기가 없다');
+  // 도시 스카이글로우 + 시골 깊은 어둠
+  assert.ok(render.indexOf('/* ── 7.5 빛공해') > 0, '빛공해 레이어가 없다');
+  assert.ok(render.indexOf("gband.addColorStop(1, rgba(pol === 2 ? '#8a6642' : '#4a4356', gA));") > 0,
+    '도시 스카이글로우 색이 없다');
+  // 낮·노을 연무도 등급을 따른다
+  assert.match(render, /var hzK = pol === 2 \? 1\.45 : pol === 1 \? 1\.0 : 0\.72;/, '등급별 지평선 연무가 없다');
+});
+
+test('공유 링크는 빛공해 등급(au/bu)을 보존하고, 2분할이 아니면 bu 는 쓰지 않는다', () => {
+  const U = require('../public/assets/urlstate.js');
+  const p = U.build({
+    date: '2024-03-15', mode: 'one', tone: 'natural',
+    A: { city: { lat: 37.5665, lon: 126.978, tz: 'Asia/Seoul' }, hour: 13, level: 2, name: 'Seoul', country: 'Korea' },
+    B: { city: { lat: 34.7604, lon: 127.6622, tz: 'Asia/Seoul' }, hour: 22, level: 1, name: '여수', country: 'Korea' }
+  });
+  assert.strictEqual(p.get('au'), '2');
+  assert.strictEqual(p.get('bu'), null, '1분할에서 bu 가 실렸다');
+
+  const two = U.build({
+    date: '2024-03-15', mode: 'two', tone: 'natural',
+    A: { city: { lat: 37.5665, lon: 126.978, tz: 'Asia/Seoul' }, hour: 13, level: 2, name: 'Seoul', country: 'Korea' },
+    B: { city: { lat: -20.4597, lon: -66.825, tz: 'America/La_Paz' }, hour: 23, level: 0, name: 'Uyuni', country: 'Bolivia' }
+  });
+  assert.strictEqual(two.get('au'), '2');
+  assert.strictEqual(two.get('bu'), '0');
+  const back = U.parse('?' + two.toString());
+  assert.strictEqual(back.A.level, 2);
+  assert.strictEqual(back.B.level, 0);
+  // 범위를 벗어난 값은 0~2 로 접는다
+  const clampd = U.build({ date: '2024-03-15', mode: 'one', A: { city: { lat: 1, lon: 2, tz: 'auto' }, level: 7 } });
+  assert.strictEqual(clampd.get('au'), '2');
+});
