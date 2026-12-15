@@ -1114,8 +1114,9 @@
   function posterKey() {
     var a = resolvedSky('A');
     if (!a) return '';
+    var b = (state.mode === 'two' && state.skyB) ? resolvedSky('B') : null;
     return [state.mode, state.ratio, state.date, a.city, a.hour_label, state.A.note, state.B.note,
-      state.tone, (state.photo ? 'p' : ''), (state.skyB ? state.skyB.city : '')].join('|');
+      state.tone, (state.photo ? 'p' : ''), (b ? b.city : ''), (b ? b.hour_label : '')].join('|');
   }
 
   function isInAppBrowser() {
@@ -1229,6 +1230,7 @@
         city: s.city,
         hour: s.hour,
         level: s.level,
+        note: s.note,
         name: cityLabel(s.city),
         country: countryLabel(s.city)
       };
@@ -1253,12 +1255,15 @@
   function shareCaption() {
     var a = resolvedSky('A');
     if (!a) return '';
+    var b = (state.mode === 'two' && state.skyB) ? resolvedSky('B') : null;
+    var cityTitle = b ? (a.city + ' & ' + b.city) : a.city;
+    var weatherTitle = b ? (a.weather + ' / ' + b.weather) : a.weather;
     var line = t('share.tpl', {
-      city: a.city, date: a.date_full, hour: a.hour_label, weather: a.weather,
+      city: cityTitle, date: a.date_full, hour: a.hour_label, weather: weatherTitle,
       high: fmtTemp(a.temp_max), low: fmtTemp(a.temp_min)
     });
     if (!line || line === 'share.tpl') {
-      line = a.city + ' · ' + a.date_full + ' ' + a.hour_label + ' — ' + a.weather;
+      line = cityTitle + ' · ' + a.date_full + ' ' + a.hour_label + ' — ' + weatherTitle;
     }
     var url = shareUrl();
     var tag = '#SkyArchive' + (CFG.X_HANDLE ? ' @' + String(CFG.X_HANDLE).replace(/^@/, '') : '');
@@ -1293,16 +1298,28 @@
   }
 
   function shareImageFile() {
-    var c = exportCanvas(1);
-    if (!c || !c.toBlob) return;
-    c.toBlob(function (blob) {
-      if (!blob) return;
-      var a = resolvedSky('A');
-      var file = new File([blob], posterName(), { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'SkyArchive', text: shareCaption() }).catch(function (e) { logErr(e); });
-      }
-    }, 'image/png');
+    var name = posterName();
+    var ready = (state.ready && state.ready.key === posterKey()) ? state.ready : null;
+    if (ready && ready.blob && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+      try {
+        var file = new File([ready.blob], name, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: 'SkyArchive', text: shareCaption() }).catch(function (e) {
+            if (e && e.name === 'AbortError') return;
+            logErr(e);
+            if (ready.url) openSaveModal(ready.url);
+          });
+          return;
+        }
+      } catch (e) { logErr(e); }
+    }
+    var src = ready && ready.url ? ready.url : null;
+    if (!src) {
+      var c = exportCanvas(1);
+      if (!c) return;
+      src = c.toDataURL('image/png');
+    }
+    openSaveModal(src);
   }
 
   function closeSheets() {
@@ -1590,6 +1607,7 @@
       st.hour = c.hour;
       st.slot = null;
       st.level = (c.level == null ? null : c.level);
+      st.note = (c.note || '').slice(0, 60);
     });
     return true;
   }
@@ -1928,14 +1946,16 @@
     });
 
     $('noteA').addEventListener('input', function () {
-      state.A.note = $('noteA').value.slice(0, 24);
+      state.A.note = $('noteA').value.slice(0, 60);
       renderPlate('A', 1);
       persist();
+      syncUrl();
     });
     $('noteB').addEventListener('input', function () {
-      state.B.note = $('noteB').value.slice(0, 24);
+      state.B.note = $('noteB').value.slice(0, 60);
       if (state.mode === 'two') renderPlate('B', 1);
       persist();
+      syncUrl();
     });
     $('form').addEventListener('submit', function (e) {
       e.preventDefault();

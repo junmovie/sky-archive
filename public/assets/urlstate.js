@@ -31,7 +31,8 @@
       country: p.get(prefix + 'ct') || '',
       tz: p.get(prefix + 'tz') || 'auto',
       hour: num(p.get(prefix + 'h')),
-      level: num(p.get(prefix + 'u'))
+      level: num(p.get(prefix + 'u')),
+      note: (p.get(prefix + 'n') || '').slice(0, 60)
     };
   }
 
@@ -76,6 +77,7 @@
     /* 빛공해 등급(0 시골 / 1 중소도시 / 2 대도시) — 공유 링크에서도 같은 밤하늘 */
     var lv = num(st.level);
     if (lv !== null) p.set(prefix + 'u', String(clampLevel(lv)));
+    if (st.note) p.set(prefix + 'n', String(st.note).slice(0, 60));
   }
 
   /**

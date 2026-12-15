@@ -60,7 +60,7 @@
         title: 'Share this sky', kicker: 'For X / Instagram',
         tpl: 'The sky over {city} on {date}, {hour} — {weather}. {high} / {low}.',
         copy: 'Copy caption', copied: 'Select the text and press and hold to copy it.',
-        open: 'Post on X', download: 'Download image',
+        open: 'Post on X', download: 'Download image', image: 'Share image',
         hint: 'The link opens the exact same sky for anyone.'
       },
       footer: { data: 'Weather data by Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — today' },
@@ -201,7 +201,7 @@
         title: '이 하늘 공유하기', kicker: 'X / 인스타그램용',
         tpl: '{date} {hour}, {city}의 하늘 — {weather}. {high} / {low}.',
         copy: '문구 복사', copied: '문구를 길게 눌러 복사한 뒤 붙여넣으세요.',
-        open: 'X에 올리기', download: '이미지 내려받기',
+        open: 'X에 올리기', download: '이미지 내려받기', image: '이미지 공유',
         hint: '링크를 누르면 누구에게나 똑같은 하늘이 열립니다.'
       },
       footer: { data: '기상 기록 Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — 오늘' },
@@ -339,7 +339,7 @@
         title: 'この空を共有', kicker: 'X / Instagram 用',
         tpl: '{date} {hour}、{city}の空 — {weather}。{high} / {low}。',
         copy: '文面をコピー', copied: '文面を長押ししてコピーしてください。',
-        open: 'Xに投稿', download: '画像をダウンロード',
+        open: 'Xに投稿', download: '画像をダウンロード', image: '画像を共有',
         hint: 'リンクを開くと、誰にでも同じ空がひらきます。'
       },
       footer: { data: '気象データ: Open-Meteo (ERA5 · CC BY 4.0)', era: 'ERA5 1940 — 今日' },
