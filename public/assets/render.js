@@ -827,6 +827,9 @@
     var shd = mix(o.shadowColor, bgTone, flat * 0.55);
     var sunX = o.sunX, warm = o.warm, night = o.night;
     var minH = 1.5 * u;
+    // 2분할(두 하늘)처럼 폭이 절반인 판에서는 같은 운량이 더 빽빽해 보인다 —
+    // 띠 개수를 판 폭에 맞춰 줄여 두 판의 구름 밀도를 같게 맞춘다
+    var dens = clamp(Math.sqrt(w / 1080), 0.58, 1);
 
     function prox(bx) { return clamp(1 - Math.abs(bx - sunX) / (w * 0.85), 0, 1); }
     // 띠의 색: 그림자색 ↔ 볕 받은 색. 해 쪽 띠는 밝게 뜬다
@@ -842,7 +845,7 @@
     }
 
     /* (1) 새털구름 — 하늘 위쪽을 길게 가로지르는 아주 얇은 띠 */
-    var hiN = Math.max(2, Math.round((3 + cov * 7) * q));
+    var hiN = Math.max(2, Math.round((3 + cov * 7) * q * dens));
     for (var i = 0; i < hiN; i++) {
       var cy = y + h * (0.02 + Math.pow(rnd(), 0.72) * (0.40 + cov * 0.16));
       var rw = w * (0.42 + rnd() * 0.55);
@@ -854,7 +857,7 @@
     }
 
     /* (2) 중층 띠 — 운량이 늘수록 하늘 아래쪽까지 띠가 내려온다 */
-    var midN = Math.round(3 + Math.pow(cov, 1.6) * 22 * q);
+    var midN = Math.max(2, Math.round((3 + Math.pow(cov, 1.6) * 22 * q) * dens));
     for (var m = 0; m < midN; m++) {
       var my = y + h * (0.05 + Math.pow(rnd(), 0.85) * (0.38 + cov * 0.34));
       var mw = w * (0.40 + rnd() * 0.58);
@@ -891,7 +894,7 @@
       ctx.fillStyle = vg;
       ctx.fillRect(x, y, w, h);
 
-      var dn = Math.max(4, Math.round((5 + ov * 9) * q));
+      var dn = Math.max(3, Math.round((5 + ov * 9) * q * dens));
       for (var n2 = 0; n2 < dn; n2++) {
         var t = dn > 1 ? n2 / (dn - 1) : 0;
         var ny = y + h * (0.03 + t * (0.70 + ov * 0.22)) + (rnd() - 0.5) * h * 0.03;
