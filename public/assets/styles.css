@@ -201,10 +201,10 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
     border-bottom:1px solid var(--line);
   }
   .stage{padding:0 0 2px}
-  .plates{--plate-h:min(48svh,450px)}
-  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(38svh,350px);gap:8px}
-  .tools{margin:5px 0 0;gap:6px}
-  .tools .btn{flex-direction:row;gap:5px;padding:6px 10px;min-height:30px;font-size:11.5px}
+  .plates{--plate-h:min(54svh,500px)}
+  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(42svh,380px);gap:8px}
+  .tools{margin:4px 0 0;gap:6px}
+  .tools .btn{flex-direction:row;gap:5px;padding:5px 8px;min-height:28px;font-size:11px}
   .tools .btn svg{width:14px;height:14px}
   .tools .btn-sub{display:none}
   .panel{border-top:0;padding-top:14px}
