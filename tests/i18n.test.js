@@ -80,7 +80,7 @@ test('정적 파일: index.html 이 참조하는 자산이 모두 있다', () =>
   const refs = [];
   const re = /(?:src|href)="(\/assets\/[^"]+|\/favicon\.svg)"/g;
   let m;
-  while ((m = re.exec(html)) !== null) refs.push(m[1]);
+  while ((m = re.exec(html)) !== null) refs.push(m[1].split('?')[0]);  // ?v= 캐시 버전은 뗀다
   assert.ok(refs.length >= 5);
   refs.forEach((r) => {
     const p = path.join(root, r.replace(/^\//, ''));

@@ -75,8 +75,18 @@ test('슬롯 id 와 톤 id 가 서로 맞는다', () => {
 
 test('index.html 이 부르는 스크립트 순서: config → urlstate → i18n → render → app', () => {
   const order = [];
-  html.replace(/<script src="\/assets\/([a-z0-9]+)\.js"><\/script>/g, (m, name) => { order.push(name); return m; });
+  // 브라우저 캐시를 깨는 ?v= 쿼리가 붙어도 순서를 본다
+  html.replace(/<script src="\/assets\/([a-z0-9]+)\.js(?:\?v=[^"]*)?"><\/script>/g, (m, name) => { order.push(name); return m; });
   assert.deepStrictEqual(order, ['config', 'urlstate', 'i18n', 'render', 'app']);
+});
+
+test('CSS·JS 주소에 캐시 버전 쿼리가 붙어 있다 (iPhone 캐시에 옛 i18n 이 남지 않게)', () => {
+  // 배포 후 문구·스타일을 바꿨는데 폰이 옛 파일을 물고 있으면 화면이 영문 키로 보인다.
+  // 주소에 버전을 붙여 배포마다 새 파일을 받게 한다 — 파일을 고칠 때 이 값을 올린다.
+  ['styles.css', 'config.js', 'urlstate.js', 'i18n.js', 'render.js', 'app.js'].forEach((f) => {
+    const re = new RegExp('/assets/' + f.replace('.', "\\.") + '\\?v=[0-9A-Za-z]+');
+    assert.match(html, re, '/assets/' + f + ' 에 ?v= 버전이 없다');
+  });
 });
 
 test('html 이 참조하는 클래스가 styles.css 에 정의돼 있다', () => {

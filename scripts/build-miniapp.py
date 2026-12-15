@@ -189,6 +189,9 @@ for name, body in (("render.js", render), ("app.js", js)):
 
 # ─────────────────────────────────────────────── 마크업
 html = read(os.path.join(PUB, "index.html"))
+# 웹은 브라우저 캐시를 깨려고 /assets/... 뒤에 ?v= 버전을 붙인다 —
+# 미니앱은 파일을 인라인하므로 쿼리만 떼고 같은 자리를 찾는다.
+html = re.sub(r"(/assets/[A-Za-z0-9_-]+\.(?:css|js))\?v=[0-9A-Za-z]+", r"\1", html)
 
 
 def drop_lines(text, needles, label):
