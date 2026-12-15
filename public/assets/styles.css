@@ -190,6 +190,7 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
 .share-caption{
   margin:12px 0 4px;padding:13px;border-radius:3px;background:var(--field);
   font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--ink);
+  -webkit-user-select:text;user-select:text;
 }
 
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;max-width:88vw;padding:11px 16px;border-radius:999px;background:rgba(16,16,18,.94);color:#F2EDE2;font-size:12.5px;box-shadow:0 14px 34px -14px rgba(0,0,0,.7);animation:toastIn .22s ease}

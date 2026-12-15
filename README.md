@@ -47,6 +47,7 @@ public/             ← Vercel이 그대로 서비스하는 정적 루트
     og.png          공유 썸네일 (1200×630)
 scripts/
   build-hero.cjs    hero.json 다시 만들기
+  build-miniapp.py  이 웹 버전을 미니앱(mini-apps/sky-archive/index.html) 한 파일로 묶기
 tests/              node:test 단위 테스트 (네트워크 없이 동작)
 ```
 
