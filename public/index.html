@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0A0B0D">
 <title>SkyArchive — Atmospheric Sky Reconstruction</title>
-<meta name="description" content="Look up the actual sky over any place on any day since 1940. Real weather records, reconstructed as a poster you can keep.">
+<meta name="description" content="Pick a date and place you remember, and we’ll reconstruct its sky.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SkyArchive">
 <meta property="og:title" content="SkyArchive — Atmospheric Sky Reconstruction">
@@ -64,6 +64,11 @@
     <section class="stage" id="stage">
       <div class="plates" id="plates">
         <figure class="plate" id="figA">
+          <!-- 환경음 토글 — 포스터 우측 상단 모서리의 작은 스피커 버튼 -->
+          <button type="button" class="sound-chip" id="soundBtn" aria-pressed="false" data-i18n-aria="tool.sound" data-i18n-title="tool.sound">
+            <svg class="s-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3l4.5 3.5v-12L7 9.5H4z"/><path d="M15.5 9a4.5 4.5 0 010 6"/><path d="M18.2 6.4a8.2 8.2 0 010 11.2"/></svg>
+            <svg class="s-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3l4.5 3.5v-12L7 9.5H4z"/><path d="M15.6 9.9l4.2 4.2"/><path d="M19.8 9.9l-4.2 4.2"/></svg>
+          </button>
           <canvas id="plateA" class="plate-canvas" width="1080" height="1920" role="img" data-i18n-aria="mode.one"></canvas>
           <figcaption class="prov" id="provA"></figcaption>
         </figure>
@@ -76,13 +81,9 @@
       <div class="diff" id="diff" hidden></div>
     </section>
 
-    <section class="tools">
-      <button type="button" class="tool" id="btnSound" aria-pressed="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3l4.5 3.5v-12L7 9.5H4z"/><path d="M15.5 9a4.5 4.5 0 010 6"/><path d="M18.2 6.4a8.2 8.2 0 010 11.2"/></svg>
-        <span class="t-label" data-i18n="tool.sound">Ambience</span>
-        <span class="t-sub" id="soundSub" data-i18n="tool.soundOff">Off</span>
-      </button>
-      <button type="button" class="tool" id="btnSave">
+    <!-- 도구는 딱 두 개 — 저장이 메인, 공유가 보조 -->
+    <section class="tools" aria-label="Poster actions">
+      <button type="button" class="tool is-primary" id="btnSave">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>
         <span class="t-label" data-i18n="tool.save">Save image</span>
         <span class="t-sub" id="saveSub" data-i18n="save.sub">9:16 · 1080px</span>
@@ -125,15 +126,66 @@
             <span class="time-now mono" id="hourLabelA">12:00</span>
           </div>
           <div class="segs" id="slotA"></div>
-          <div class="skybar" id="skybarA">
-            <div class="skybar-fill tinted" id="barFillA"></div>
-            <div class="skybar-ticks" id="barTicksA"></div>
-            <div class="skybar-now" id="barNowA"><i></i></div>
-            <input type="range" id="hourA" min="0" max="1439" step="1" value="720" data-i18n-aria="field.slot">
-          </div>
-          <div class="skybar-scale mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-          <div class="sunline" id="sunlineA"></div>
         </div>
+
+        <!-- 두 번째 하늘 (2분할) — 도시 검색 + 칩은 그대로, 세부 조절은 접어 둔다 -->
+        <div id="blockB" hidden>
+          <div class="split-lab">
+            <span class="label" data-i18n="split.label">Second sky</span><span class="rule"></span>
+            <span class="hint" data-i18n="split.hint">Same day · somewhere else</span>
+          </div>
+          <div class="field">
+            <label class="flabel" for="cityB" data-i18n="field.city">Place</label>
+            <div class="city-wrap">
+              <input class="input" id="cityB" placeholder="City name" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-ph="placeholder.city">
+              <div class="list" id="listB" hidden role="listbox"></div>
+            </div>
+            <div class="chips" id="chipsB"></div>
+          </div>
+          <div class="field">
+            <div class="flabel-row">
+              <span class="flabel" data-i18n="field.slot">Time of day</span>
+              <span class="time-now mono" id="hourLabelB">12:00</span>
+            </div>
+            <div class="segs" id="slotB"></div>
+          </div>
+          <details class="more">
+            <summary class="more-sum" data-i18n="field.fine">Fine-tune the hour</summary>
+            <div class="more-body">
+              <div class="field">
+                <div class="skybar" id="skybarB">
+                  <div class="skybar-fill tinted" id="barFillB"></div>
+                  <div class="skybar-ticks" id="barTicksB"></div>
+                  <div class="skybar-now" id="barNowB"><i></i></div>
+                  <input type="range" id="hourB" min="0" max="1439" step="1" value="720" data-i18n-aria="field.fine">
+                </div>
+                <div class="skybar-scale mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+                <div class="sunline" id="sunlineB"></div>
+              </div>
+              <div class="field">
+                <label class="flabel" for="noteB"><span data-i18n="field.note">Title on Poster</span> <span class="opt" data-i18n="opt">optional</span></label>
+                <input class="input" id="noteB" maxlength="24" placeholder="e.g. Same date, two skies" data-i18n-ph="placeholder.noteB">
+                <div class="chips" id="noteChipsB"></div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- 고급·꾸미기 — 기본은 접어 둔다 (＋ 더 꾸미기) -->
+        <details class="more" id="moreBox">
+          <summary class="more-sum" data-i18n="more.label">+ More finishing touches (optional)</summary>
+          <div class="more-body">
+            <div class="field">
+              <span class="flabel" data-i18n="field.fine">Fine-tune the hour</span>
+              <div class="skybar" id="skybarA">
+                <div class="skybar-fill tinted" id="barFillA"></div>
+                <div class="skybar-ticks" id="barTicksA"></div>
+                <div class="skybar-now" id="barNowA"><i></i></div>
+                <input type="range" id="hourA" min="0" max="1439" step="1" value="720" data-i18n-aria="field.fine">
+              </div>
+              <div class="skybar-scale mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+              <div class="sunline" id="sunlineA"></div>
+            </div>
 
         <div class="field">
           <span class="flabel"><span data-i18n="field.tone">Tone</span></span>
@@ -165,43 +217,8 @@
           <input class="input" id="noteA" maxlength="24" placeholder="e.g. The day you were born" data-i18n-ph="placeholder.note">
           <div class="chips" id="noteChipsA"></div>
         </div>
-
-        <div id="blockB" hidden>
-          <div class="split-lab">
-            <span class="label" data-i18n="split.label">Second sky</span><span class="rule"></span>
-            <span class="hint" data-i18n="split.hint">Same day · somewhere else</span>
           </div>
-          <div class="field">
-            <label class="flabel" for="cityB" data-i18n="field.city">Place</label>
-            <div class="city-wrap">
-              <input class="input" id="cityB" placeholder="City name" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-ph="placeholder.city">
-              <div class="list" id="listB" hidden role="listbox"></div>
-            </div>
-            <div class="chips" id="chipsB"></div>
-          </div>
-          <div class="field">
-            <div class="flabel-row">
-              <span class="flabel" data-i18n="field.slot">Time of day</span>
-              <span class="time-now mono" id="hourLabelB">12:00</span>
-            </div>
-            <div class="segs" id="slotB"></div>
-            <div class="skybar" id="skybarB">
-              <div class="skybar-fill tinted" id="barFillB"></div>
-              <div class="skybar-ticks" id="barTicksB"></div>
-              <div class="skybar-now" id="barNowB"><i></i></div>
-              <input type="range" id="hourB" min="0" max="1439" step="1" value="720" data-i18n-aria="field.slot">
-            </div>
-            <div class="skybar-scale mono"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-            <div class="sunline" id="sunlineB"></div>
-          </div>
-          <div class="field">
-            <label class="flabel" for="noteB"><span data-i18n="field.note">Title on Poster</span> <span class="opt" data-i18n="opt">optional</span></label>
-            <input class="input" id="noteB" maxlength="24" placeholder="e.g. Same date, two skies" data-i18n-ph="placeholder.noteB">
-            <div class="chips" id="noteChipsB"></div>
-          </div>
-        </div>
-
-        <button class="go" id="btnGo" type="submit" data-i18n="btn.open">Open this sky</button>
+        </details>
       </form>
     </section>
 

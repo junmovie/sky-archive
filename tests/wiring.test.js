@@ -221,3 +221,85 @@ test('화면 문구에 IANA 타임존 문자열이 새지 않는다', () => {
   assert.strictEqual(render.indexOf('Asia/'), -1);
   assert.strictEqual(html.indexOf('Asia/'), -1);
 });
+
+/* ── 3초 단순화: 첫 화면은 날짜·도시·시간대만, 꾸미기는 접힌 서랍 ── */
+
+test('첫 화면은 날짜·도시·시간대 3개만 보이고, 꾸미기는 접힌 서랍 안에 있다', () => {
+  // '이 하늘 열기' 버튼은 없다 — 값을 바꾸면 그 자리에서 다시 그린다
+  assert.strictEqual(html.indexOf('btnGo'), -1, 'index.html 에 go 버튼이 남아 있다');
+  assert.strictEqual(app.indexOf('btnGo'), -1, 'app.js 가 go 버튼을 찾고 있다');
+
+  const moreAt = html.indexOf('id="moreBox"');
+  assert.ok(moreAt > 0, '더 꾸미기 서랍(moreBox)이 없다');
+  const drawer = html.slice(moreAt, html.indexOf('</form>'));
+  assert.ok(drawer.indexOf('</details>') > 0, '서랍이 닫히지 않았다');
+
+  // 기본은 접힘 (<details open> 이 없다)
+  const openTag = html.slice(html.lastIndexOf('<details', moreAt), moreAt);
+  assert.strictEqual(/\sopen[\s>]/.test(openTag), false, '서랍이 기본으로 펼쳐져 있다');
+  assert.ok(html.indexOf('class="more-sum"') > 0, '서랍 손잡이(summary)가 없다');
+
+  // 고급·꾸미기 4종은 서랍 안으로
+  ['id="hourA"', 'id="tones"', 'id="photoPick"', 'id="noteA"', 'id="noteChipsA"'].forEach((k) => {
+    assert.ok(drawer.indexOf(k) > 0, k + ' 가 서랍 밖에 있다');
+  });
+  // 핵심 3개는 서랍 밖(위)
+  ['id="dateA"', 'id="cityA"', 'id="slotA"'].forEach((k) => {
+    assert.ok(html.indexOf(k) > 0 && html.indexOf(k) < moreAt, k + ' 가 서랍 안에 들어갔다');
+  });
+  // 시간대 4버튼 줄에는 슬라이더가 남지 않는다
+  const slotRow = html.slice(html.indexOf('id="slotA"'), html.indexOf('id="blockB"'));
+  assert.strictEqual(slotRow.indexOf('id="hourA"'), -1, '4버튼 옆에 24시간 슬라이더가 남아 있다');
+});
+
+test('주소에 톤(t=)·문구(note)가 실려 오면 꾸미기 서랍을 펼친다', () => {
+  assert.ok(app.indexOf('function openMoreIfNeeded') > 0, '서랍을 여는 함수가 없다');
+  assert.ok(/q\.get\('t'\)[\s\S]{0,40}q\.get\('note'\)/.test(app), '주소 파라미터를 보지 않는다');
+  assert.ok(app.indexOf('openMoreIfNeeded();') > 0, 'boot 에서 부르지 않는다');
+});
+
+test('2분할의 두 번째 하늘은 도시 검색·칩을 서랍 밖에 그대로 둔다', () => {
+  const bStart = html.indexOf('id="blockB"');
+  const bEnd = html.indexOf('id="moreBox"');
+  assert.ok(bStart > 0 && bEnd > bStart, 'blockB 위치가 어긋났다');
+  const b = html.slice(bStart, bEnd);
+  ['id="cityB"', 'id="listB"', 'id="chipsB"', 'id="slotB"'].forEach((k) => {
+    assert.ok(b.indexOf(k) > 0, k + ' 가 두 번째 하늘 블록에 없다');
+  });
+  assert.ok(/id="blockB"\s+hidden/.test(html), 'blockB 가 기본부터 노출돼 있다');
+});
+
+test('포스터 아래 버튼은 저장·공유 2개이고, 환경음은 포스터 모서리 스피커 버튼이다', () => {
+  const toolsStart = html.indexOf('<section class="tools"');
+  const tools = html.slice(toolsStart, html.indexOf('</section>', toolsStart));
+  const btnIds = [];
+  tools.replace(/id="(btn[A-Za-z]+)"/g, (m, id) => { btnIds.push(id); return m; });
+  assert.deepStrictEqual(btnIds, ['btnSave', 'btnShare'], '도구 버튼이 2개가 아니다');
+  assert.ok(tools.indexOf('is-primary') > 0, '이미지 저장이 강조 버튼이 아니다');
+  assert.match(css, /\.tools\{[^}]*grid-template-columns:1fr 1fr/, '도구가 2열이 아니다');
+  assert.ok(css.indexOf('.tool.is-primary') >= 0, '강조 버튼 스타일이 없다');
+
+  // 환경음 — 포스터(figA) 우측 상단의 작은 스피커 버튼 (id 는 soundBtn)
+  const figAt = html.indexOf('id="figA"');
+  const soundAt = html.indexOf('id="soundBtn"');
+  assert.ok(html.indexOf('id="stage"') > 0 && figAt > html.indexOf('id="stage"'), 'figA 가 무대 안에 없다');
+  assert.ok(soundAt > figAt && soundAt < html.indexOf('id="plateA"'), '스피커 버튼이 포스터 위 모서리에 없다');
+  assert.strictEqual(html.indexOf('btnSound'), -1, '예전 환경음 버튼(btnSound)이 남아 있다');
+  assert.strictEqual(app.indexOf('btnSound'), -1, 'app.js 가 예전 환경음 버튼을 찾고 있다');
+  assert.ok(app.indexOf("$('soundBtn')") > 0, 'app.js 가 스피커 버튼을 잡지 않는다');
+  assert.match(css, /\.sound-chip\{[^}]*position:absolute/, '스피커 버튼이 모서리에 앉지 않는다');
+  assert.match(css, /\.plate\{[^}]*position:relative/, '포스터가 기준 위치가 아니다');
+});
+
+test('상단 부제는 감성 한 줄이고, 꾸미기 서랍 문구가 세 언어에 있다', () => {
+  assert.strictEqual(I18.get('ko', 'brand.tagline'), '기억하고 싶은 날짜와 장소를 고르면 그날의 하늘을 그려 드려요');
+  assert.strictEqual(I18.get('en', 'brand.tagline'), 'Pick a date and place you remember, and we’ll reconstruct its sky.');
+  assert.strictEqual(I18.get('ja', 'brand.tagline'), '記憶に残る日付と場所を選ぶだけで、あの日の空を描きます');
+  assert.strictEqual(I18.get('ko', 'meta.desc'), I18.get('ko', 'brand.tagline'), 'meta.desc 와 부제가 어긋난다');
+  assert.ok(html.indexOf('data-i18n="brand.tagline"') > 0, '헤더 부제가 화면에 없다');
+  I18.LANGS.forEach((lang) => {
+    assert.ok(/[+＋]/.test(String(I18.get(lang, 'more.label'))), lang + ' more.label 에 + 가 없다');
+    assert.strictEqual(typeof I18.get(lang, 'field.fine'), 'string', lang + ' field.fine');
+  });
+  assert.strictEqual(I18.get('ko', 'more.label'), '+ 더 꾸미기 (선택)');
+});

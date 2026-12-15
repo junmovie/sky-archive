@@ -616,8 +616,6 @@
       if (state.busy.A || state.busy.B) note.textContent = t('stage.loading');
       else note.textContent = stageNoteText();
     }
-    var go = $('btnGo');
-    if (go) go.disabled = !!(state.busy.A || state.busy.B);
   }
 
   function stageNoteText() {
@@ -908,22 +906,29 @@
 
   function updateSoundState() {
     var sky = resolvedSky('A');
-    var btn = $('btnSound');
+    var btn = $('soundBtn');
     if (!btn) return;
     var type = sky ? soundTypeAt(sky.hour, sky) : 'clear';
     if (state.sound && sky) {
       if (!Sound.play(type)) {
         state.sound = false;
-        btn.className = 'tool';
-        btn.setAttribute('aria-pressed', 'false');
-        $('soundSub').textContent = t('sound.unsupported');
+        soundPaint('sound.unsupported');
         toast(t('sound.unsupported'));
         return;
       }
     }
-    btn.className = 'tool' + (state.sound ? ' is-on' : '');
-    btn.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
-    $('soundSub').textContent = state.sound ? t('sound.' + (SOUND_KEY[type] || 'sea')) : t('tool.soundOff');
+    soundPaint(state.sound ? t('sound.' + (SOUND_KEY[type] || 'sea')) : t('tool.soundOff'), state.sound);
+  }
+
+  /** 스피커 버튼의 모양·설명글 — 켜져 있으면 파동, 꺼져 있으면 사선 */
+  function soundPaint(sub, on) {
+    var btn = $('soundBtn');
+    if (!btn) return;
+    btn.className = 'sound-chip' + (on ? ' is-on' : '');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var label = t('tool.sound') + ' · ' + sub;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
   }
 
   function toggleSound() {
@@ -1253,6 +1258,22 @@
     persist();
   }
 
+  /* ------------------------------------------------------- 꾸미기 서랍 */
+
+  /** '＋ 더 꾸미기' 서랍 — 주소에 톤(t=)·문구(note)가 실려 오거나 이미 꾸민 상태면 펼쳐 둔다 */
+  function openMoreIfNeeded() {
+    var box = $('moreBox');
+    if (!box) return;
+    var open = false;
+    try {
+      var q = new URLSearchParams(location.search || '');
+      open = !!(q.get('t') || q.get('note'));
+    } catch (e) { logErr(e); }
+    if (state.tone && state.tone !== 'natural') open = true;
+    if (state.A.note || state.photo) open = true;
+    box.open = open;
+  }
+
   /* ------------------------------------------------------------ 날짜 칩 */
 
   function shiftDate(base, d) {
@@ -1443,6 +1464,9 @@
       renderPhotoUI();
     }
 
+    // 꾸미기 서랍은 기본으로 접혀 있다 — 주소나 저장값에 꾸민 흔적이 있을 때만 펼친다
+    openMoreIfNeeded();
+
     var nowH = new Date().getHours() + new Date().getMinutes() / 60;
     if (state.A.hour == null) state.A.hour = nowH;
     if (state.B.hour == null) state.B.hour = nowH;
@@ -1495,7 +1519,7 @@
     // ── 이벤트
     $('modeOne').addEventListener('click', function () { setMode('one'); });
     $('modeTwo').addEventListener('click', function () { setMode('two'); });
-    $('btnSound').addEventListener('click', toggleSound);
+    $('soundBtn').addEventListener('click', toggleSound);
     $('btnSave').addEventListener('click', saveImage);
     $('btnShare').addEventListener('click', openShare);
     $('shareClose').addEventListener('click', closeSheets);

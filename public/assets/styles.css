@@ -44,7 +44,7 @@ a{color:inherit}
 }
 .brand{min-width:0}
 .wordmark{font-family:var(--serif);font-size:25px;line-height:1;letter-spacing:.02em}
-.tagline{margin-top:7px;font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--mute);text-transform:uppercase}
+.tagline{margin-top:7px;font-size:12px;line-height:1.45;letter-spacing:0;color:var(--mute);max-width:34ch}
 .head-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 
 .langs{display:flex;gap:1px;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:2px}
@@ -68,7 +68,7 @@ a{color:inherit}
 .stage{position:relative;padding:6px 0 4px}
 /* 카드 높이 한도(--plate-h)로 폭을 정해 9:16 비율을 지킨다 — 캔버스가 찌그러지지 않는다 */
 .plates{display:grid;gap:12px;justify-items:center;--plate-h:min(56svh,640px)}
-.plate{margin:0;display:flex;flex-direction:column;align-items:center;gap:7px;width:100%;max-width:calc(var(--plate-h) * 0.5625)}
+.plate{margin:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;width:100%;max-width:calc(var(--plate-h) * 0.5625)}
 .plate-canvas{
   display:block;width:100%;height:auto;aspect-ratio:9 / 16;border-radius:2px;
   background:linear-gradient(180deg,#171f36 0%,#3d3f63 46%,#6d5f77 74%,#c0a189 100%);
@@ -79,20 +79,35 @@ a{color:inherit}
 }
 .plates.two{--plate-h:min(34svh,400px)}
 .plate.is-busy .plate-canvas{opacity:.45}
+/* 환경음 토글 — 포스터 우측 상단 모서리에 앉는 작은 스피커 버튼 */
+.sound-chip{
+  position:absolute;top:12px;right:10px;z-index:6;width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;color:#fff;
+  background:rgba(12,13,16,.38);border:1px solid rgba(255,255,255,.26);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:background .2s,border-color .2s,transform .12s;
+}
+.sound-chip:active{transform:scale(.94)}
+.sound-chip:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:2px}
+.sound-chip svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sound-chip .s-on{display:none}
+.sound-chip.is-on{background:rgba(12,13,16,.55);border-color:rgba(255,255,255,.5)}
+.sound-chip.is-on .s-on{display:block}
+.sound-chip.is-on .s-off{display:none}
 .stage-note{margin-top:8px;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;min-height:14px}
 /* 관측 근거 — "진짜 그 시각 기록으로 그린 하늘"이라는 표시 */
 .prov{margin:0;text-align:center;font-family:var(--mono);font-size:9.5px;letter-spacing:.11em;color:var(--mute);min-height:12px;line-height:1.35;word-break:break-word}
 .plates.two .prov{font-size:8.5px;letter-spacing:.06em}
 
 /* ── 도구 ───────────────────────────────────────────── */
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 22px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 22px}
 .tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 6px 10px;border:1px solid var(--line);border-radius:3px;background:var(--card);transition:border-color .2s,transform .12s}
 .tool:active{transform:scale(.985)}
 .tool svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
 .tool .t-label{font-size:12px;letter-spacing:.01em;text-align:center}
 .tool .t-sub{font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;text-align:center}
-.tool.is-on{border-color:var(--accent)}
-.tool.is-on .t-sub{color:var(--accent)}
+.tool.is-primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tool.is-primary .t-sub{color:var(--paper);opacity:.62}
 
 /* ── 폼 ─────────────────────────────────────────────── */
 .panel{border-top:1px solid var(--line);padding-top:16px}
@@ -130,6 +145,18 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 .seg{padding:10px 4px;border:1px solid var(--field-line);border-radius:3px;text-align:center;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--mute);transition:.18s}
 .seg.is-on{border-color:var(--accent);color:var(--ink);background:var(--field)}
 
+/* ── ＋ 더 꾸미기 (접어 두는 고급 옵션) ──────────────── */
+.more{margin-top:4px;border-top:1px solid var(--line);padding-top:2px}
+.more-sum{
+  display:flex;align-items:center;gap:6px;padding:12px 2px;cursor:pointer;list-style:none;
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);
+  transition:color .2s;
+}
+.more-sum::-webkit-details-marker{display:none}
+.more-sum:active,.more[open]>.more-sum{color:var(--ink)}
+.more-body{padding:2px 0 4px;animation:moreIn .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes moreIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+
 .tones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .tone{padding:8px 3px;border:1px solid var(--field-line);border-radius:3px;text-align:center;font-size:11.5px;color:var(--mute);transition:.18s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tone.is-on{border-color:var(--accent);color:var(--ink);background:var(--field)}
@@ -162,9 +189,6 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 .photo-on .sw i{display:block;width:100%;height:7px;border-radius:1px}
 .photo-on .small{font-size:9px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
 
-.go{display:block;width:100%;margin-top:20px;padding:15px;border-radius:3px;background:var(--ink);color:var(--paper);font-size:14.5px;letter-spacing:.06em;transition:opacity .2s,transform .12s}
-.go:active{transform:scale(.995);opacity:.9}
-.go[disabled]{opacity:.45}
 .split-lab{display:flex;align-items:center;gap:10px;margin:26px 0 16px}
 .split-lab .rule{flex:1;height:1px;background:var(--line)}
 footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
@@ -175,7 +199,7 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   main{display:grid;grid-template-columns:minmax(300px,430px) minmax(360px,1fr);gap:52px;align-items:start}
   /* 왼쪽 칼럼 = 무대 + 도구 버튼. sticky 를 쓰지 않고 흐름에 두어 어떤 상태에서도 겹치지 않는다 */
   .left-col{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:14px;min-width:0}
-  .stage{position:static;padding-top:0}
+  .stage{position:relative;padding-top:0}
   .plates{--plate-h:min(72svh,760px)}
   .tools{margin:0}
   .panel{grid-column:2;grid-row:1 / span 2;border-top:0;padding-top:2px}

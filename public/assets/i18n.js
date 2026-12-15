@@ -10,17 +10,18 @@
     en: {
       meta: {
         title: 'SkyArchive — Atmospheric Sky Reconstruction',
-        desc: 'Look up the actual sky over any place on any day since 1940. Real weather records, reconstructed as a poster you can keep.',
+        desc: 'Pick a date and place you remember, and we’ll reconstruct its sky.',
         lang: 'English'
       },
-      brand: { tagline: 'Archive of Skies · since 1940' },
+      brand: { tagline: 'Pick a date and place you remember, and we’ll reconstruct its sky.' },
       mode: { one: 'My sky', two: 'Two skies', label: 'View mode' },
       tool: {
         sound: 'Ambience', soundOff: 'Off', save: 'Save image', share: 'Share'
       },
       panel: { head: 'Draw a sky', range: '1940 — today' },
+      more: { label: '+ More finishing touches (optional)' },
       field: {
-        date: 'Date', city: 'Place', slot: 'Time of day', tone: 'Tone',
+        date: 'Date', city: 'Place', slot: 'Time of day', tone: 'Tone', fine: 'Fine-tune the hour',
         photo: 'Have a photo from that day?', note: 'Title on Poster'
       },
       notechip: {
@@ -150,16 +151,17 @@
     ko: {
       meta: {
         title: 'SkyArchive — 그날 그곳의 하늘을 다시 꺼내다',
-        desc: '1940년부터 오늘까지, 어느 곳 어느 날의 실제 하늘을 꺼내 봅니다. 실제 기상 기록으로 그린 포스터.',
+        desc: '기억하고 싶은 날짜와 장소를 고르면 그날의 하늘을 그려 드려요',
         lang: '한국어'
       },
-      brand: { tagline: '하늘 기록관 · 1940년부터' },
+      brand: { tagline: '기억하고 싶은 날짜와 장소를 고르면 그날의 하늘을 그려 드려요' },
       mode: { one: '내 하늘', two: '우리의 하늘', label: '보기 방식' },
       tool: {
         sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
       },
       panel: { head: '새 하늘 꺼내기', range: '1940 — 오늘' },
-      field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', photo: '그날 찍은 사진이 있다면', note: '포스터에 새길 한 줄' },
+      more: { label: '+ 더 꾸미기 (선택)' },
+      field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', fine: '시간 미세 조절', photo: '그날 찍은 사진이 있다면', note: '포스터에 새길 한 줄' },
       notechip: {
         born: '태어난 날', met: '처음 만난 날', wed: '결혼·기념일', trip: '잊지 못할 여행',
         bornText: '세상에 처음 도착한 날', metText: '우리가 처음 마주친 날',
@@ -282,14 +284,15 @@
     ja: {
       meta: {
         title: 'SkyArchive — あの日の空を、もう一度。',
-        desc: '1940年から今日まで、世界中の任意の場所と日の実際の空を引き出します。実際の気象記録から描くポスター。',
+        desc: '記憶に残る日付と場所を選ぶだけで、あの日の空を描きます',
         lang: '日本語'
       },
-      brand: { tagline: '空の記録館 · 1940年から' },
+      brand: { tagline: '記憶に残る日付と場所を選ぶだけで、あの日の空を描きます' },
       mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
       tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
       panel: { head: '空を引き出す', range: '1940 — 今日' },
-      field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', photo: 'その日の写真があれば', note: 'ポスターに刻む一言' },
+      more: { label: '＋ もっと飾る（任意）' },
+      field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', fine: '時刻の微調整', photo: 'その日の写真があれば', note: 'ポスターに刻む一言' },
       notechip: {
         born: '誕生日', met: '初めて会った日', wed: '結婚・記念日', trip: '忘れられない旅',
         bornText: 'この空の下に生まれた日', metText: 'はじめて出会った日',
