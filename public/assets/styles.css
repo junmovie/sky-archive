@@ -225,8 +225,8 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   /* ② 상단 프리뷰 — 화면 높이의 절반 남짓을 쓰고 줄지 않는다 */
   .left-col{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 14px}
   .stage{flex:0 0 auto;padding:0}
-  .plates{--plate-h:min(48dvh,440px);gap:8px}
-  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(38dvh,360px);gap:8px}
+  .plates{--plate-h:min(56dvh,520px);gap:6px}
+  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(44dvh,400px);gap:8px}
   .plate{max-width:calc(var(--plate-h) * 0.5625)}
   .plate-canvas{border-radius:3px}
   .sound-chip{top:8px;right:8px;width:26px;height:26px}

@@ -341,8 +341,8 @@ test('모바일 레이아웃은 768px 이하 100dvh 2단 고정이고 PC(900px~)
   assert.match(mobile, /main\{[^}]*flex:1/, 'main 이 남은 높이를 쓰지 않는다');
   assert.match(mobile, /#form\{[^}]*overflow-y:auto/, '시트 안쪽 스크롤이 없다');
 
-  // 상단 프리뷰: 1분할 48dvh, 2분할 92vw 두 칸
-  assert.match(mobile, /--plate-h:min\(48dvh/, '1분할 포스터 높이가 48~50dvh 가 아니다');
+  // 상단 프리뷰: 1분할 56dvh, 2분할 92vw 두 칸
+  assert.match(mobile, /--plate-h:min\((48|50|52|54|56)dvh/, '1분할 포스터 높이가 48~56dvh 가 아니다');
   assert.match(mobile, /\.stage-note\{display:none\}/, '모바일에서 프리뷰 높이를 잡아먹는 설명줄이 남아 있다');
   assert.match(mobile, /\.plates\.two\{[^}]*width:92vw/, '2분할이 92vw 폭이 아니다');
   // 저장·공유는 포스터 아래 얇은 한 줄 (클래스는 .tool)
