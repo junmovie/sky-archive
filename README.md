@@ -110,7 +110,7 @@ window.SkyConfig = {
 
 ```bash
 npm run check    # 모든 JS 문법 검사 (node --check)
-npm test         # 단위 테스트 50개 (엔진·1시간 데이터·API·번역·정적 파일)
+npm test         # 단위 테스트 51개 (엔진·1시간 데이터·API·번역·정적 파일)
 npm run verify   # 위 둘을 한 번에
 npm run hero     # public/assets/hero.json 다시 계산 (실제 ERA5 조회)
 ```
@@ -131,7 +131,7 @@ vercel dev                   # API까지 함께 (권장)
 
 - **1시간 단위가 기준**: `lib/openmeteo.js`가 `daily`와 함께 `hourly`(24칸)를 받고, `lib/engine.js`가 그 시각의 실제 구름·강수·기온으로 팔레트를 만듭니다. 응답에는 현재 시각 스냅샷(`hour_weather_code`·`hour_family`·`hour_temp`·`hour_cloud`·`hour_precip`·`hour_wind`)과 `hourly` 24개(`{h, code, family, cloud, precip, temp, wind, pal}`)가 들어 있어, 슬라이더를 움직여도 서버를 다시 부르지 않고 그림이 바뀝니다.
 - **출처 메타**: `source`(`archive`/`forecast`)와 별도로 `data_source`(`ECMWF ERA5` / `ECMWF / ICON`), `data_source_id`(`era5`/`icon`), `hourly_source`(`era5`/`icon`/`derived`), `hourly_complete`(채워진 시각 수)를 내려줍니다. 포스터 하단에는 `ECMWF ERA5 · 15:00 관측 · 운량 12% · 강수 0mm` 형태의 근거 표기가 찍힙니다.
-- 시간별 값이 비어 오면(아주 최근 날짜 등) 하루 대표값으로 메우고 `hourly_source: 'derived'`로 표시해, 포스터 문구도 `하루 기록`으로 바뀝니다.
+- 시간별 값이 비어 오면(아주 최근 날짜 등) 하루 대표값으로 메우고 `hourly_source: 'derived'`로 표시해, 포스터 문구도 `하루 기록`으로 바뀝니다. 일부 시각만 온 날은 그 시각만 `hour_derived: true`로 표시해 "관측"이라고 쓰지 않습니다.
 - **추천 도시**: 앱 칩(`public/assets/app.js` `CHIPS`)과 `/api/cities` 기본 목록(`api/cities.js` `FALLBACK`)은 **전 세계 대표 도시 8곳**(서울·도쿄·뉴욕·파리·런던·로마·시드니·레이캬비크)으로 같게 유지합니다. 두 목록이 어긋나면 테스트가 잡습니다.
 - **캐시**: 서버는 인메모리 캐시(인스턴스 단위) + `Cache-Control`(과거 기록 24h, 최근 30분)로 두 번 일하지 않습니다.
 - **날짜 범위**: 1940-01-01 ~ 오늘(KST). 방문자 시간대가 하루 앞설 수 있어 `+1일`까지 허용합니다.

@@ -208,7 +208,7 @@
   function provenanceText(sky, hour, view) {
     if (!sky) return '';
     var key = 'prov.tpl';
-    if (!sky.hourly || sky.hourly_source === 'derived') key = 'prov.daily';
+    if (!sky.hourly || sky.hourly_source === 'derived' || sky.hour_derived === true) key = 'prov.daily';
     else if (sky.hourly_source !== 'era5') key = 'prov.fcst';
     return t(key, {
       src: dataSourceLabel(sky),

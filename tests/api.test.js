@@ -78,6 +78,7 @@ test('GET /api/sky — 시간별 배열·관측 스냅샷·출처 메타를 함�
   ['hour_weather_code', 'hour_family', 'hour_temp', 'hour_cloud', 'hour_precip', 'hour_wind'].forEach((k) => {
     assert.ok(k in r.json, k + ' 없음');
   });
+  assert.strictEqual(r.json.hour_derived, true); // 스텁은 시간별 값이 없어 하루값으로 메운다
   assert.strictEqual(r.json.hour_label, '14:30');
   assert.strictEqual(r.json.data_source, 'ECMWF ERA5');
   assert.strictEqual(r.json.data_source_id, 'era5');

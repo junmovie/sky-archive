@@ -271,6 +271,24 @@ test('buildSky: 출처 메타 — archive 는 ERA5, forecast 는 ECMWF / ICON', 
   assert.strictEqual(sky.source, 'forecast');
 });
 
+test('buildSky: 일부 시각만 온 날은 그 시각만 "메움"으로 표시한다', async () => {
+  const days = hourlyRow().hourly.slice();
+  for (let h = 9; h < 24; h++) days[h] = null;   // 00~08시만 온 응답
+  const row = Object.assign({}, ROW, { hourly: days });
+
+  engine.cacheClear();
+  const early = await engine.buildSky(Object.assign({ hour: 3, ttl: 0 }, SEOUL), stub(row));
+  assert.strictEqual(early.hourly_complete, 9);
+  assert.strictEqual(early.hourly_source, 'era5');
+  assert.strictEqual(early.hour_derived, false);
+  assert.strictEqual(early.hour_cloud, 70);
+
+  engine.cacheClear();
+  const late = await engine.buildSky(Object.assign({ hour: 20, ttl: 0 }, SEOUL), stub(row));
+  assert.strictEqual(late.hour_derived, true);      // 하루 대표값(운량 58)으로 메운 시각
+  assert.strictEqual(late.hour_cloud, 58);
+});
+
 test('hourlyPaletteAt / hourSnapshot — 소수 시각은 두 시간 사이를 보간한다', () => {
   const red = ['#ff0000', '#ff0000', '#ff0000', '#ff0000'];
   const blue = ['#0000ff', '#0000ff', '#0000ff', '#0000ff'];
