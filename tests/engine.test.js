@@ -289,6 +289,61 @@ test('buildSky: 일부 시각만 온 날은 그 시각만 "메움"으로 표시�
   assert.strictEqual(late.hour_cloud, 58);
 });
 
+test('극지방(백야·극야): 일출·일몰이 없거나 엄뚱해도 NaN 없이 그려진다', async () => {
+  // (1) 시각이 아예 비어 오는 날 — 기본 낮/밤으로 안전하게
+  const polarRow = Object.assign({}, ROW, {
+    sunrise: null, sunset: null,
+    temperature_2m_max: -9, temperature_2m_min: -16
+  });
+  engine.cacheClear();
+  const missing = await engine.buildSky({
+    date: '2025-12-21', lat: 69.6492, lon: 18.9553, tz: 'Europe/Oslo', slot: 'day', hour: 12, ttl: 0
+  }, stub(polarRow));
+
+  assert.strictEqual(missing.sunrise, null);
+  assert.strictEqual(missing.sunset, null);
+  assert.strictEqual(missing.sunrise_min, null);
+  assert.strictEqual(missing.polar, false);
+  assert.strictEqual(missing.hourly.length, 24);
+  missing.hourly.forEach((h) => h.pal.forEach((c) => assert.match(c, /^#[0-9a-f]{6}$/)));
+  missing.timeline.forEach((t) => t.pal.forEach((c) => assert.match(c, /^#[0-9a-f]{6}$/)));
+  ['hour_temp', 'hour_cloud', 'hour_precip', 'hour_wind', 'hour'].forEach((k) => {
+    assert.ok(Number.isFinite(missing[k]), k + '=' + missing[k]);
+  });
+  assert.strictEqual(JSON.stringify(missing).indexOf('NaN'), -1);
+
+  // (2) 극야: 트롬쇠 12월 — 일출=일몰. 정오 즘은 박명, 나머지는 밤
+  engine.cacheClear();
+  const polarNight = await engine.buildSky({
+    date: '2025-12-21', lat: 69.6492, lon: 18.9553, tz: 'Europe/Oslo', slot: 'day', hour: 12, ttl: 0
+  }, stub(Object.assign({}, ROW, { sunrise: '2025-12-21T00:00', sunset: '2025-12-21T00:00' })));
+  assert.strictEqual(polarNight.polar, true);
+  assert.strictEqual(polarNight.polar_night, true);
+  assert.strictEqual(polarNight.sunrise, null);      // 없는 일출을 지어내지 않는다
+  assert.notStrictEqual(polarNight.slot, 'day');      // 낮하늘로 그리지 않는다
+  assert.strictEqual(engine.noonElevation('2025-12-21', 69.6492) < 0, true);
+  assert.strictEqual(JSON.stringify(polarNight).indexOf('NaN'), -1);
+
+  // (3) 백야: 트롬쇠 6월 — 하루 종일 낮
+  engine.cacheClear();
+  const midnightSun = await engine.buildSky({
+    date: '2025-06-21', lat: 69.6492, lon: 18.9553, tz: 'Europe/Oslo', slot: 'day', hour: 12, ttl: 0
+  }, stub(Object.assign({}, ROW, { sunrise: '2025-06-21T00:00', sunset: '2025-06-22T00:00' })));
+  assert.strictEqual(midnightSun.polar, true);
+  assert.strictEqual(midnightSun.polar_night, false);
+  assert.strictEqual(midnightSun.slot, 'day');
+  assert.ok(midnightSun.timeline.every((t) => t.pal.every((c) => /^#[0-9a-f]{6}$/.test(c))));
+
+  // (4) 엄뚱한 문자열이 와도 같은 방식으로 버린다
+  engine.cacheClear();
+  const broken = await engine.buildSky(Object.assign({ hour: 9, ttl: 0 }, SEOUL), stub(Object.assign({}, ROW, {
+    sunrise: 'oops', sunset: '2026-12-21T'
+  })));
+  assert.strictEqual(broken.sunrise, null);
+  assert.strictEqual(broken.sunset, null);
+  assert.strictEqual(JSON.stringify(broken).indexOf('NaN'), -1);
+});
+
 test('hourlyPaletteAt / hourSnapshot — 소수 시각은 두 시간 사이를 보간한다', () => {
   const red = ['#ff0000', '#ff0000', '#ff0000', '#ff0000'];
   const blue = ['#0000ff', '#0000ff', '#0000ff', '#0000ff'];
