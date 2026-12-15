@@ -1070,7 +1070,7 @@
 
     var quoteSize = 31 * u;
     setFont(ctx, F.sans, quoteSize, 300);
-    var qLines = wrapLines(ctx, sky.quote || '', w * 0.72, 3);
+    var qLines = wrapLines(ctx, note || sky.quote || '', w * 0.76, 3);
     var citySize = 84 * u;
     var metaY = skyH - 138 * u;
     var cityY = metaY - 44 * u;
@@ -1096,16 +1096,6 @@
     setFont(ctx, F.mono, 20 * u, 400);
     var partsMet = [sky.slot_label, sky.weather, sky.country, sky.hour_label].filter(function (x) { return !!x; });
     fillSpaced(ctx, partsMet.join(' · '), w / 2, metaY, 2.2 * u, 'center');
-
-    if (note) {
-      ctx.fillStyle = 'rgba(255,255,255,0.66)';
-      setFont(ctx, F.sans, 24 * u, 400);
-      var noteLines = wrapLines(ctx, '— ' + note + ' —', w - 160 * u);
-      if (noteLines.length > 2) noteLines = noteLines.slice(0, 2);
-      for (var ni = 0; ni < noteLines.length; ni++) {
-        ctx.fillText(noteLines[ni], w / 2, metaY + (44 + ni * 30) * u, w - 140 * u);
-      }
-    }
     ctx.textAlign = 'left';
 
     var panelBase = mix(sky.palette[0], '#07080A', 0.87);
