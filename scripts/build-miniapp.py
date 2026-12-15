@@ -93,6 +93,13 @@ render = must(
     "  };",
     "render fonts",
 )
+# 실사 하늘 사진은 미니앱 폴더의 skies/ 에 함께 들어간다 (절대 경로는 미니앱에서 404)
+render = must(
+    render,
+    "var SKY_BASE = '/assets/skies/';",
+    "var SKY_BASE = 'skies/';",
+    "sky base path",
+)
 
 # ─────────────────────────────────────────────── 앱 로직
 js = read(os.path.join(PUB, "assets", "app.js"))
@@ -274,5 +281,22 @@ if bad:
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with open(OUT, "w", encoding="utf-8") as f:
     f.write(html)
+
+# 실사 하늘 사진 6장도 미니앱 폴더로 복사한다 (페이지가 skies/… 로 부른다)
+import shutil
+
+skies_src = os.path.join(PUB, "assets", "skies")
+skies_dst = os.path.join(os.path.dirname(OUT), "skies")
+if os.path.isdir(skies_src):
+    os.makedirs(skies_dst, exist_ok=True)
+    copied = []
+    for name in sorted(os.listdir(skies_src)):
+        if not name.lower().endswith(".jpg"):
+            continue
+        shutil.copyfile(os.path.join(skies_src, name), os.path.join(skies_dst, name))
+        copied.append(name)
+    print("   skies:", ", ".join(copied))
+else:
+    sys.exit("빌드 실패: public/assets/skies 가 없습니다")
 print("OK →", OUT)
 print("   %d lines, %d bytes" % (html.count("\n") + 1, len(html.encode("utf-8"))))

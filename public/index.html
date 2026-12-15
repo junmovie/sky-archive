@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+KR:wght@300;400;500&family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+KR:wght@400&display=swap">
-<link rel="stylesheet" href="/assets/styles.css?v=20261215q">
+<link rel="stylesheet" href="/assets/styles.css?v=20261215r">
 <script>
   // 언어는 화면이 그려지기 전에 정한다 (깜빡임 방지)
   (function(){try{var s=localStorage.getItem('sa.lang');var l=s||navigator.language||'en';l=String(l).toLowerCase();
@@ -95,12 +95,18 @@
     </div>
 
     <section class="panel">
+      <!-- 모바일(768px 이하) 전용 — 하단 시트 상단의 3개 탭 (data-mtab 은 app.js 가 건다) -->
+      <nav class="m-tabs" id="mTabs" role="tablist" data-i18n-aria="mtab.label">
+        <button type="button" class="m-tab is-on" role="tab" aria-selected="true" data-tab="place" data-i18n="mtab.place">Date &amp; place</button>
+        <button type="button" class="m-tab" role="tab" aria-selected="false" data-tab="time" data-i18n="mtab.time">Time of day</button>
+        <button type="button" class="m-tab" role="tab" aria-selected="false" data-tab="style" data-i18n="mtab.style">Tone &amp; text</button>
+      </nav>
       <div class="panel-head">
         <span class="label" data-i18n="panel.head">Draw a sky</span>
         <span class="hint" id="formHint">1940 — today</span>
       </div>
       <form id="form" autocomplete="off" novalidate>
-        <div class="field">
+        <div class="field" data-mtab="place">
           <label class="flabel" for="dateA" data-i18n="field.date">Date</label>
           <div class="row">
             <input class="input" type="date" id="dateA" min="1940-01-01">
@@ -109,7 +115,7 @@
           <div class="chips" id="quickDates"></div>
         </div>
 
-        <div class="field">
+        <div class="field" data-mtab="place">
           <label class="flabel" for="cityA" data-i18n="field.city">Place</label>
           <div class="city-wrap">
             <input class="input" id="cityA" placeholder="City name" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-ph="placeholder.city">
@@ -118,7 +124,7 @@
           <div class="chips" id="chipsA"></div>
         </div>
 
-        <div class="field">
+        <div class="field" data-mtab="time">
           <div class="flabel-row">
             <span class="flabel" data-i18n="field.slot">Time of day</span>
             <span class="time-now mono" id="hourLabelA">12:00</span>
@@ -132,7 +138,7 @@
             <span class="label" data-i18n="split.label">Second sky</span><span class="rule"></span>
             <span class="hint" data-i18n="split.hint">Same day · somewhere else</span>
           </div>
-          <div class="field">
+          <div class="field" data-mtab="place">
             <label class="flabel" for="cityB" data-i18n="field.city">Place</label>
             <div class="city-wrap">
               <input class="input" id="cityB" placeholder="City name" role="combobox" aria-expanded="false" aria-autocomplete="list" data-i18n-ph="placeholder.city">
@@ -140,14 +146,14 @@
             </div>
             <div class="chips" id="chipsB"></div>
           </div>
-          <div class="field">
+          <div class="field" data-mtab="time">
             <div class="flabel-row">
               <span class="flabel" data-i18n="field.slot">Time of day</span>
               <span class="time-now mono" id="hourLabelB">12:00</span>
             </div>
             <div class="segs" id="slotB"></div>
           </div>
-          <details class="more">
+          <details class="more" data-mtab="time">
             <summary class="more-sum" data-i18n="field.fine">Fine-tune the hour</summary>
             <div class="more-body">
               <div class="field">
@@ -173,7 +179,7 @@
         <details class="more" id="moreBox">
           <summary class="more-sum" data-i18n="more.label">+ More finishing touches (optional)</summary>
           <div class="more-body">
-            <div class="field">
+            <div class="field" data-mtab="time">
               <span class="flabel" data-i18n="field.fine">Fine-tune the hour</span>
               <div class="skybar" id="skybarA">
                 <div class="skybar-fill tinted" id="barFillA"></div>
@@ -185,12 +191,12 @@
               <div class="sunline" id="sunlineA"></div>
             </div>
 
-        <div class="field">
+        <div class="field" data-mtab="style">
           <span class="flabel"><span data-i18n="field.tone">Tone</span></span>
           <div class="tones" id="tones"></div>
         </div>
 
-        <div class="field">
+        <div class="field" data-mtab="style">
           <span class="flabel"><span data-i18n="field.photo">Have a photo from that day?</span> <span class="opt" data-i18n="opt">optional</span></span>
           <div class="photo-pick" id="photoPick">
             <button type="button" class="photo-btn" id="btnPhoto">
@@ -210,7 +216,7 @@
           <div class="skybar-note" id="photoNote" data-i18n="photo.note" hidden></div>
         </div>
 
-        <div class="field">
+        <div class="field" data-mtab="style">
           <label class="flabel" for="noteA"><span data-i18n="field.note">Title on Poster</span> <span class="opt" data-i18n="opt">optional</span></label>
           <input class="input" id="noteA" maxlength="60" placeholder="e.g. The day you were born" data-i18n-ph="placeholder.note">
           <div class="chips" id="noteChipsA"></div>
@@ -249,11 +255,11 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="/assets/config.js?v=20261215q"></script>
-<script src="/assets/urlstate.js?v=20261215q"></script>
-<script src="/assets/i18n.js?v=20261215q"></script>
-<script src="/assets/render.js?v=20261215q"></script>
-<script src="/assets/app.js?v=20261215q"></script>
+<script src="/assets/config.js?v=20261215r"></script>
+<script src="/assets/urlstate.js?v=20261215r"></script>
+<script src="/assets/i18n.js?v=20261215r"></script>
+<script src="/assets/render.js?v=20261215r"></script>
+<script src="/assets/app.js?v=20261215r"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

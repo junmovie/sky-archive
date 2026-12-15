@@ -19,6 +19,7 @@
         sound: 'Ambience', soundOff: 'Off', save: 'Save image', share: 'Share'
       },
       panel: { head: 'Draw a sky', range: '1940 — today' },
+      mtab: { label: 'Controls', place: 'Date & place', time: 'Time of day', style: 'Tone & text' },
       more: { label: '+ More finishing touches (optional)' },
       field: {
         date: 'Date', city: 'Place', slot: 'Time of day', tone: 'Tone', fine: 'Fine-tune the hour',
@@ -160,6 +161,7 @@
         sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
       },
       panel: { head: '새 하늘 꺼내기', range: '1940 — 오늘' },
+      mtab: { label: '하늘 설정', place: '날짜·도시', time: '시간대', style: '톤·문구' },
       more: { label: '+ 더 꾸미기 (선택)' },
       field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', fine: '시간 미세 조절', photo: '그날 찍은 사진이 있다면', note: '포스터에 새길 한 줄' },
       notechip: {
@@ -291,6 +293,7 @@
       mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
       tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
       panel: { head: '空を引き出す', range: '1940 — 今日' },
+      mtab: { label: '空の設定', place: '日付・場所', time: '時間帯', style: 'トーン・文面' },
       more: { label: '＋ もっと飾る（任意）' },
       field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', fine: '時刻の微調整', photo: 'その日の写真があれば', note: 'ポスターに刻む一言' },
       notechip: {

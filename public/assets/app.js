@@ -52,7 +52,8 @@
     sound: false,
     busy: { A: false, B: false },
     ready: null,
-    heroUsed: false
+    heroUsed: false,
+    mtab: 'place'
   };
 
   var seq = { A: 0, B: 0 };
@@ -324,7 +325,16 @@
     };
     if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
     SR.drawStory(ctx, 1080, 1920, sky, opts);
+    preloadSkyImage(which);
     if (which === 'A' && full) scheduleExportBuild();
+  }
+
+  /** 지금 하늘에 필요한 실사 사진만 먼저 받는다 (슬롯·날씨가 바뀌면 그 장도) */
+  function preloadSkyImage(which) {
+    if (!SR.preloadSkies || !SR.textureFor) return;
+    var sky = resolvedSky(which);
+    if (!sky) return;
+    try { SR.preloadSkies([SR.textureFor(sky)]); } catch (e) { logErr(e); }
   }
 
   /** 화면 크기가 바뀌면(PC 창 조절·회전·모드 전환) 해상도를 다시 맞춘다 */
@@ -332,6 +342,8 @@
   function onResize() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function () {
+      // PC↔모바일 경계를 넘으면 시트 탭 상태를 다시 맞힌다 (서랍 열림/닫힘 포함)
+      if (isMobile()) setMTab(state.mtab);
       if (state.skyA) renderPlate('A', 1);
       if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
     }, 160);
@@ -728,6 +740,44 @@
     if (state.skyA) renderPlate('A', 1);
     persist();
     syncUrl();
+  }
+
+  /* ------------------------------------------- 모바일 3탭 시트 */
+
+  /* 하단 시트 탭 — 날짜·도시 / 시간대 / 톤·문구.
+     DOM 은 PC 와 똑같이 두고, data-mtab 속성과 CSS 로 지금 탭의 항목만 보여 준다.
+     시간 슬라이더(#hourA)와 톤·문구는 #moreBox 서랍 안에 있으므로,
+     모바일에서는 서랍 손잡이를 숨기고 탭에 맞춰 자동으로 여닫는다. */
+  var MTABS = ['place', 'time', 'style'];
+  var mqMobile = (typeof window !== 'undefined' && window.matchMedia)
+    ? window.matchMedia('(max-width: 768px)') : null;
+
+  function isMobile() { return !!(mqMobile && mqMobile.matches); }
+
+  function setMTab(id) {
+    if (MTABS.indexOf(id) < 0) id = 'place';
+    state.mtab = id;
+    var panel = document.querySelector('section.panel');
+    if (panel) panel.setAttribute('data-mtab', id);
+    var host = $('mTabs');
+    if (host) {
+      var btns = host.querySelectorAll('.m-tab');
+      for (var i = 0; i < btns.length; i++) {
+        var on = btns[i].getAttribute('data-tab') === id;
+        btns[i].className = 'm-tab' + (on ? ' is-on' : '');
+        btns[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+    }
+    syncMoreForTab(id);
+  }
+
+  /** 탭이 서랍을 대신 연다 — 시간대·톤·문구는 펼친 채로 바로 보이게 (PC 에서는 손대지 않는다) */
+  function syncMoreForTab(id) {
+    if (!isMobile()) return;
+    var box = $('moreBox');
+    if (box) box.open = (id === 'time' || id === 'style');
+    var bMore = document.querySelector('#blockB .more');
+    if (bMore) bMore.open = (id === 'time');
   }
 
   /* -------------------------------------------------------------- 언어 */
@@ -1476,6 +1526,19 @@
 
     // 첫 화면: 미리 만들어 둔 아카이브 플레이트로 즉시 그린다
     // (폰트를 기다리는 동안 캔버스가 검게 비지 않도록, 일단 낮은 해상도로 먼저 채운다)
+    // 실사 하늘 사진이 늦게 도착하면 그때 한 번 더 그린다 — 먼저 보이는 화면은 그라데이션 폴백.
+    // 첫 화면에 필요한 한 장을 먼저 받고, 나머지 11장은 render.js 가 잠시 뒤 백그라운드로 받는다.
+    var skyReadyTimer = null;
+    if (SR.onReady) {
+      SR.onReady(function () {
+        clearTimeout(skyReadyTimer);
+        skyReadyTimer = setTimeout(function () {
+          if (state.skyA) renderPlate('A', 1);
+          if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
+        }, 60);
+      });
+    }
+
     function paintHero(draft) {
       return fetch('/assets/hero.json', { cache: 'force-cache' })
         .then(function (r) { return r.json(); })
@@ -1516,6 +1579,18 @@
         if (state.mode === 'two') { setBusy('B', true); loadSky('B'); }
       });
     });
+
+    // 모바일 하단 시트 3탭 — 누르면 지금 탭의 항목만 보인다
+    var tabHost = $('mTabs');
+    if (tabHost) {
+      var tabBtns = tabHost.querySelectorAll('.m-tab');
+      for (var ti = 0; ti < tabBtns.length; ti++) {
+        tabBtns[ti].addEventListener('click', function (e) {
+          setMTab(e.currentTarget.getAttribute('data-tab'));
+        });
+      }
+    }
+    setMTab(state.mtab);
 
     // ── 이벤트
     $('modeOne').addEventListener('click', function () { setMode('one'); });

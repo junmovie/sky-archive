@@ -192,24 +192,103 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
 footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line)}
 
-/* ── 모바일(<900px): 상단 포스터 고정 + 하단 컨트롤 독립 스크롤 ── */
-@media (max-width:899px){
-  .app{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
-  .top{padding:calc(env(safe-area-inset-top) + 8px) 0 6px;align-items:center}
-  .wordmark{font-size:20px}
+/* ── 모바일 하단 시트 탭 (PC 에서는 숨김) ──────────────── */
+.m-tabs{display:none}
+
+/* ── 모바일(≤768px): 사진 보정 앱 구조 ─────────────────────
+   100dvh 2단 고정 — 위는 큰 포스터(58dvh 이내), 아래는 3탭 컨트롤 시트(나머지).
+   페이지 전체 바깥 스크롤은 없고, 시트 안에서만 터치 스크롤한다. */
+@media (max-width:768px){
+  html,body{height:100%}
+  body{overflow:hidden;padding-bottom:0}
+  .app{
+    height:100dvh;max-width:none;margin:0;padding:0;
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  /* ① 헤더 — 워드마크 + 언어 + 1/2분할, 한 줄 */
+  .top{
+    padding:calc(env(safe-area-inset-top) + 6px) 14px 6px;
+    align-items:center;flex-wrap:nowrap;gap:8px;
+  }
+  .brand{flex:1 1 auto;min-width:0}
+  .wordmark{font-size:19px;line-height:1.1;white-space:nowrap}
   .tagline{display:none}
-  main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
-  .left-col{flex-shrink:0;position:static;background:none;padding:0;border-bottom:1px solid var(--line);padding-bottom:8px}
-  .stage{padding:0}
-  .plates{--plate-h:min(46dvh,430px)}
-  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(38dvh,340px);gap:8px}
-  .tools{margin:6px 0 0;gap:6px}
-  .tools .btn{padding:6px 10px;min-height:30px;font-size:11.5px}
-  .panel{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
-  .tools .btn{flex-direction:row;gap:5px;padding:5px 8px;min-height:28px;font-size:11px}
-  .tools .btn svg{width:14px;height:14px}
-  .tools .btn-sub{display:none}
-  .panel{border-top:0;padding-top:14px}
+  .head-right{flex:0 0 auto;flex-wrap:nowrap;gap:6px;margin-left:auto}
+  .langs{padding:1px}
+  .lang-btn{padding:4px 7px;font-size:9.5px;letter-spacing:.06em}
+  .modes{padding:2px}
+  .mode-btn{padding:5px 8px;font-size:11.5px;gap:4px}
+  .mode-btn .n{display:none}
+
+  main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px;padding:0}
+
+  /* ② 상단 프리뷰 — 화면 높이의 절반 남짓을 쓰고 줄지 않는다 */
+  .left-col{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 14px}
+  .stage{flex:0 0 auto;padding:0}
+  .plates{--plate-h:min(50dvh,470px);gap:8px}
+  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(38dvh,360px);gap:8px}
+  .plate{max-width:calc(var(--plate-h) * 0.5625)}
+  .plate-canvas{border-radius:3px}
+  .sound-chip{top:8px;right:8px;width:26px;height:26px}
+  .sound-chip svg{width:14px;height:14px}
+  .stage-note{margin-top:4px;font-size:9px;min-height:11px;letter-spacing:.1em}
+  .diff{margin-top:4px;gap:4px}
+  .diff span{font-size:8.5px;padding:3px 7px}
+
+  /* 포스터 바로 아래 얇은 한 줄 — 저장·공유 */
+  .tools{display:flex;flex-direction:row;gap:6px;margin:0}
+  .tool{flex:1 1 0;min-width:0;min-height:34px;padding:6px 10px;font-size:12px;flex-direction:row;gap:6px;border-radius:4px}
+  .tool svg{width:15px;height:15px;flex:0 0 auto}
+  .tool .t-label{font-size:12px}
+  .tool .t-sub{display:none}
+
+  /* ③ 하단 컨트롤 시트 — 나머지 높이 전부, 안에서만 스크롤 */
+  .panel{
+    flex:1 1 auto;min-height:0;margin:0;padding:0;
+    display:flex;flex-direction:column;overflow:hidden;
+    background:var(--card);border-top:1px solid var(--line);border-radius:14px 14px 0 0;
+    box-shadow:0 -14px 34px -22px rgba(0,0,0,.45);
+  }
+  .m-tabs{
+    display:flex;gap:4px;flex:0 0 auto;padding:8px 10px 7px;
+    border-bottom:1px solid var(--line);background:var(--card);border-radius:14px 14px 0 0;
+  }
+  .m-tab{
+    flex:1 1 0;min-width:0;padding:8px 4px;border-radius:8px;
+    font-size:12px;letter-spacing:-.01em;color:var(--mute);
+    background:var(--field);border:1px solid transparent;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    transition:color .18s,background .18s,border-color .18s;
+  }
+  .m-tab.is-on{color:var(--ink);background:var(--card);border-color:var(--line)}
+  .panel-head{display:none}
+  #form{
+    flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding:10px 14px calc(18px + env(safe-area-inset-bottom));
+  }
+  .field{margin-bottom:12px}
+  footer{display:none}
+
+  /* 탭 필터 — 고른 탭의 항목만 보인다 */
+  .panel[data-mtab] [data-mtab]{display:none}
+  .panel[data-mtab="place"] [data-mtab="place"],
+  .panel[data-mtab="time"] [data-mtab="time"],
+  .panel[data-mtab="style"] [data-mtab="style"]{display:block}
+
+  /* 탭이 여닫는 서랍 — 손잡이(summary)는 숨기고 내용만 그대로 보여 준다 */
+  #moreBox>.more-sum,#blockB .more>.more-sum{display:none}
+  .more{border-top:0;padding-top:0;margin-top:0}
+  .more-body{padding:0;animation:none}
+  #blockB .more .more-body{padding-top:2px}
+
+  .split-lab{align-items:center;margin:2px 0 10px}
+  .skybar{height:46px;margin-top:6px}
+  .skybar-scale{margin-top:3px}
+  .seg{padding:9px 2px;font-size:11px;letter-spacing:.04em}
+  .tone{padding:9px 2px;font-size:11px}
+  .input{padding:10px 12px;font-size:15px}
+  .mini{padding:10px 12px}
 }
 
 @media (min-width:900px){

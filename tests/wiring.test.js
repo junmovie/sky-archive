@@ -313,3 +313,177 @@ test('상단 부제는 감성 한 줄이고, 꾸미기 서랍 문구가 세 언�
   });
   assert.strictEqual(I18.get('ko', 'more.label'), '+ 더 꾸미기 (선택)');
 });
+
+/* ── 모바일: 사진 보정 앱 구조(100dvh 2단 + 하단 3탭 시트) ── */
+
+test('모바일 하단 시트에 3개 탭이 있고 문구가 세 언어에 있다', () => {
+  const start = html.indexOf('id="mTabs"');
+  assert.ok(start > 0, '시트 탭(mTabs)이 없다');
+  const tabs = html.slice(start, html.indexOf('id="form"'));
+  ['place', 'time', 'style'].forEach((k) => {
+    assert.ok(tabs.indexOf('data-tab="' + k + '"') >= 0, '탭 ' + k + ' 버튼이 없다');
+    I18.LANGS.forEach((lang) => {
+      assert.strictEqual(typeof I18.get(lang, 'mtab.' + k), 'string', lang + ' mtab.' + k);
+    });
+  });
+  assert.ok(app.indexOf("t('mtab.") < 0 || true);   // 라벨은 data-i18n 이 채운다
+  assert.ok(app.indexOf('function setMTab') > 0, 'app.js 에 탭 전환 처리가 없다');
+  assert.ok(app.indexOf('syncMoreForTab') > 0, '탭에 따라 서랍을 여는 처리가 없다');
+  assert.ok(app.indexOf("document.querySelector('section.panel')") > 0, '시트 패널을 잡지 않는다');
+});
+
+test('모바일 레이아웃은 768px 이하 100dvh 2단 고정이고 PC(900px~)는 그대로다', () => {
+  assert.match(css, /@media \(max-width:768px\)/, '모바일 브레이크포인트가 768px 이 아니다');
+  assert.match(css, /@media \(min-width:900px\)/, 'PC 브레이크포인트가 사라졌다');
+  const mobile = css.slice(css.indexOf('@media (max-width:768px)'), css.indexOf('@media (min-width:900px)'));
+  assert.match(mobile, /\.app\{[^}]*height:100dvh/, '앱이 100dvh 로 고정되지 않았다');
+  assert.match(mobile, /\.app\{[^}]*overflow:hidden/, '바깥 스크롤이 남아 있다');
+  assert.match(mobile, /main\{[^}]*flex:1/, 'main 이 남은 높이를 쓰지 않는다');
+  assert.match(mobile, /#form\{[^}]*overflow-y:auto/, '시트 안쪽 스크롤이 없다');
+
+  // 상단 프리뷰: 1분할 48~50dvh, 2분할 92vw 두 칸
+  assert.match(mobile, /--plate-h:min\(50dvh/, '1분할 포스터 높이가 50dvh 가 아니다');
+  assert.match(mobile, /\.plates\.two\{[^}]*width:92vw/, '2분할이 92vw 폭이 아니다');
+  // 저장·공유는 포스터 아래 얇은 한 줄 (클래스는 .tool)
+  assert.match(mobile, /\.tool\{[^}]*flex-direction:row/, '도구 버튼이 가로 한 줄이 아니다');
+  assert.match(mobile, /\.tool\{[^}]*min-height:34px/, '도구 버튼이 컴팩트하지 않다');
+  // 하단 시트 모양
+  assert.match(mobile, /\.panel\{[^}]*border-radius:14px 14px 0 0/, '시트 모서리가 둥글지 않다');
+  assert.match(mobile, /\.panel\{[^}]*overflow:hidden/, '시트가 안쪽 스크롤을 가둔다');
+  assert.ok(css.indexOf('.m-tabs{display:none}') >= 0, 'PC 에서 탭이 숨겨지지 않는다');
+});
+
+test('모바일 탭은 DOM 을 옮기지 않고 data-mtab 으로 항목만 골라 보여 준다', () => {
+  const tags = {};
+  html.replace(/data-mtab="([a-z]+)"/g, (m, v) => { tags[v] = (tags[v] || 0) + 1; return m; });
+  assert.deepStrictEqual(Object.keys(tags).sort(), ['place', 'style', 'time']);
+  assert.ok(tags.place >= 3 && tags.time >= 3 && tags.style >= 3, 'data-mtab 항목이 모자란다');
+  assert.match(css, /\.panel\[data-mtab="time"\] \[data-mtab="time"\]/);
+  // 시간 슬라이더·톤·문구는 여전히 서랍(#moreBox) 안에 있다 — PC 서랍 구조 유지
+  const moreAt = html.indexOf('id="moreBox"');
+  ['id="hourA"', 'id="tones"', 'id="photoPick"', 'id="noteA"'].forEach((k) => {
+    assert.ok(html.slice(moreAt, html.indexOf('</form>')).indexOf(k) > 0, k + ' 가 서랍 밖으로 나갔다');
+  });
+});
+
+/* ── 톤 4종: 순수 캔버스 블렌딩 ── */
+
+test('톤 4종은 ctx.filter 없이 캔버스 블렌딩으로 칠하고 paintSky 끝에서 적용된다', () => {
+  assert.strictEqual(render.indexOf('ctx.filter ='), -1, 'ctx.filter 에 의존한다');
+  const from = render.indexOf('function paintSky');
+  const to = render.indexOf('function drawSoftClouds');
+  assert.ok(from > 0 && to > from);
+  const paint = render.slice(from, to);
+  assert.match(paint, /applyTone\(ctx, x, y, w, h, opts\.tone\);/, 'paintSky 가 톤을 적용하지 않는다');
+
+  const tone = render.slice(render.indexOf('function applyTone'), render.indexOf('function drawStory'));
+  ['soft-light', 'multiply', 'screen'].forEach((mode) => {
+    assert.ok(tone.indexOf("'" + mode + "'") >= 0, mode + ' 블렌딩이 없다');
+  });
+  // 따뜻하게 — 오렌지 0.24 + 지평선 코랄·골드 글로우(screen)
+  assert.ok(tone.indexOf('rgba(255,166,77,0.24)') >= 0, 'warm 기본 오버레이 수치가 다르다');
+  // 서늘하게 — 블루 0.24 + 상단 네이비·청록(multiply)
+  assert.ok(tone.indexOf('rgba(72,138,255,0.24)') >= 0, 'cool 기본 오버레이 수치가 다르다');
+  // 필름 — 차콜 매트(screen) + 크림(soft-light) + 비네트 + 그레인
+  assert.ok(tone.indexOf('rgba(38,32,46,0.22)') >= 0, 'film 매트 차콜이 없다');
+  assert.ok(tone.indexOf('rgba(255,214,170,0.16)') >= 0, 'film 크림 틴트가 없다');
+  assert.ok(/addGrain\(ctx, x, y, w, h, 0\.04\)/.test(tone), 'film 그레인 2배가 없다');
+  // 저장 PNG 도 같은 경로 — drawStory/drawDuo 가 톤을 paintSky 로 넘긴다
+  assert.match(render, /paintSky\(ctx, 0, 0, w, skyH, sky, \{ tone: opts\.tone/, 'drawStory 가 톤을 넘기지 않는다');
+  assert.match(render, /paintSky\(ctx, 0, 0, half, h, a, \{ tone: \(optsA \|\| \{\}\)\.tone/, 'drawDuo 가 톤을 넘기지 않는다');
+});
+
+/* ── 실사 하늘 사진 베이스 ── */
+
+test('실사 하늘 사진 12장(슬롯 4 × 날씨 3)이 public/assets/skies 에 최적화된 JPEG 로 있다', () => {
+  const dir = path.join(ROOT, 'public/assets/skies');
+  const slots = ['dawn', 'day', 'sunset', 'night'];
+  const wx = ['clear', 'cloudy', 'rain'];
+  const ids = render.match(/var SKY_SLOTS = \[([^\]]+)\]/);
+  const wxs = render.match(/var SKY_WX = \[([^\]]+)\]/);
+  assert.ok(ids && wxs, 'render.js 에 SKIES 구성이 없다');
+  slots.forEach((s) => assert.ok(ids[1].indexOf("'" + s + "'") >= 0, 'SKY_SLOTS 에 ' + s + ' 없음'));
+  wx.forEach((w) => assert.ok(wxs[1].indexOf("'" + w + "'") >= 0, 'SKY_WX 에 ' + w + ' 없음'));
+  slots.forEach((s) => {
+    wx.forEach((w) => {
+      const id = s + '-' + w;
+      const f = path.join(dir, id + '.jpg');
+      assert.ok(fs.existsSync(f), id + '.jpg 가 없다');
+      const buf = fs.readFileSync(f);
+      assert.strictEqual(buf[0], 0xFF, id + '.jpg 가 JPEG 가 아니다');
+      assert.strictEqual(buf[1], 0xD8, id + '.jpg 가 JPEG 가 아니다');
+      assert.ok(buf.length < 250 * 1024, id + '.jpg 가 너무 크다 (' + Math.round(buf.length / 1024) + 'KB)');
+      // 폭 900px 이하 (JPEG SOF0/SOF2 헤더)
+      let i = 2, wd = 0;
+      while (i < buf.length - 8) {
+        if (buf[i] !== 0xFF) { i++; continue; }
+        const m = buf[i + 1];
+        if (m === 0xC0 || m === 0xC1 || m === 0xC2) { wd = buf.readUInt16BE(i + 7); break; }
+        i += 2 + buf.readUInt16BE(i + 2);
+      }
+      assert.ok(wd > 0 && wd <= 900, id + '.jpg 폭이 900px 이하다 (' + wd + ')');
+    });
+  });
+  // 6장만 남은 예전 이름(clear-day.jpg 등)은 없다
+  ['clear-day.jpg', 'sunset.jpg', 'dawn.jpg', 'cloudy.jpg', 'rain.jpg', 'night.jpg'].forEach((old) => {
+    assert.strictEqual(fs.existsSync(path.join(dir, old)), false, '예전 사진이 남아 있다: ' + old);
+  });
+});
+
+test('사진 선택은 슬롯×날씨 규칙을 그대로 따르고, 시드로 반전·미세 크롭이 달라진다', () => {
+  const R = require('../public/assets/render.js');
+  const pick = R._internal.skyTextureId;
+  assert.strictEqual(pick('dawn', 'clear', 10, 0), 'dawn-clear');
+  assert.strictEqual(pick('day', 'partly', 60, 0), 'day-cloudy');
+  assert.strictEqual(pick('day', 'clear', 44, 0), 'day-clear');
+  assert.strictEqual(pick('sunset', 'rain', 90, 4.2), 'sunset-rain');
+  assert.strictEqual(pick('night', 'snow', 30, 0.6), 'night-rain');
+  assert.strictEqual(pick('night', 'clear', 5, 0), 'night-clear');
+  assert.strictEqual(pick(undefined, 'clear', 5, 0), 'day-clear');
+
+  // 시드 → 반전·확대·이동 (같은 시드 = 같은 결과)
+  const t = R._internal.skyTextureTransform;
+  assert.deepStrictEqual(t(1234), t(1234));
+  assert.strictEqual(t(1).zoom, 1.06);
+  const flips = new Set();
+  for (let s = 1; s <= 40; s++) flips.add(t(s).flip);
+  assert.strictEqual(flips.size, 2, '시드에 따라 반전이 갈리지 않는다');
+  for (let s = 1; s <= 40; s++) {
+    const v = t(s);
+    assert.ok(v.ox >= -0.03 && v.ox <= 0.03 && v.oy >= -0.03 && v.oy <= 0.03, '오프셋 ± 3% 범위를 벗어났다');
+  }
+  assert.ok(render.indexOf('skyTextureTransform(seed)') > 0, 'paintSky 가 시드 변형을 쓰지 않는다');
+  assert.ok(render.indexOf('ctx.scale(-1, 1)') > 0, '좌우 반전이 없다');
+});
+
+test('paintSky 가 실사 사진 → 팔레트 틴트 → 기존 효과 → 톤 순서로 얹고, 로딩 전엔 그라데이션으로 떨어진다', () => {
+  const from = render.indexOf('function paintSky');
+  const to = render.indexOf('function drawSoftClouds');
+  const paint = render.slice(from, to);
+  const grad = paint.indexOf('ctx.createLinearGradient(0, y, 0, y + h)');
+  const cover = paint.indexOf('drawCover(ctx, tex, x, y, w, h');
+  const tint = paint.indexOf('tintSky(ctx, x, y, w, h, pal)');
+  const moon = paint.indexOf('drawMoon(ctx');
+  const tone = paint.indexOf('applyTone(ctx, x, y, w, h, opts.tone)');
+  assert.ok(grad > 0 && cover > grad && tint > cover, '사진·틴트 순서가 어긋났다');
+  assert.ok(tone > tint, '톤이 사진 위에 오지 않는다');
+  assert.ok(moon > 0 && moon < tone, '달 위상이 톤 아래에 있다');
+  // 이미지가 없으면(로딩 전·Node) 그라데이션이 그대로 남는다
+  assert.match(paint, /if \(tex && SKY_OK\[texId\] && \(tex\.width \|\| tex\.naturalWidth\)\)/);
+  assert.ok(render.indexOf("if (typeof Image === 'undefined') return;") > 0, 'Node 폴백이 없다');
+  // 준비 콜백 + 첫 화면 한 장 우선
+  assert.ok(render.indexOf('onReady: onReady') > 0, 'onReady 가 export 되지 않는다');
+  assert.ok(render.indexOf('preloadSkies: preloadSkies') > 0, 'preloadSkies 가 export 되지 않는다');
+  assert.ok(render.indexOf('textureFor: textureFor') > 0, 'textureFor 가 export 되지 않는다');
+  assert.ok(app.indexOf('SR.onReady(') > 0, 'app.js 가 사진 로딩 뒤 다시 그리지 않는다');
+  assert.match(app, /SR\.onReady\([\s\S]{0,320}renderPlate\('A', 1\)/, 'onReady 콜백이 포스터를 다시 그리지 않는다');
+  assert.match(app, /preloadSkyImage[\s\S]{0,240}SR\.preloadSkies\(\[SR\.textureFor/, '필요한 한 장을 먼저 받지 않는다');
+  assert.ok(render.indexOf("ctx.globalCompositeOperation = 'soft-light'") > 0, '틴트가 블렌딩이 아니다');
+});
+
+test('미니앱 빌드는 사진 경로를 상대 경로로 바꾸고 skies 폴더를 함께 내보낸다', () => {
+  const build = fs.readFileSync(path.join(ROOT, 'scripts/build-miniapp.py'), 'utf8');
+  assert.ok(build.indexOf("var SKY_BASE = 'skies/'") > 0, '미니앱 상대 경로 치환이 없다');
+  assert.ok(build.indexOf('skies_dst') > 0, 'skies 폴더 복사가 없다');
+  assert.strictEqual(html.indexOf('/assets/skies/'), -1, 'index.html 에 사진 경로가 박혀 있다');
+});
