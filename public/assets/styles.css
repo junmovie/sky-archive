@@ -192,18 +192,13 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 footer{margin-top:30px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
 footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--line)}
 
-/* ── 모바일(<900px): 상단 포스터를 화면 위에 고정해 조작 시 즉시 변화 확인 ── */
+/* ── 모바일(<900px): 가로 꽉 찬 큰 포스터 미리보기 ── */
 @media (max-width:899px){
-  .left-col{
-    position:sticky;top:0;z-index:20;
-    background:var(--paper);
-    padding:4px 0 8px;
-    border-bottom:1px solid var(--line);
-  }
-  .stage{padding:0 0 2px}
-  .plates{--plate-h:min(54svh,500px)}
-  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(42svh,380px);gap:8px}
-  .tools{margin:4px 0 0;gap:6px}
+  .left-col{position:static;background:none;padding:0;border-bottom:none}
+  .stage{padding:0}
+  .plates{--plate-h:min(72svh,640px)}
+  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(54svh,460px);gap:10px}
+  .tools{margin:10px 0 0;gap:8px}
   .tools .btn{flex-direction:row;gap:5px;padding:5px 8px;min-height:28px;font-size:11px}
   .tools .btn svg{width:14px;height:14px}
   .tools .btn-sub{display:none}
