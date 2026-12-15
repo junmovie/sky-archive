@@ -817,6 +817,8 @@
       var dSun = Math.sqrt(Math.pow(cx - sunX, 2) + Math.pow((cy - sunYof(o)) * 1.3, 2)) / (w * 0.9);
       var prox = clamp(1 - dSun, 0, 1);
       var clit = mix(mix(lit, o.pal[3], hazeMix), '#ffffff', prox * 0.22);
+      // 한낮의 적운은 볕을 받은 윗면이 흰색에 가깝다
+      if (slot === 'day') clit = mix(clit, '#ffffff', 0.24 + prox * 0.3);
       var cshd = mix(mix(shd, o.pal[3], hazeMix * 0.6), clit, 0.16);
       var aPuff = clamp(0.55 + cov * 0.5, 0.3, 0.95) * (1 - depth * 0.18);
       var sunDir = sunX >= cx ? 1 : -1;
