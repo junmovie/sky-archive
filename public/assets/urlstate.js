@@ -44,9 +44,10 @@
     }
     var d = p.get('d');
     if (!d || !DATE_RE.test(d)) return null;
+    var b = take(p, 'b');
     return {
       date: d,
-      mode: p.get('m') === '2' ? 'two' : 'one',
+      mode: (p.get('m') === '2' || !!b) ? 'two' : 'one',
       tone: p.get('t') || null,
       A: take(p, 'a'),
       B: take(p, 'b')
