@@ -201,10 +201,11 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
     border-bottom:1px solid var(--line);
   }
   .stage{padding:0 0 2px}
-  .plates{--plate-h:min(36svh,330px)}
-  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(30svh,270px);gap:8px}
+  .plates{--plate-h:min(40svh,360px)}
+  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(32svh,290px);gap:8px}
   .tools{margin:6px 0 0;gap:6px}
-  .tools .btn{padding:8px 10px}
+  .tools .btn{flex-direction:row;gap:6px;padding:7px 10px;min-height:34px;font-size:12px}
+  .tools .btn svg{width:14px;height:14px}
   .tools .btn-sub{display:none}
   .panel{border-top:0;padding-top:14px}
 }
