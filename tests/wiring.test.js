@@ -175,8 +175,8 @@ test('PC에서 포스터 글씨가 뭉개지지 않게 스무딩·최소 글자 
   // 하단 작은 모노 글씨가 다시 작아지지 않게 (1080px 기준 크기·굵기 500)
   assert.ok(render.indexOf('var provSize = 20 * u') >= 0, '출처 글씨가 너무 작다');
   assert.ok(render.indexOf('var wmSize = 19 * u') >= 0, '워터마크 글씨가 너무 작다');
-  assert.ok(render.indexOf('F.mono, 18 * u, 500') >= 0, '스펙 라벨 굵기가 부족하다');
-  assert.ok(render.indexOf('F.mono, 30 * u, 500') >= 0, '스펙 수치 크기가 부족하다');
+  assert.ok(/F\.mono,\s*(18|23)\s*\*\s*u,\s*500/.test(render), '스펙 라벨 굵기가 부족하다');
+  assert.ok(/F\.mono,\s*(30|35)\s*\*\s*u,\s*500/.test(render), '스펙 수치 크기가 부족하다');
 });
 
 test('화면 캔버스는 표시 크기×DPR 로 그리고, 저장은 1080×1920 오프스크린으로 한다', () => {
