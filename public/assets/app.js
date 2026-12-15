@@ -1748,9 +1748,8 @@
       if (el) el.addEventListener('click', openLightbox);
     });
     $('lightboxClose').addEventListener('click', closeLightbox);
-    $('lightbox').addEventListener('click', function (e) {
-      if (e.target && e.target.getAttribute('data-close')) closeLightbox();
-    });
+    // 확대 화면은 어디를 눌러도 닫힌다 (폰에서는 배경 여백이 좁다)
+    $('lightbox').addEventListener('click', closeLightbox);
     ['chipsA', 'chipsB'].forEach(function (id) {
       var el = $(id);
       if (el) el.addEventListener('scroll', updateChipFade, { passive: true });
