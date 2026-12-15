@@ -241,31 +241,29 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
 
   main{flex:0 0 auto;min-height:0;display:flex;flex-direction:column;gap:8px;padding:0}
 
-  /* ② 상단 프리뷰 — 화면 높이의 절반 남짓을 쓰고 줄지 않는다 */
-  .left-col{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 14px}
+  /* ② 상단 프리뷰 — 사파리에서도 아래 옵션 창이 첫 화면에 바로 들어오도록 컴팩트하게 */
+  .left-col{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:5px;padding:0 14px}
   .stage{flex:0 0 auto;padding:0}
-  .plates{--plate-h:min(46dvh,430px);gap:6px}
-  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(38dvh,360px);gap:8px}
+  .plates{--plate-h:min(40dvh,360px);gap:6px}
+  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(34dvh,310px);gap:8px}
   .plate{max-width:calc(var(--plate-h) * 0.5625)}
   .plate-canvas{border-radius:3px}
   .tool-sound{flex:0 0 auto;min-width:0;gap:5px}
-  /* 포스터 밑 한 줄 설명은 모바일에서 감춘다 — 상단 프리뷰를 58dvh 안에 두고 시트를 넓게 남긴다
-     (로딩 중에는 포스터가 흐려지고, 오류는 토스트로 알린다) */
+  /* 포스터 밑 설명은 모바일에서 감춘다 (포스터 하단에 이미 표기됨) */
   .stage-note{display:none}
-  .data-note{margin:5px 0 0;font-size:9px;line-height:1.35}
-  .diff{margin-top:4px;gap:4px}
+  .data-note{display:none}
+  .diff{margin-top:3px;gap:4px}
   .diff span{font-size:8.5px;padding:3px 7px}
 
-  /* 포스터 바로 아래 얇은 한 줄 — 저장·공유 */
-  .tools{display:flex;flex-direction:row;gap:6px;margin:0}
-  .ratio-row{display:flex;align-items:center;gap:6px;margin:5px 0 0}
+  /* 포스터 바로 아래 얇은 한 줄 — 저장·공유·소리 */
+  .tools{display:flex;flex-direction:row;gap:5px;margin:0}
+  .ratio-row{display:flex;align-items:center;gap:6px;margin:2px 0 0}
   .ratio-lab{display:none}
   .ratio-segs{margin-left:0;padding:1px}
-  .ratio-seg{padding:2px 8px}
   .ratio-seg{padding:3px 8px;font-size:9px;letter-spacing:.04em}
-  .tool{flex:1 1 0;min-width:0;min-height:34px;padding:5px 9px;font-size:11.5px;flex-direction:row;gap:5px;border-radius:4px}
-  .tool svg{width:15px;height:15px;flex:0 0 auto}
-  .tool .t-label{font-size:12px}
+  .tool{flex:1 1 0;min-width:0;min-height:32px;padding:5px 6px;font-size:11px;flex-direction:row;gap:4px;border-radius:4px;white-space:nowrap}
+  .tool svg{width:14px;height:14px;flex:0 0 auto}
+  .tool .t-label{font-size:11px;white-space:nowrap}
   .tool .t-sub{display:none}
 
   /* ③ 하단 컨트롤 시트 — 찌그러짐 없이 자연스럽게 펼쳐지고, 3탭으로 길이를 줄인다 */

@@ -1257,7 +1257,7 @@
     var citySize = 96 * u;
     var metaY = skyH - 124 * u;
     var cityY = metaY - 50 * u;
-    var qBottom = cityY - citySize * 1.12;
+    var qBottom = cityY - citySize * 1.32;
 
     ctx.fillStyle = 'rgba(255,255,255,0.94)';
     ctx.textAlign = 'center';
