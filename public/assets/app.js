@@ -726,6 +726,8 @@
       if (!state.skyB && state.B.city) { setBusy('B', true); loadSky('B'); }
       else if (state.skyB) { updateBar('B'); renderPlate('B', 1); }
     }
+    // 모드가 바뀌면 A 카드 크기도 달라진다 — 새 크기 해상도로 다시 그린다
+    if (state.skyA) renderPlate('A', 1);
     persist();
     syncUrl();
   }
