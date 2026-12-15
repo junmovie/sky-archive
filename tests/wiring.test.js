@@ -790,7 +790,7 @@ test('render 는 등급별로 별·은하수·도시 글로우를 바꾼다', ()
   assert.strictEqual(pol({}), 1);
 
   // 별 밀도: 시골 > 중소도시 > 대도시
-  assert.match(render, /var starBase = pol === 2 \? 28 : pol === 1 \? 105 : 330;/, '등급별 별 밀도가 없다');
+  assert.match(render, /var starBase = pol === 2 \? 16 : pol === 1 \? 60 : 200;/, '등급별 별 밀도가 없다');
   assert.match(render, /var brightBase = pol === 2 \? 22 : pol === 1 \? 9 : 5;/, '등급별 밝은 별 수가 없다');
   // 은하수: 대도시 5% / 중소도시 38% / 시골 100%
   assert.match(render, /var mwK = pol === 2 \? 0\.05 : pol === 1 \? 0\.38 : 1;/, '등급별 은하수 세기가 없다');

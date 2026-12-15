@@ -217,9 +217,41 @@ def main():
         check('sky_pollution_level' in py and 'payload["pollution_code"]' in py,
               "미니앱 app.py 에 빛공해 등급이 없습니다")
 
+    # ── 밤하늘: 등급별로 실제로 그려지는 별 개수가 갈리는지 (캔버스 스텁으로 세어 본다)
+    star_js = r"""
+    (function(){
+      function stub(){ var rec={arcs:[]}; var grad=function(){return {addColorStop:function(){}};};
+        return {_rec:rec,save:function(){},restore:function(){},beginPath:function(){},closePath:function(){},
+          clip:function(){},rect:function(){},fill:function(){},stroke:function(){},moveTo:function(){},
+          lineTo:function(){},translate:function(){},scale:function(){},rotate:function(){},
+          setTransform:function(){},clearRect:function(){},fillRect:function(){},strokeRect:function(){},
+          fillText:function(){},strokeText:function(){},setLineDash:function(){},drawImage:function(){},
+          putImageData:function(){},arc:function(x,y,r){rec.arcs.push(r);},ellipse:function(){},
+          quadraticCurveTo:function(){},bezierCurveTo:function(){},
+          createLinearGradient:grad,createRadialGradient:grad,createPattern:function(){return null;},
+          measureText:function(){return {width:10};},getImageData:function(){return {data:[0,0,0,0]};},
+          createImageData:function(){return {data:[0,0,0,0]};}};
+      }
+      var base={slot:'night',date:'2024-03-10',cloud:0,precip:0,family:'clear',
+        temp_max:8,hour_temp:8,wind:3,seed:777,palette:['#090916','#152030','#21313c','#304e57']};
+      var out={};
+      [['metro',2],['town',1],['rural',0]].forEach(function(p){
+        var sky=JSON.parse(JSON.stringify(base));
+        sky.pollution=p[0]; sky.pollution_code=p[1];
+        var c=stub();
+        SkyRender.paintSky(c,0,0,1080,1920,sky,{draft:false});
+        out[p[0]]=c._rec.arcs.filter(function(r){return r<3;}).length;
+      });
+      return JSON.stringify(out);
+    })()
+    """
+    stars = json.loads(ctx.eval(star_js))
+    check(stars["rural"] > stars["town"] * 2, "시골 밤하늘 별이 중소도시의 2배가 안 됩니다 (%s)" % stars)
+    check(stars["town"] > stars["metro"] * 2, "중소도시 밤하늘 별이 대도시의 2배가 안 됩니다 (%s)" % stars)
+
     # ── 화면 연결
     check("drawCloudLayers(ctx, x, y, w, h, plan, q)" in src, "paintSky 가 구름 레이어를 쓰지 않습니다")
-    check("var starBase = pol === 2 ? 28 : pol === 1 ? 105 : 330;" in src, "빛공해 등급별 별 밀도가 없습니다")
+    check("var starBase = pol === 2 ? 16 : pol === 1 ? 60 : 200;" in src, "빛공해 등급별 별 밀도가 없습니다")
     check("var mwK = pol === 2 ? 0.05 : pol === 1 ? 0.38 : 1;" in src, "빛공해 등급별 은하수 세기가 없습니다")
     check("tintSky(ctx, x, y, w, h, pal, tone)" in src, "paintSky 가 계절 색온도를 넘기지 않습니다")
     check("g.globalCompositeOperation = 'multiply'" in src, "구름 빛깔 multiply 가 없습니다")
@@ -232,6 +264,8 @@ def main():
     print("\n모든 점검 통과 — 운량 4단계 · 바탕 선택 · 시드 변형 · 구름 레이어 · 계절 색온도")
     print("3월/10월 낮 색 차이: 상단 %.0f, 중단 %.0f / 겨울−여름 밝기 %.0f"
           % (d["dTop"], d["dMid"], d["winterMinusSummer"]))
+    print("밤하늘 별 그리기(호/은하수 포함): 대도시 %d, 중소도시 %d, 시골 %d"
+          % (stars["metro"], stars["town"], stars["rural"]))
 
 
 if __name__ == "__main__":
