@@ -10,6 +10,18 @@
 
 ---
 
+## 0. 미리보기
+
+| 10가지 하늘 (날씨 × 시간대) | 톤 필터 4종 |
+|---|---|
+| ![skies](docs/preview-skies.png) | ![tones](docs/preview-tones.png) |
+
+| 인쇄용 A4 ($7 패키지 시안) | 잠금화면 배경 |
+|---|---|
+| ![print](docs/preview-print.png) | ![lock](docs/preview-lockscreen.png) |
+
+---
+
 ## 1. 폴더 구조
 
 ```
