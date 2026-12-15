@@ -20,18 +20,18 @@
     { id: 'newyork', names: { en: 'New York', ko: '뉴욕', ja: 'ニューヨーク' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin: { en: 'New York', ko: '뉴욕주', ja: 'ニューヨーク州' }, lat: 40.7128, lon: -74.006, tz: 'America/New_York' },
     { id: 'paris', names: { en: 'Paris', ko: '파리', ja: 'パリ' }, country: { en: 'France', ko: '프랑스', ja: 'フランス' }, admin: { en: 'Île-de-France', ko: '일드프랑스', ja: 'イル・ド・フランス' }, lat: 48.8566, lon: 2.3522, tz: 'Europe/Paris' },
     { id: 'tokyo', names: { en: 'Tokyo', ko: '도쿄', ja: '東京' }, country: { en: 'Japan', ko: '일본', ja: '日本' }, admin: { en: 'Tokyo', ko: '도쿄도', ja: '東京都' }, lat: 35.6762, lon: 139.6503, tz: 'Asia/Tokyo' },
-    { id: 'london', names: { en: 'London', ko: '런던', ja: 'ロンドン' }, country: { en: 'United Kingdom', ko: '영국', ja: 'イギリス' }, admin: { en: 'England', ko: '잉글랜드', ja: 'イングランド' }, lat: 51.5074, lon: -0.1278, tz: 'Europe/London' },
+    { id: 'santorini', names: { en: 'Santorini', ko: '산토리니', ja: 'サントリーニ' }, country: { en: 'Greece', ko: '그리스', ja: 'ギリシャ' }, admin: { en: 'South Aegean', ko: '남에게해', ja: '南エーゲ' }, lat: 36.3932, lon: 25.4615, tz: 'Europe/Athens' },
+    { id: 'tromso', names: { en: 'Tromsø', ko: '트롬쇠', ja: 'トロムソ' }, country: { en: 'Norway', ko: '노르웨이', ja: 'ノルウェー' }, admin: { en: 'Troms', ko: '트롬스', ja: 'トロムス' }, lat: 69.6492, lon: 18.9553, tz: 'Europe/Oslo' },
     { id: 'seoul', names: { en: 'Seoul', ko: '서울', ja: 'ソウル' }, country: { en: 'South Korea', ko: '대한민국', ja: '韓国' }, admin: { en: 'Seoul', ko: '서울특별시', ja: 'ソウル特別市' }, lat: 37.5665, lon: 126.978, tz: 'Asia/Seoul' },
+    { id: 'london', names: { en: 'London', ko: '런던', ja: 'ロンドン' }, country: { en: 'United Kingdom', ko: '영국', ja: 'イギリス' }, admin: { en: 'England', ko: '잉글랜드', ja: 'イングランド' }, lat: 51.5074, lon: -0.1278, tz: 'Europe/London' },
+    { id: 'uyuni', names: { en: 'Uyuni', ko: '우유니', ja: 'ウユニ' }, country: { en: 'Bolivia', ko: '볼리비아', ja: 'ボリビア' }, admin: { en: 'Potosí', ko: '포토시', ja: 'ポトシ' }, lat: -20.4597, lon: -66.825, tz: 'America/La_Paz' },
     { id: 'hongkong', names: { en: 'Hong Kong', ko: '홍콩', ja: '香港' }, country: { en: 'Hong Kong', ko: '홍콩', ja: '香港' }, admin: { en: 'Hong Kong', ko: '홍콩', ja: '香港' }, lat: 22.3193, lon: 114.1694, tz: 'Asia/Hong_Kong' },
+    { id: 'reykjavik', names: { en: 'Reykjavik', ko: '레이캬비크', ja: 'レイキャビク' }, country: { en: 'Iceland', ko: '아이슬란드', ja: 'アイスランド' }, admin: { en: 'Capital Region', ko: '수도권', ja: '首都圏' }, lat: 64.1466, lon: -21.9426, tz: 'Atlantic/Reykjavik' },
     { id: 'losangeles', names: { en: 'Los Angeles', ko: '로스앤젤레스', ja: 'ロサンゼルス' }, country: { en: 'United States', ko: '미국', ja: 'アメリカ' }, admin: { en: 'California', ko: '캘리포니아', ja: 'カリフォルニア' }, lat: 34.0522, lon: -118.2437, tz: 'America/Los_Angeles' },
+    { id: 'marrakech', names: { en: 'Marrakech', ko: '마라케시', ja: 'マラケシュ' }, country: { en: 'Morocco', ko: '모로코', ja: 'モロッコ' }, admin: { en: 'Marrakesh-Safi', ko: '마라케시사피', ja: 'マラケシュ＝サフィ' }, lat: 31.6295, lon: -7.9811, tz: 'Africa/Casablanca' },
     { id: 'sydney', names: { en: 'Sydney', ko: '시드니', ja: 'シドニー' }, country: { en: 'Australia', ko: '호주', ja: 'オーストラリア' }, admin: { en: 'New South Wales', ko: '뉴사우스웨일스', ja: 'ニューサウスウェールズ' }, lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney' },
     { id: 'rome', names: { en: 'Rome', ko: '로마', ja: 'ローマ' }, country: { en: 'Italy', ko: '이탈리아', ja: 'イタリア' }, admin: { en: 'Lazio', ko: '라치오', ja: 'ラツィオ' }, lat: 41.9028, lon: 12.4964, tz: 'Europe/Rome' },
-    { id: 'singapore', names: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, country: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, admin: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, lat: 1.3521, lon: 103.8198, tz: 'Asia/Singapore' },
-    { id: 'reykjavik', names: { en: 'Reykjavik', ko: '레이캬비크', ja: 'レイキャビク' }, country: { en: 'Iceland', ko: '아이슬란드', ja: 'アイスランド' }, admin: { en: 'Capital Region', ko: '수도권', ja: '首都圏' }, lat: 64.1466, lon: -21.9426, tz: 'Atlantic/Reykjavik' },
-    { id: 'tromso', names: { en: 'Tromsø', ko: '트롬쇠', ja: 'トロムソ' }, country: { en: 'Norway', ko: '노르웨이', ja: 'ノルウェー' }, admin: { en: 'Troms', ko: '트롬스', ja: 'トロムス' }, lat: 69.6492, lon: 18.9553, tz: 'Europe/Oslo' },
-    { id: 'santorini', names: { en: 'Santorini', ko: '산토리니', ja: 'サントリーニ' }, country: { en: 'Greece', ko: '그리스', ja: 'ギリシャ' }, admin: { en: 'South Aegean', ko: '남에게해', ja: '南エーゲ' }, lat: 36.3932, lon: 25.4615, tz: 'Europe/Athens' },
-    { id: 'marrakech', names: { en: 'Marrakech', ko: '마라케시', ja: 'マラケシュ' }, country: { en: 'Morocco', ko: '모로코', ja: 'モロッコ' }, admin: { en: 'Marrakesh-Safi', ko: '마라케시사피', ja: 'マラケシュ＝サフィ' }, lat: 31.6295, lon: -7.9811, tz: 'Africa/Casablanca' },
-    { id: 'uyuni', names: { en: 'Uyuni', ko: '우유니', ja: 'ウユニ' }, country: { en: 'Bolivia', ko: '볼리비아', ja: 'ボリビア' }, admin: { en: 'Potosí', ko: '포토시', ja: 'ポトシ' }, lat: -20.4597, lon: -66.825, tz: 'America/La_Paz' }
+    { id: 'singapore', names: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, country: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, admin: { en: 'Singapore', ko: '싱가포르', ja: 'シンガポール' }, lat: 1.3521, lon: 103.8198, tz: 'Asia/Singapore' }
   ];
 
   var HERO = {
@@ -296,23 +296,52 @@
 
   /* ---------------------------------------------------------------- 렌더 */
 
+  /**
+   * 화면 미리보기 — 1080×1920 을 CSS 로 줄이지 않고, 화면에 보이는 크기(9:16)에
+   * devicePixelRatio 를 곱한 픽셀에 직접 그린다. (PC 1x 화면에서도 글씨가 1:1 로 선명)
+   * 저장은 exportCanvas(1080×1920)가 맡는다.
+   */
   function renderPlate(which, quality) {
     var cvs = $(which === 'A' ? 'plateA' : 'plateB');
     if (!cvs) return;
     var sky = resolvedSky(which);
-    var q = quality || 1;
-    var W = Math.round(1080 * q), H = Math.round(1920 * q);
+    var full = !quality || quality >= 1;
+    var ctx0 = cvs.getContext('2d');
+    if (!sky) {
+      ctx0.setTransform(1, 0, 0, 1, 0, 0);
+      ctx0.clearRect(0, 0, cvs.width, cvs.height);
+      return;
+    }
+    // 초안(드래그 중)은 절반 해상도, 떼면 dpr 정밀 해상도로
+    var dpr = full ? Math.min(window.devicePixelRatio || 1, 2) : 0.6;
+    var cssW = Math.round(cvs.clientWidth || 0);
+    var cssH = Math.round(cvs.clientHeight || 0);
+    if (!cssW || !cssH) { cssW = 360; cssH = 640; }   // 아직 화면에 없거나 숨김
+    var W = Math.max(1, Math.round(cssW * dpr));
+    var H = Math.max(1, Math.round(cssH * dpr));
     if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
     var ctx = cvs.getContext('2d');
-    if (!sky) { ctx.clearRect(0, 0, W, H); return; }
+    // 이 시점부터 render.js 는 논리 좌표 1080×1920 으로 그린다
+    ctx.setTransform(W / 1080, 0, 0, H / 1920, 0, 0);
+    if (SR.prepareCtx) SR.prepareCtx(ctx);
     var st = which === 'A' ? state.A : state.B;
     var opts = {
-      note: st.note, watermark: true, tone: state.tone, draft: q < 1,
+      note: st.note, watermark: true, tone: state.tone, draft: !full,
       L: specLabels()
     };
     if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
-    SR.drawStory(ctx, W, H, sky, opts);
-    if (which === 'A' && q === 1) scheduleExportBuild();
+    SR.drawStory(ctx, 1080, 1920, sky, opts);
+    if (which === 'A' && full) scheduleExportBuild();
+  }
+
+  /** 화면 크기가 바뀌면(PC 창 조절·회전·모드 전환) 해상도를 다시 맞춘다 */
+  var resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (state.skyA) renderPlate('A', 1);
+      if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
+    }, 160);
   }
 
   function renderAll(q) {
@@ -447,6 +476,34 @@
   }
 
   /* -------------------------------------------------------------- 칩 */
+
+  /** 포스터 문구 예시 칩 — 누르면 입력창에 바로 채우고 포스터를 다시 그린다 */
+  var NOTE_CHIPS = ['born', 'met', 'wed', 'trip'];
+
+  function buildNoteChips(which) {
+    var host = $(which === 'A' ? 'noteChipsA' : 'noteChipsB');
+    if (!host) return;
+    host.innerHTML = '';
+    NOTE_CHIPS.forEach(function (key) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = t('notechip.' + key);
+      b.setAttribute('data-note', key);
+      b.addEventListener('click', function () { applyNoteChip(which, key); });
+      host.appendChild(b);
+    });
+  }
+
+  function applyNoteChip(which, key) {
+    var input = $(which === 'A' ? 'noteA' : 'noteB');
+    var st = which === 'A' ? state.A : state.B;
+    var text = String(t('notechip.' + key + 'Text') || '').slice(0, 24);
+    st.note = text;
+    if (input) input.value = text;
+    renderPlate(which, 1);
+    persist();
+  }
 
   function buildChips(which) {
     var host = $(which === 'A' ? 'chipsA' : 'chipsB');
@@ -691,6 +748,7 @@
     }
     // 동적 요소들
     buildChips('A'); buildChips('B');
+    buildNoteChips('A'); buildNoteChips('B');
     buildSlots('A'); buildSlots('B');
     buildTones();
     buildQuickDates();
@@ -949,7 +1007,8 @@
   }
   function buildExport() {
     if (!state.skyA) return;
-    var target = (state.mode === 'one') ? $('plateA') : exportCanvas(1);
+    // 저장은 언제나 1080×1920 오프스크린 캔버스 — 화면 미리보기 해상도와 무관하다
+    var target = exportCanvas(1);
     if (!target || !target.toBlob) return;
     try {
       target.toBlob(function (blob) {
@@ -1296,8 +1355,13 @@
     add('400 30px "Noto Sans KR"', '서울');
     add('300 30px "Noto Sans JP"', '東京');
     add('400 40px "Noto Serif KR"', '서울');
+    // 폰트 파일이 실제로 다 내려온 뒤 한 번 더 그린다 — 늦게 도착한 폰트로 글자가 흐려지는 것을 막는다
+    var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
     return Promise.race([
-      Promise.all(jobs.map(function (p) { return p.catch(function () { }); })),
+      Promise.all([
+        Promise.all(jobs.map(function (p) { return p.catch(function () { }); })),
+        ready
+      ]),
       new Promise(function (r) { setTimeout(r, 2500); })
     ]);
   }
@@ -1365,6 +1429,7 @@
     if ($('noteB')) $('noteB').value = state.B.note || '';
 
     buildChips('A'); buildChips('B');
+    buildNoteChips('A'); buildNoteChips('B');
     buildSlots('A'); buildSlots('B');
     buildTones();
     buildQuickDates();
@@ -1418,6 +1483,7 @@
     waitFonts().then(function () {
       heroHold.then(function (ok) {
         if (state.skyA) renderPlate('A', 1);            // 폰트 적용해 한 번 더 선명하게
+        if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
         var needA = !state.skyA || fromUrl || restored;  // 요청한 하늘로 다시 확인
         if (needA && state.A.city) { setBusy('A', true); loadSky('A'); }
         if (state.mode === 'two') { setBusy('B', true); loadSky('B'); }
@@ -1439,6 +1505,9 @@
     });
     $('shareDownload').addEventListener('click', saveImage);
     $('shareImage').addEventListener('click', shareImageFile);
+    // PC 창 크기·회전·모드 전환에도 1:1 선명도 유지
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
     $('btnPhoto').addEventListener('click', function () { $('photoInput').click(); });
     $('photoInput').addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];

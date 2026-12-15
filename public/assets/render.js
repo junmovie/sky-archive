@@ -58,6 +58,16 @@
   function setFont(ctx, family, size, weight) {
     ctx.font = (weight || 400) + ' ' + Math.max(1, Math.round(size)) + 'px ' + family;
   }
+  /** 캔버스를 화면 크기로 줄여 그릴 때 글자·선이 뭉개지지 않게 — 스무딩을 항상 켠다.
+   *  (Windows PC 는 imageSmoothingQuality 기본값이 low 라서 작은 글씨가 더 지저분해진다) */
+  function prepareCtx(ctx) {
+    if (!ctx) return ctx;
+    try {
+      ctx.imageSmoothingEnabled = true;
+      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    } catch (e) { /* noop */ }
+    return ctx;
+  }
   function measureSpaced(ctx, text, sp) {
     var w = 0;
     for (var i = 0; i < text.length; i++) w += ctx.measureText(text.charAt(i)).width + sp;
@@ -727,6 +737,7 @@
 
   function drawStory(ctx, w, h, sky, opts) {
     opts = opts || {};
+    prepareCtx(ctx);
     var L = opts.L || {};
     var u = w / 1080;
     var panelH = Math.round(h * 0.278);
@@ -753,7 +764,7 @@
     fillSpaced(ctx, sky.plate_no || '', w - 64 * u, 92 * u, 2 * u, 'right');
     if (opts.tag) {
       ctx.fillStyle = 'rgba(255,255,255,0.62)';
-      setFont(ctx, F.mono, 13 * u, 400);
+      setFont(ctx, F.mono, 14 * u, 400);
       fillSpaced(ctx, opts.tag, 64 * u, 138 * u, 2.4 * u, 'left');
     }
 
@@ -804,7 +815,7 @@
     setFont(ctx, F.mono, 38 * u, 500);
     fillSpaced(ctx, sky.date_label || '', pad, skyH + 96 * u, 2.4 * u, 'left');
     ctx.fillStyle = dim;
-    setFont(ctx, F.mono, 21 * u, 400);
+    setFont(ctx, F.mono, 22 * u, 400);
     fillSpaced(ctx, sky.date_full || '', w - pad, skyH + 96 * u, 1.2 * u, 'right');
 
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
@@ -818,20 +829,20 @@
       [L.sun || 'SUNRISE / SUNSET', (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')]
     ];
     var colW = (w - pad * 2) * 0.5;
-    var rowH = 96 * u;
+    var rowH = 100 * u;
     var gridY = skyH + 200 * u;
     for (var k = 0; k < spec.length; k++) {
       var col = k % 2, rowi = Math.floor(k / 2);
       var gx = col === 0 ? pad : pad + colW * 1.04;
       var gy = gridY + rowi * rowH;
       ctx.fillStyle = dim;
-      setFont(ctx, F.mono, 15.5 * u, 400);
+      setFont(ctx, F.mono, 18 * u, 500);
       fillSpaced(ctx, spec[k][0], gx, gy, 1.8 * u, 'left');
       ctx.fillStyle = ink;
-      setFont(ctx, F.mono, 27 * u, 400);
+      setFont(ctx, F.mono, 30 * u, 500);
       var valW = ctx.measureText(spec[k][1]).width;
-      if (valW > colW * 0.94) setFont(ctx, F.mono, 27 * u * (colW * 0.94) / valW, 400);
-      fillSpaced(ctx, spec[k][1], gx, gy + 34 * u, 0.8 * u, 'left');
+      if (valW > colW * 0.94) setFont(ctx, F.mono, 30 * u * (colW * 0.94) / valW, 500);
+      fillSpaced(ctx, spec[k][1], gx, gy + 36 * u, 0.8 * u, 'left');
     }
 
     /* 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
@@ -840,12 +851,12 @@
       var provY = gridY + 2 * rowH;          // 마지막 행 아래
       ctx.fillStyle = 'rgba(255,255,255,0.10)';
       ctx.fillRect(pad, provY - 16 * u, w - pad * 2, 1 * u);
-      var provSize = 15 * u;
-      setFont(ctx, F.mono, provSize, 400);
+      var provSize = 20 * u;
+      setFont(ctx, F.mono, provSize, 500);
       var provW = measureSpaced(ctx, prov, 1.1 * u);
       if (provW > w - pad * 2) {
         provSize = provSize * (w - pad * 2) / provW;
-        setFont(ctx, F.mono, provSize, 400);
+        setFont(ctx, F.mono, provSize, 500);
       }
       ctx.fillStyle = 'rgba(242,237,226,0.58)';
       fillSpaced(ctx, prov, pad, provY + 28 * u, 1.1 * u, 'left');
@@ -854,19 +865,19 @@
     if (opts.watermark !== false) {
       // 바이럴 워터마크 — 저장한 이미지에 사이트 주소가 함께 찍힌다
       var wm = String(sky.watermark || opts.watermarkText || 'SkyArchive').trim();
-      var wmSize = 15 * u;
-      setFont(ctx, F.mono, wmSize, 400);
+      var wmSize = 19 * u;
+      setFont(ctx, F.mono, wmSize, 500);
       var wmW = measureSpaced(ctx, wm, 0.7 * u);
       var wmMax = w - pad * 2 - 200 * u;
       if (wmW > wmMax) {
         wmSize = wmSize * wmMax / wmW;
-        setFont(ctx, F.mono, wmSize, 400);
+        setFont(ctx, F.mono, wmSize, 500);
       }
       ctx.fillStyle = 'rgba(242,237,226,0.52)';
       fillSpaced(ctx, wm, pad, h - 30 * u, 0.7 * u, 'left');
       // CC BY 4.0 표기 (Open-Meteo)
-      ctx.fillStyle = 'rgba(242,237,226,0.3)';
-      setFont(ctx, F.mono, 10.5 * u, 400);
+      ctx.fillStyle = 'rgba(242,237,226,0.42)';
+      setFont(ctx, F.mono, 15 * u, 500);
       fillSpaced(ctx, 'DATA · OPEN-METEO', w - pad, h - 30 * u, 1.5 * u, 'right');
     }
   }
@@ -875,6 +886,7 @@
 
   function drawDuo(ctx, w, h, a, b, optsA, optsB, L) {
     L = L || {};
+    prepareCtx(ctx);
     var half = Math.round(w / 2);
     paintSky(ctx, 0, 0, half, h, a, { tone: (optsA || {}).tone });
     paintSky(ctx, half, 0, w - half, h, b, { tone: (optsB || {}).tone });
@@ -896,10 +908,11 @@
       ctx.fillText(nm, ox + iw / 2, h - 250);
 
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      setFont(ctx, F.mono, 15, 400);
+      setFont(ctx, F.mono, 16, 400);
       fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 212, 1.6, 'center');
       fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 182, 1.2, 'center');
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      setFont(ctx, F.mono, 16, 400);
       fillSpaced(ctx, (sky.date_label || '') + (sky.hour_label ? ' · ' + sky.hour_label : ''), ox + iw / 2, h - 140, 2, 'center');
       var nt = String(o.note || '').trim();
       if (nt) {
@@ -913,10 +926,10 @@
     ctx.fillRect(half - 0.5, 0, 1, h);
     var wm = String((a && a.watermark) || 'SkyArchive');
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    setFont(ctx, F.mono, 15, 400);
+    setFont(ctx, F.mono, 16, 400);
     fillSpaced(ctx, wm, w / 2, h - 40, 0.8, 'center');
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    setFont(ctx, F.mono, 11, 400);
+    setFont(ctx, F.mono, 12.5, 400);
     fillSpaced(ctx, 'DATA · OPEN-METEO', w - 20, h - 40, 1.2, 'right');
   }
 
@@ -926,6 +939,7 @@
      인쇄물 판매를 다시 붙일 때를 위해 남겨 둔 것으로, 앱에서는 호출하지 않는다. */
   function drawA4(ctx, w, h, sky, opts, L) {
     opts = opts || {};
+    prepareCtx(ctx);
     L = L || {};
     var paper = '#F7F3EA';
     var ink = '#171610', dim = 'rgba(23,22,16,0.55)';
@@ -1011,6 +1025,7 @@
 
   function drawLock(ctx, w, h, sky, opts) {
     opts = opts || {};
+    prepareCtx(ctx);
     paintSky(ctx, 0, 0, w, h, sky, { tone: opts.tone });
     var sg = ctx.createLinearGradient(0, h * 0.55, 0, h);
     sg.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1041,6 +1056,7 @@
 
   var api = {
     paintSky: paintSky,
+    prepareCtx: prepareCtx,
     drawStory: drawStory,
     drawDuo: drawDuo,
     drawA4: drawA4,

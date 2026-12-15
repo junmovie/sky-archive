@@ -2,6 +2,7 @@
 /* SkyArchive — 지명 검색 정리
  * 1) 인구 내림차순 + 0.1도 칸 중복 제거
  * 2) '부산' 처럼 한국어로 치면 부산광역시가 1순위 (Nominatim 병합)
+ * 3) '여수' 처럼 치면 여수엑스포역·여수문화방송이 아니라 시·군·구가 1순위
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -39,6 +40,51 @@ test('rankPlaces: limit·좌표 없음·빈 응답 처리', () => {
   assert.deepStrictEqual(om.rankPlaces(null, 8, 'x'), []);
   const messy = [{ name: 'A' }, { name: 'B', latitude: null, longitude: null }];
   assert.deepStrictEqual(om.rankPlaces(messy, 8, 'x'), []);
+});
+
+test('rankNominatim: 역·학교·방송국보다 시·군·구 경계가 먼저 온다', () => {
+  const addr = { city: '여수시', state: '전남광주통합특별시', country: '대한민국', country_code: 'kr' };
+  const items = [
+    { place_id: 1, osm_type: 'way', osm_id: 11, category: 'building', type: 'train_station', place_rank: 30, name: '여수엑스포역', lat: '34.753', lon: '127.7488', address: addr },
+    { place_id: 2, osm_type: 'node', osm_id: 12, category: 'amenity', type: 'studio', place_rank: 30, name: '여수문화방송', lat: '34.7576', lon: '127.7058', address: addr },
+    { place_id: 3, osm_type: 'way', osm_id: 13, category: 'amenity', type: 'school', place_rank: 30, name: '여수남초등학교', lat: '34.7312', lon: '127.72', address: addr },
+    { place_id: 4, osm_type: 'relation', osm_id: 14, category: 'boundary', type: 'administrative', place_rank: 12, name: '여수시', lat: '34.7546', lon: '127.6599', address: addr }
+  ];
+  const out = om.rankNominatim(items);
+  assert.strictEqual(out[0].name, '여수시');
+  assert.deepStrictEqual(out.slice(1).map((x) => x.name), ['여수엑스포역', '여수문화방송', '여수남초등학교']);
+
+  // 'place' 도로·동네도 시설보다는 앞이다
+  const mixed = [
+    { place_id: 5, category: 'amenity', type: 'school', place_rank: 30, name: '목동초' },
+    { place_id: 6, category: 'place', type: 'quarter', place_rank: 20, name: '목동' }
+  ];
+  assert.strictEqual(om.rankNominatim(mixed)[0].name, '목동');
+});
+
+test('cleanAdminName: 비정상 행정명을 익숙한 표기로', () => {
+  assert.strictEqual(om.cleanAdminName('전남광주통합특별시'), '전라남도');
+  assert.strictEqual(om.cleanAdminName('  전라북도  '), '전라북도');
+  assert.strictEqual(om.cleanAdminName(null), '');
+});
+
+test('geocode 결과에는 정렬용 내부 필드가 남지 않는다', async (t) => {
+  let out;
+  try {
+    out = await om.geocode('여수', 'ko', 5);
+  } catch (e) {
+    t.skip('네트워크 없음: ' + e.message);
+    return;
+  }
+  assert.ok(out.length >= 1, '여수 결과 없음');
+  // 1순위는 역·건물이 아니라 시·군·구
+  assert.ok(out[0].name.indexOf('여수') >= 0, '여수 1순위: ' + out[0].name);
+  assert.ok(!/역$|방송|학교|발전소/.test(out[0].name), '시설이 1순위: ' + out[0].name);
+  assert.ok(Math.abs(out[0].lat - 34.74) < 0.2, '여수 위도: ' + out[0].lat);
+  out.forEach((c) => {
+    assert.strictEqual('tier' in c, false, 'tier 가 남아 있다');
+    assert.strictEqual('feature_code' in c, false, 'feature_code 가 남아 있다');
+  });
 });
 
 test('실제 Open-Meteo: 부산·돌산읍·서울 목동 (선택)', async (t) => {

@@ -21,15 +21,20 @@
       panel: { head: 'Draw a sky', range: '1940 — today' },
       field: {
         date: 'Date', city: 'Place', slot: 'Time of day', tone: 'Tone',
-        photo: 'Have a photo from that day?', note: 'Caption'
+        photo: 'Have a photo from that day?', note: 'Title on Poster'
+      },
+      notechip: {
+        born: 'Born', met: 'First met', wed: 'Anniversary', trip: 'A trip',
+        bornText: 'The Sky You Arrived', metText: 'The Day We First Met',
+        wedText: 'The Day We Said Yes', tripText: 'A Sky I Never Forgot'
       },
       opt: 'optional',
       btn: { today: 'Today', open: 'Open this sky', close: 'Close' },
       quick: { today: 'Today', yday: 'Yesterday', year: 'A year ago', decade: '10 years ago' },
       placeholder: {
         city: 'City name — Seoul, Tokyo, Paris',
-        note: 'A name or a date to remember',
-        noteB: 'Their name'
+        note: 'e.g. The day you were born',
+        noteB: 'e.g. Same date, two skies'
       },
       city: { empty: 'No match. Try another spelling.', search: 'Searching…' },
       slot: { dawn: 'Dawn', day: 'Day', sunset: 'Sunset', night: 'Night' },
@@ -154,11 +159,16 @@
         sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
       },
       panel: { head: '새 하늘 꺼내기', range: '1940 — 오늘' },
-      field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', photo: '그날 찍은 사진이 있다면', note: '문구' },
+      field: { date: '날짜', city: '도시', slot: '시간대', tone: '톤', photo: '그날 찍은 사진이 있다면', note: '포스터에 새길 한 줄' },
+      notechip: {
+        born: '태어난 날', met: '처음 만난 날', wed: '결혼·기념일', trip: '잊지 못할 여행',
+        bornText: '세상에 처음 도착한 날', metText: '우리가 처음 마주친 날',
+        wedText: '함께하기로 약속한 날', tripText: '그날의 바람과 하늘을 기억하며'
+      },
       opt: '선택',
       btn: { today: '오늘', open: '이 하늘 열기', close: '닫기' },
       quick: { today: '오늘', yday: '어제', year: '1년 전', decade: '10년 전' },
-      placeholder: { city: '도시 이름 — 서울, 도쿄, 파리', note: '이름이나 기념일을 남겨보세요', noteB: '그 사람의 이름' },
+      placeholder: { city: '도시 이름 — 서울, 도쿄, 파리', note: '예: 지우가 태어난 날', noteB: '예: 같은 날, 다른 하늘 아래 우리' },
       city: { empty: '검색 결과가 없습니다. 다른 이름으로 시도해 보세요.', search: '찾는 중…' },
       slot: { dawn: '새벽', day: '낮', sunset: '노을', night: '밤' },
       tone: { natural: '원본', warm: '따뜻하게', cool: '서늘하게', film: '필름' },
@@ -279,11 +289,16 @@
       mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
       tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
       panel: { head: '空を引き出す', range: '1940 — 今日' },
-      field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', photo: 'その日の写真があれば', note: 'ひとこと' },
+      field: { date: '日付', city: '場所', slot: '時間帯', tone: 'トーン', photo: 'その日の写真があれば', note: 'ポスターに刻む一言' },
+      notechip: {
+        born: '誕生日', met: '初めて会った日', wed: '結婚・記念日', trip: '忘れられない旅',
+        bornText: 'この空の下に生まれた日', metText: 'はじめて出会った日',
+        wedText: 'ふたりで歩み始めた日', tripText: '忘れられないあの日の空'
+      },
       opt: '任意',
       btn: { today: '今日', open: 'この空をひらく', close: '閉じる' },
       quick: { today: '今日', yday: '昨日', year: '1年前', decade: '10年前' },
-      placeholder: { city: '都市名 — ソウル、東京、パリ', note: '名前や記念日を残せます', noteB: 'その人の名前' },
+      placeholder: { city: '都市名 — ソウル、東京、パリ', note: '例：あなたが生まれた日', noteB: '例：同じ日、違う空の下で' },
       city: { empty: '見つかりません。別の名前で試してください。', search: '検索中…' },
       slot: { dawn: '夜明け', day: '昼', sunset: '夕暮れ', night: '夜' },
       tone: { natural: 'オリジナル', warm: '暖かく', cool: '涼しく', film: 'フィルム' },

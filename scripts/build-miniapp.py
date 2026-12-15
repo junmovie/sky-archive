@@ -213,6 +213,7 @@ html = drop_lines(
         'rel="icon"',
         'property="og:',
         'name="twitter:',
+        "/_vercel/insights",  # 배포용 분석 스크립트 — 미니앱에서는 로드되지 않는다
     ],
     "external head",
 )
@@ -252,8 +253,8 @@ html = html.replace("var l=s||navigator.language||'en';", "var l=s||'ko';")
 
 # 점검: 남아 있으면 안 되는 것들
 bad = []
-if re.search(r'<script src=', html):
-    bad.append("<script src=> 가 남아 있음")
+if re.search(r"<script[^>]*\ssrc=", html):
+    bad.append("외부 스크립트(src=)가 남아 있음")
 if re.search(r'<link rel="stylesheet"', html):
     bad.append("외부 stylesheet 링크가 남아 있음")
 if "fonts.googleapis" in html or "fonts.gstatic" in html:

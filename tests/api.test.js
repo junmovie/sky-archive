@@ -141,20 +141,24 @@ test('GET /api/cities — 빈 검색어는 대륙별 대표 도시 목록, 언�
   assert.strictEqual(en.json.source, 'default');
   assert.strictEqual(en.json.results.length, 15);
   assert.strictEqual(en.json.results.map((c) => c.name).join(','),
-    'New York,Paris,Tokyo,London,Seoul,Hong Kong,Los Angeles,Sydney,Rome,Singapore,Reykjavik,Tromsø,Santorini,Marrakech,Uyuni');
+    'New York,Paris,Tokyo,Santorini,Tromsø,Seoul,London,Uyuni,Hong Kong,Reykjavik,Los Angeles,Marrakech,Sydney,Rome,Singapore');
+  // 앞쪽 6~8개 안에 하늘 명소가 섞여 있다 (대도시만 먼저 나오지 않는다)
+  ['Santorini', 'Tromsø', 'Uyuni'].forEach((n) => {
+    assert.ok(en.json.results.slice(0, 8).some((c) => c.name === n), n + ' 가 앞쪽에 없다');
+  });
   // 국내 지역(여수·부산 등)은 추천 목록에 두지 않는다
   ['Yeosu', 'Busan'].forEach((n) => assert.strictEqual(en.json.results.some((c) => c.name === n), false, n));
 
   const ko = await call(citiesHandler, '/api/cities?lang=ko');
-  assert.strictEqual(ko.json.results[4].name, '서울');
-  assert.strictEqual(ko.json.results[4].country, '대한민국');
+  assert.strictEqual(ko.json.results[5].name, '서울');
+  assert.strictEqual(ko.json.results[5].country, '대한민국');
   assert.strictEqual(ko.json.results.map((c) => c.name).join(','),
-    '뉴욕,파리,도쿄,런던,서울,홍콩,로스앤젤레스,시드니,로마,싱가포르,레이캬비크,트롬쇠,산토리니,마라케시,우유니');
+    '뉴욕,파리,도쿄,산토리니,트롬쇠,서울,런던,우유니,홍콩,레이캬비크,로스앤젤레스,마라케시,시드니,로마,싱가포르');
 
   const ja = await call(citiesHandler, '/api/cities?lang=ja');
   assert.strictEqual(ja.json.results[2].name, '東京');
-  assert.strictEqual(ja.json.results[4].name, 'ソウル');
-  assert.strictEqual(ja.json.results[5].name, '香港');
+  assert.strictEqual(ja.json.results[5].name, 'ソウル');
+  assert.strictEqual(ja.json.results[8].name, '香港');
 });
 
 test('GET /api/cities — 검색 결과를 그대로 돌려준다', async () => {

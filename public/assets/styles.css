@@ -21,7 +21,8 @@ html{-webkit-text-size-adjust:100%}
 body{
   background:var(--paper); color:var(--ink); font-family:var(--sans);
   font-size:15px; line-height:1.5; letter-spacing:-0.01em;
-  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text-rendering:optimizeLegibility;
+  overflow-x:hidden;
   padding-bottom:env(safe-area-inset-bottom);
 }
 button,input,select{font:inherit;color:inherit}
@@ -61,16 +62,22 @@ a{color:inherit}
 @media (prefers-color-scheme: dark){ .mode-btn.is-on{background:#1C1E22} }
 
 /* ── 무대 ───────────────────────────────────────────── */
+/* 카드와 도구 버튼은 한 칼럼(.left-col)의 흐름 안에 둔다 — 2분할로 카드가 커져도
+   버튼을 덮지 않는다. (예전: .stage 가 sticky 라서 카드가 스크롤 중 버튼 위로 올라탔다) */
+.left-col{display:flex;flex-direction:column;align-items:stretch;min-width:0}
 .stage{position:relative;padding:6px 0 4px}
-.plates{display:grid;gap:12px;justify-items:center}
-.plate{margin:0;display:flex;flex-direction:column;align-items:center;gap:7px;width:100%}
+/* 카드 높이 한도(--plate-h)로 폭을 정해 9:16 비율을 지킨다 — 캔버스가 찌그러지지 않는다 */
+.plates{display:grid;gap:12px;justify-items:center;--plate-h:min(56svh,640px)}
+.plate{margin:0;display:flex;flex-direction:column;align-items:center;gap:7px;width:100%;max-width:calc(var(--plate-h) * 0.5625)}
 .plate-canvas{
-  display:block;height:min(56svh,640px);width:auto;max-width:100%;border-radius:2px;
+  display:block;width:100%;height:auto;aspect-ratio:9 / 16;border-radius:2px;
   background:linear-gradient(180deg,#171f36 0%,#3d3f63 46%,#6d5f77 74%,#c0a189 100%);
   box-shadow:var(--shadow),0 0 0 1px rgba(255,255,255,.05);
   transition:opacity .35s ease;
+  /* 화면 크기에 맞춘 해상도로 직접 그린다 — 브라우저가 줄이지 않게 기본 스무딩만 둔다 */
+  image-rendering:auto;
 }
-.plates.two .plate-canvas{height:min(34svh,400px)}
+.plates.two{--plate-h:min(34svh,400px)}
 .plate.is-busy .plate-canvas{opacity:.45}
 .stage-note{margin-top:8px;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;min-height:14px}
 /* 관측 근거 — "진짜 그 시각 기록으로 그린 하늘"이라는 표시 */
@@ -166,11 +173,13 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
 @media (min-width:900px){
   .app{padding:0 calc(34px + var(--chrome-left)) 40px 34px;padding-left:calc(34px + var(--chrome-left))}
   main{display:grid;grid-template-columns:minmax(300px,430px) minmax(360px,1fr);gap:52px;align-items:start}
-  .stage{position:sticky;top:18px;padding-top:0}
-  .tools{grid-column:1;margin:14px 0 0}
+  /* 왼쪽 칼럼 = 무대 + 도구 버튼. sticky 를 쓰지 않고 흐름에 두어 어떤 상태에서도 겹치지 않는다 */
+  .left-col{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .stage{position:static;padding-top:0}
+  .plates{--plate-h:min(76svh,760px)}
+  .tools{margin:0}
   .panel{grid-column:2;grid-row:1 / span 2;border-top:0;padding-top:2px}
-  .plates.two{grid-template-columns:1fr 1fr}
-  .plates.two .plate-canvas{height:min(58svh,660px)}
+  .plates.two{grid-template-columns:1fr 1fr;--plate-h:min(58svh,660px)}
   footer{grid-column:1 / -1}
 }
 

@@ -59,6 +59,8 @@
   </header>
 
   <main>
+    <!-- 왼쪽 칼럼: 카드(무대)와 도구 버튼을 한 묶음으로 — 2분할에서 카드가 버튼을 덮지 않는다 -->
+    <div class="left-col">
     <section class="stage" id="stage">
       <div class="plates" id="plates">
         <figure class="plate" id="figA">
@@ -91,6 +93,7 @@
         <span class="t-sub">X · Insta</span>
       </button>
     </section>
+    </div>
 
     <section class="panel">
       <div class="panel-head">
@@ -158,8 +161,9 @@
         </div>
 
         <div class="field">
-          <label class="flabel" for="noteA"><span data-i18n="field.note">Caption</span> <span class="opt" data-i18n="opt">optional</span></label>
-          <input class="input" id="noteA" maxlength="24" placeholder="A name or a date" data-i18n-ph="placeholder.note">
+          <label class="flabel" for="noteA"><span data-i18n="field.note">Title on Poster</span> <span class="opt" data-i18n="opt">optional</span></label>
+          <input class="input" id="noteA" maxlength="24" placeholder="e.g. The day you were born" data-i18n-ph="placeholder.note">
+          <div class="chips" id="noteChipsA"></div>
         </div>
 
         <div id="blockB" hidden>
@@ -191,8 +195,9 @@
             <div class="sunline" id="sunlineB"></div>
           </div>
           <div class="field">
-            <label class="flabel" for="noteB"><span data-i18n="field.note">Caption</span> <span class="opt" data-i18n="opt">optional</span></label>
-            <input class="input" id="noteB" maxlength="24" placeholder="Their name" data-i18n-ph="placeholder.noteB">
+            <label class="flabel" for="noteB"><span data-i18n="field.note">Title on Poster</span> <span class="opt" data-i18n="opt">optional</span></label>
+            <input class="input" id="noteB" maxlength="24" placeholder="e.g. Same date, two skies" data-i18n-ph="placeholder.noteB">
+            <div class="chips" id="noteChipsB"></div>
           </div>
         </div>
 

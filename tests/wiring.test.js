@@ -139,6 +139,65 @@ test('유료 결제 UI 가 화면에 없다 (미니멀 화면 유지)', () => {
   assert.strictEqual(css.indexOf('.tool-buy'), -1);
 });
 
+test('카드(무대)와 도구 버튼이 한 칼럼에 묶여 겹치지 않는 구조다', () => {
+  // 2분할에서 카드가 커져도 .tools 버튼을 덮지 않도록 stage 와 tools 가 .left-col 안에 있다
+  const leftStart = html.indexOf('<div class="left-col">');
+  const stageAt = html.indexOf('id="stage"');
+  const toolsAt = html.indexOf('class="tools"');
+  const panelAt = html.indexOf('<section class="panel">');
+  assert.ok(leftStart > 0, '.left-col 이 없다');
+  assert.ok(leftStart < stageAt && stageAt < toolsAt, 'stage·tools 가 .left-col 순서가 아니다');
+  assert.ok(toolsAt < panelAt, '.tools 가 .left-col 밖에 있다');
+  assert.ok(html.slice(leftStart, panelAt).lastIndexOf('</div>') > 0, '.left-col 닫는 태그가 없다');
+
+  assert.match(css, /\.left-col\{[^}]*flex-direction:column/, '.left-col 이 세로 흐름이 아니다');
+  // sticky 였을 때 카드가 스크롤 중 버튼 위로 올라탔다 — 데스크톱에서 sticky 를 다시 쓰지 않는다
+  const desktop = css.slice(css.indexOf('@media (min-width:900px)'));
+  assert.strictEqual(/\.stage\{[^}]*position:sticky/.test(desktop), false, '데스크톱에서 .stage 가 다시 sticky 다');
+});
+
+test('PC에서 포스터 글씨가 뭉개지지 않게 스무딩·최소 글자 크기를 갖춘다', () => {
+  assert.match(css, /image-rendering:auto/, '.plate-canvas 에 image-rendering 이 없다');
+  assert.ok(css.indexOf('text-rendering:optimizeLegibility') >= 0, '본문 text-rendering 이 빠졌다');
+  assert.ok(render.indexOf('imageSmoothingEnabled = true') >= 0, 'render.js 스무딩 설정이 빠졌다');
+  assert.ok(render.indexOf("imageSmoothingQuality = 'high'") >= 0, 'render.js 스무딩 품질 설정이 빠졌다');
+  assert.ok(app.indexOf('SR.prepareCtx') >= 0, 'app.js 가 스무딩 준비를 부르지 않는다');
+  // 하단 작은 모노 글씨가 다시 작아지지 않게 (1080px 기준 크기·굵기 500)
+  assert.ok(render.indexOf('var provSize = 20 * u') >= 0, '출처 글씨가 너무 작다');
+  assert.ok(render.indexOf('var wmSize = 19 * u') >= 0, '워터마크 글씨가 너무 작다');
+  assert.ok(render.indexOf('F.mono, 18 * u, 500') >= 0, '스펙 라벨 굵기가 부족하다');
+  assert.ok(render.indexOf('F.mono, 30 * u, 500') >= 0, '스펙 수치 크기가 부족하다');
+});
+
+test('화면 캔버스는 표시 크기×DPR 로 그리고, 저장은 1080×1920 오프스크린으로 한다', () => {
+  assert.ok(app.indexOf('devicePixelRatio') >= 0, 'DPR 을 쓰지 않는다');
+  assert.ok(app.indexOf('cvs.clientWidth') >= 0, '표시 크기를 읽지 않는다');
+  assert.ok(/setTransform\(W \/ 1080/.test(app), '논리 좌표 1080 기준 스케일이 없다');
+  assert.ok(app.indexOf('var target = exportCanvas(1)') >= 0, '저장 캔버스가 화면 캔버스를 재사용한다');
+  assert.strictEqual(app.indexOf("($('plateA')) : exportCanvas(1)"), -1, '화면 캔버스를 저장에 쓰고 있다');
+  assert.ok(app.indexOf("window.addEventListener('resize', onResize)") >= 0, '창 크기 변경 대응이 없다');
+});
+
+test('포스터 문구 예시 칩이 입력창 아래에 있고, 세 언어 문구가 모두 있다', () => {
+  assert.ok(html.indexOf('id="noteChipsA"') >= 0, 'noteA 예시 칩이 없다');
+  assert.ok(html.indexOf('id="noteChipsB"') >= 0, 'noteB 예시 칩이 없다');
+  assert.ok(app.indexOf('buildNoteChips') >= 0, 'app.js 가 칩을 만들지 않는다');
+  assert.ok(app.indexOf('function applyNoteChip') >= 0, '칩 클릭 처리기가 없다');
+  assert.ok(/applyNoteChip[\s\S]{0,400}renderPlate\(which, 1\)/.test(app.slice(app.indexOf('function applyNoteChip'))), '칩을 누르면 다시 그리지 않는다');
+  ['born', 'met', 'wed', 'trip'].forEach((k) => {
+    I18.LANGS.forEach((lang) => {
+      assert.strictEqual(typeof I18.get(lang, 'notechip.' + k), 'string', lang + ' notechip.' + k);
+      assert.strictEqual(typeof I18.get(lang, 'notechip.' + k + 'Text'), 'string', lang + ' notechip.' + k + 'Text');
+    });
+  });
+  // 포스터 문구 라벨·플레이스홀더 (KO/EN/JA)
+  assert.strictEqual(I18.get('ko', 'field.note'), '포스터에 새길 한 줄');
+  assert.strictEqual(I18.get('en', 'field.note'), 'Title on Poster');
+  assert.strictEqual(I18.get('ja', 'field.note'), 'ポスターに刻む一言');
+  assert.strictEqual(I18.get('ko', 'placeholder.note'), '예: 지우가 태어난 날');
+  assert.strictEqual(I18.get('ko', 'placeholder.noteB'), '예: 같은 날, 다른 하늘 아래 우리');
+});
+
 test('저장 이미지 워터마크에 사이트 주소가 들어간다', () => {
   assert.ok(app.indexOf('watermarkText') >= 0);
   assert.ok(app.indexOf("'SkyArchive · '") >= 0);
