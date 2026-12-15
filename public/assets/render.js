@@ -110,7 +110,7 @@
       c.width = w; c.height = h;
       return c;
     }
-    if (typeof global.__createCanvas === 'function') return global.__createCanvas(w, h);
+    if (typeof globalThis !== 'undefined' && typeof globalThis.__createCanvas === 'function') return globalThis.__createCanvas(w, h);
     return null;
   }
 
@@ -820,7 +820,7 @@
       [L.wind || 'WIND', fmtNum(sky.wind, 1) + ' km/h'],
       [L.sun || 'SUNRISE / SUNSET', (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')],
       [L.coord || 'COORD', sky.coord_label || '—'],
-      [L.source || 'SOURCE', sky.source_label || ((sky.source === 'forecast' || sky.source === 'forecast-auto') ? 'ICON forecast' : 'ERA5 archive')]
+      [L.source || 'SOURCE', sky.source_label || ((sky.source === 'forecast' || sky.source === 'forecast-auto') ? (L.srcForecast || 'ICON forecast') : (L.srcArchive || 'ERA5 archive'))]
     ];
     var colW = (w - pad * 2) * 0.5;
     var rowH = 66 * u;
