@@ -96,9 +96,6 @@ a{color:inherit}
 .sound-chip.is-on .s-on{display:block}
 .sound-chip.is-on .s-off{display:none}
 .stage-note{margin-top:8px;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;min-height:14px}
-/* 관측 근거 — "진짜 그 시각 기록으로 그린 하늘"이라는 표시 */
-.prov{margin:0;text-align:center;font-family:var(--mono);font-size:9.5px;letter-spacing:.11em;color:var(--mute);min-height:12px;line-height:1.35;word-break:break-word}
-.plates.two .prov{font-size:8.5px;letter-spacing:.06em}
 
 /* ── 도구 ───────────────────────────────────────────── */
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 22px}

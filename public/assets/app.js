@@ -225,13 +225,6 @@
     });
   }
 
-  function updateProv(which) {
-    var el = $(which === 'A' ? 'provA' : 'provB');
-    if (!el) return;
-    var sky = resolvedSky(which);
-    el.textContent = sky ? (sky.provenance || '') : '';
-  }
-
   function slotAtHour(hour, sky) {
     var sr = sky.sunrise_min, ss = sky.sunset_min;
     if (sr == null || ss == null) return 'day';
@@ -399,8 +392,6 @@
     var bar = $(which === 'A' ? 'skybarA' : 'skybarB');
     if (bar) bar.style.opacity = (which === 'A' && state.photo) ? '0.4' : '1';
 
-    // 관측 근거 표시도 같은 시각을 따라간다
-    updateProv(which);
   }
 
   /* ------------------------------------------------------------ 시간대 */

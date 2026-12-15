@@ -159,7 +159,9 @@
 
   /* --------------------------------------------------------- 그리기 도구 */
 
-  /** 아주 부드러운 타원 — 구름/광원의 기본 입자 */
+  /** 아주 부드러운 타원 — 구름/광원의 기본 입자
+   *  core 는 가운데가 평평한 정도(0 = 종 모양, 0.5 = 가운데가 넓게 차 있음).
+   *  감쇠를 여러 단계로 잘게 나눠, 큰 타원에서도 가장자리 테가 보이지 않는다. */
   function softEllipse(ctx, cx, cy, rx, ry, rot, color, alpha, core) {
     if (rx <= 0 || ry <= 0 || alpha <= 0.002) return;
     ctx.save();
@@ -167,11 +169,15 @@
     if (rot) ctx.rotate(rot);
     ctx.scale(1, Math.max(0.02, ry / rx));
     var g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    var c = core == null ? 0.42 : core;
-    g.addColorStop(0, rgba(color, alpha));
-    g.addColorStop(c, rgba(color, alpha * 0.72));
-    g.addColorStop(c + (1 - c) * 0.45, rgba(color, alpha * 0.3));
-    g.addColorStop(1, rgba(color, 0));
+    var c = clamp(core == null ? 0.28 : core, 0, 0.9);
+    var STEPS = 7;
+    for (var i = 0; i <= STEPS; i++) {
+      var t = i / STEPS;
+      var v = t < c
+        ? 0.92 + 0.08 * (1 - t / Math.max(c, 1e-4))
+        : 0.92 * Math.pow(1 - (t - c) / (1 - c), 1.55);
+      g.addColorStop(t, rgba(color, alpha * v));
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, rx, 0, Math.PI * 2);
@@ -195,6 +201,193 @@
     ctx.restore();
   }
 
+  /* --------------------------------------------------------- 달 위상 */
+
+  var SYNODIC_MONTH = 29.53058867;                       // 삭망월(일)
+  var NEW_MOON_EPOCH = Date.UTC(2000, 0, 6, 18, 14, 0);  // 기준 신월 (UTC)
+
+  /**
+   * 포스터 날짜(YYYY-MM-DD)의 실제 달 위상.
+   * phase: 0 = 삭(신월) → 0.5 = 망(보름) → 1 직전 = 그믐 (0~1)
+   * illum: 빛을 받은 면의 비율 (0~1)
+   * 하루를 UTC 정오로 잡아 날짜 경계 근처의 흔들림을 줄인다.
+   */
+  function moonPhase(dateStr) {
+    var t = Date.parse(String(dateStr == null ? '' : dateStr) + 'T12:00:00Z');
+    if (!isFinite(t)) t = NEW_MOON_EPOCH;
+    var days = (t - NEW_MOON_EPOCH) / 86400000;
+    var phase = ((days / SYNODIC_MONTH) % 1 + 1) % 1;
+    var illum = (1 - Math.cos(Math.PI * 2 * phase)) / 2;
+    return { phase: phase, illum: illum, age: phase * SYNODIC_MONTH, waxing: phase < 0.5 };
+  }
+
+  /**
+   * 달 원판 텍스처 — 어두운 바다(마레)와 미세한 크레이터를 오프스크린에 그린다.
+   * 위상 마스크로 잘라 쓰기 때문에 어두운 면이 남지 않는다.
+   */
+  function moonDisc(mr, col, seed) {
+    var size = Math.max(4, Math.ceil(mr * 2 + 4));
+    var cv = createCanvas(size, size);
+    var g = cv && cv.getContext ? cv.getContext('2d') : null;
+    if (!g) return null;
+    prepareCtx(g);
+    var cx = size / 2, cy = size / 2;
+    var rnd = mulberry32((seed >>> 0) ^ 0x5eed1);
+
+    // 바탕: 가운데가 조금 밝고 가장자리로 갈수록 어두워지는 달 표면
+    var bg = g.createRadialGradient(cx - mr * 0.16, cy - mr * 0.22, mr * 0.06, cx, cy, mr * 1.03);
+    bg.addColorStop(0, rgba(col.lit, 0.99));
+    bg.addColorStop(0.55, rgba(col.lit, 0.96));
+    bg.addColorStop(0.88, rgba(mix(col.lit, col.shadow, 0.16), 0.93));
+    bg.addColorStop(1, rgba(mix(col.lit, col.shadow, 0.34), 0.86));
+    g.beginPath(); g.arc(cx, cy, mr, 0, Math.PI * 2); g.fillStyle = bg; g.fill();
+
+    // 바다(마레) — 큰 어두운 얼룩 몇 개. 달 앞면의 배치를 닮게 흩는다
+    g.save();
+    g.beginPath(); g.arc(cx, cy, mr * 0.995, 0, Math.PI * 2); g.clip();
+    var maria = [
+      [-0.28, 0.16, 0.52, 0.40, 0.35, 0.5],
+      [-0.06, -0.44, 0.42, 0.24, -0.2, 0.42],
+      [0.30, 0.30, 0.34, 0.24, 0.15, 0.34],
+      [0.14, 0.62, 0.34, 0.18, 0.05, 0.28],
+      [-0.52, -0.18, 0.24, 0.2, 0.3, 0.26],
+      [0.44, -0.16, 0.2, 0.16, -0.1, 0.2]
+    ];
+    for (var m = 0; m < maria.length; m++) {
+      var q1 = maria[m];
+      softEllipse(g, cx + q1[0] * mr, cy + q1[1] * mr, q1[2] * mr, q1[3] * mr, q1[4], col.maria, q1[5], 0.25);
+    }
+    // 크레이터 — 작은 어두운 점 + 한쪽 밝은 테
+    var craters = Math.round(26 + mr * 1.6);
+    for (var c2 = 0; c2 < craters; c2++) {
+      var ang2 = rnd() * Math.PI * 2;
+      var rad2 = Math.sqrt(rnd()) * mr * 0.92;
+      var cxp = cx + Math.cos(ang2) * rad2;
+      var cyp = cy + Math.sin(ang2) * rad2;
+      var cr2 = mr * (0.015 + Math.pow(rnd(), 2) * 0.075);
+      g.beginPath();
+      g.arc(cxp, cyp, cr2, 0, Math.PI * 2);
+      g.fillStyle = rgba(mix(col.maria, col.shadow, 0.35), 0.1 + rnd() * 0.16);
+      g.fill();
+      g.beginPath();
+      g.arc(cxp - cr2 * 0.25, cyp - cr2 * 0.25, cr2 * 0.72, 0, Math.PI * 2);
+      g.strokeStyle = rgba(shade(col.lit, 0.3), 0.08 + rnd() * 0.1);
+      g.lineWidth = Math.max(0.4, cr2 * 0.3);
+      g.stroke();
+    }
+    g.restore();
+    return cv;
+  }
+
+  /**
+   * 위상대로 달을 그린다 — 뒤에 검은·회색 원이 절대 남지 않는다.
+   *
+   * 1) 달무리: 빛을 받은 면적이 클수록 넓고 밝게 번진다
+   * 2) 지구조: 얇은 달에서 어두운 면이 아주 희미하게 보인다
+   * 3) 원판 텍스처를 그린 뒤 위상 마스크(반원 + 타원 경계)로 잘라 얹는다
+   */
+  function drawMoon(ctx, cx, cy, mr, mp, col, seed) {
+    if (!(mr > 0.2)) return;
+    var illum = clamp(mp.illum, 0, 1);
+    var waning = mp.phase > 0.5;
+    var p = waning ? 1 - mp.phase : mp.phase;   // 0(삭) ~ 0.5(망)
+    var k = Math.cos(Math.PI * 2 * p);          // 1(삭) → 0(반달) → -1(망)
+    var lit = col.lit, shd = col.shadow;
+
+    /* 1. 달무리 — 보름달에 가까울수록 강하고 넓다 */
+    var haloA = 0.05 + Math.pow(illum, 0.8) * 0.3;
+    var haloR = mr * (5.2 + illum * 3.4);
+    var mh = ctx.createRadialGradient(cx, cy, mr * 0.55, cx, cy, haloR);
+    mh.addColorStop(0, rgba(lit, haloA * 0.9));
+    mh.addColorStop(0.16, rgba(lit, haloA * 0.46));
+    mh.addColorStop(0.44, rgba(lit, haloA * 0.15));
+    mh.addColorStop(1, rgba(lit, 0));
+    ctx.fillStyle = mh;
+    ctx.beginPath();
+    ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (waning) ctx.scale(-1, 1);               // 하현·그믐은 좌우를 뒤집어 그린다
+
+    /* 2. 지구조(earthshine) */
+    if (illum < 0.5) {
+      var es = 0.06 * (1 - illum / 0.5);
+      var eg = ctx.createRadialGradient(-mr * 0.1, -mr * 0.1, mr * 0.1, 0, 0, mr);
+      eg.addColorStop(0, rgba(shd, es));
+      eg.addColorStop(1, rgba(shd, es * 0.35));
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(0, 0, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (illum < 0.028) {
+      /* 삭 — 달은 그리지 않는다. 아주 희미한 은빛 윤곽만 */
+      ctx.beginPath();
+      ctx.arc(0, 0, mr, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(lit, 0.07);
+      ctx.lineWidth = Math.max(0.5, mr * 0.045);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    /* 3. 원판 텍스처 → 위상 마스크 */
+    var disc = moonDisc(mr, col, seed || 1);
+    if (disc) {
+      var dg = disc.getContext('2d');
+      dg.save();
+      dg.globalCompositeOperation = 'destination-in';
+      dg.translate(disc.width / 2, disc.height / 2);
+      var rx = Math.max(0.02, mr * Math.abs(k));
+      dg.beginPath();
+      dg.arc(0, 0, mr, -Math.PI / 2, Math.PI / 2, false);
+      if (k > 0) dg.ellipse(0, 0, rx, mr, 0, Math.PI / 2, -Math.PI / 2, true);   // 초승: 안쪽으로 오므라든다
+      else dg.ellipse(0, 0, rx, mr, 0, Math.PI / 2, Math.PI * 1.5, false);        // 차오름: 반대편까지 넘어간다
+      dg.closePath();
+      dg.fillStyle = '#ffffff';
+      dg.fill();
+      dg.restore();
+      ctx.drawImage(disc, -mr - 2, -mr - 2, disc.width, disc.height);
+    } else {
+      // 캔버스를 못 만들 때의 대비책 — 같은 경로를 직접 채운다
+      var rx2 = Math.max(0.02, mr * Math.abs(k));
+      ctx.beginPath();
+      ctx.arc(0, 0, mr, -Math.PI / 2, Math.PI / 2, false);
+      if (k > 0) ctx.ellipse(0, 0, rx2, mr, 0, Math.PI / 2, -Math.PI / 2, true);
+      else ctx.ellipse(0, 0, rx2, mr, 0, Math.PI / 2, Math.PI * 1.5, false);
+      ctx.closePath();
+      ctx.fillStyle = rgba(lit, 0.95);
+      ctx.fill();
+    }
+
+    // 밝은 쪽 가장자리에 아주 옅은 빛 — 딱딱한 경계를 지운다
+    ctx.beginPath();
+    ctx.arc(0, 0, mr, -Math.PI / 2, Math.PI / 2, false);
+    ctx.strokeStyle = rgba(lit, 0.14);
+    ctx.lineWidth = Math.max(0.4, mr * 0.05);
+    ctx.stroke();
+
+    // 얇은 달은 빛을 받은 가장자리에서 옅게 번진다 (사진의 달빛 번짐)
+    if (illum < 0.34) {
+      var gx = mr * 0.72, gr = mr * 2.5;
+      var gg = ctx.createRadialGradient(gx, 0, mr * 0.05, gx, 0, gr);
+      var gA = 0.22 * (1 - illum / 0.34);
+      gg.addColorStop(0, rgba(lit, gA));
+      gg.addColorStop(0.45, rgba(lit, gA * 0.32));
+      gg.addColorStop(1, rgba(lit, 0));
+      ctx.fillStyle = gg;
+      ctx.beginPath();
+      ctx.arc(gx, 0, gr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /* ------------------------------------------------------------- 하늘 */
   /* ------------------------------------------------------------- 하늘 */
 
   /**
@@ -242,11 +435,18 @@
     var side = rnd() < 0.5 ? 0.28 : 0.72;
     var jitter = (rnd() - 0.5) * 0.07;
     var sunX = x + w * clamp(side + jitter, 0.12, 0.88);
-    var sunY, sunR, isMoon = false;
+    var sunY, sunR, isMoon = false, mpMoon = null;
     if (slot === 'sunset') { sunY = y + h * 0.705; sunR = w * 0.036; }
     else if (slot === 'dawn') { sunY = y + h * 0.775; sunR = w * 0.029; }
     else if (slot === 'day') { sunY = y + h * 0.165; sunR = w * 0.030; }
-    else { sunY = y + h * (0.17 + rnd() * 0.13); sunR = w * 0.028; isMoon = true; }
+    else {
+      // 밤: 달은 왼쪽 위에만 띄운다 — 포스터 오른쪽 위의 환경음(🔇) 버튼과 구도가 겹치지 않게
+      sunX = x + w * (0.235 + rnd() * 0.12);
+      sunY = y + h * (0.15 + rnd() * 0.11);
+      sunR = w * (0.019 + rnd() * 0.003);
+      isMoon = true;
+      mpMoon = moonPhase(sky.date);
+    }
 
     var litColor, shadowColor, glowColor;
     if (warm) {
@@ -318,81 +518,72 @@
       ctx.fillStyle = dd;
       ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 1.3, 0, Math.PI * 2); ctx.fill();
     } else {
-      // 달: 여러 겹 무리 + 표면 얼룩
-      var mh = ctx.createRadialGradient(sunX, sunY, sunR * 0.8, sunX, sunY, sunR * 9);
-      mh.addColorStop(0, 'rgba(214,228,255,0.20)');
-      mh.addColorStop(0.26, 'rgba(198,216,250,0.10)');
-      mh.addColorStop(0.6, 'rgba(186,206,246,0.035)');
-      mh.addColorStop(1, 'rgba(186,206,246,0)');
-      ctx.fillStyle = mh;
-      ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 9, 0, Math.PI * 2); ctx.fill();
-
-      var mr = sunR * 1.05;
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, mr, 0, Math.PI * 2, false);
-      ctx.arc(sunX + mr * 0.64, sunY - mr * 0.33, mr * 0.95, 0, Math.PI * 2, true);
-      ctx.fillStyle = 'rgba(242,246,255,0.95)';
-      ctx.fill();
-      // 달 표면의 옅은 얼룩 (초승달 안쪽에만)
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(sunX, sunY, mr * 0.99, 0, Math.PI * 2, false);
-      ctx.clip();
-      softEllipse(ctx, sunX - mr * 0.18, sunY + mr * 0.2, mr * 0.5, mr * 0.4, 0.3, '#cfd9ee', 0.35);
-      softEllipse(ctx, sunX - mr * 0.1, sunY - mr * 0.42, mr * 0.42, mr * 0.3, -0.2, '#d8e2f4', 0.28);
-      ctx.restore();
+      // 달: 실제 위상(포스터 날짜 기준) + 은은한 달무리. 어두운 면은 칠하지 않는다
+      drawMoon(ctx, sunX, sunY, sunR, mpMoon, {
+        lit: mix(pal[2], '#dfe8ff', 0.62),
+        shadow: mix(pal[0], '#0a0e1a', 0.35),
+        maria: mix(pal[2], '#98a6c4', 0.5)
+      }, seed);
     }
 
-    /* ── 5. 별: 크기·밝기·색온도를 흩뿌린다 */
-    if (night || (warm && cloud < 25)) {
-      var density = night ? 1 : 0.16;
-      var n = Math.round((1 - cloud / 100) * 420 * density * (w / 1080) * (h / 1386) * q);
+    /* ── 5. 별: 달빛과 운량이 별을 지운다
+       starVisibility = (1 - 운량) * (1 - 달 밝기 * 0.55) */
+    var moonIllum = isMoon ? mpMoon.illum : 0;
+    var starVis = night
+      ? clamp((1 - cloud / 100) * (1 - moonIllum * 0.55), 0, 1)
+      : (warm ? clamp((1 - cloud / 100) * 0.18, 0, 0.2) : 0);
+    if (starVis > 0.02) {
+      // 보름달 밤에는 잔별이 줄고, 어두운 밤에는 촘촘히 박힌다
+      var n = Math.round(620 * starVis * (w / 1080) * (h / 1386) * q);
       var skyTop = y + h * 0.02, skyBottom = y + h * 0.88;
       for (var i = 0; i < n; i++) {
         var sx = x + rnd() * w;
         var sy = skyTop + rnd() * (skyBottom - skyTop);
         var depth = 1 - (sy - skyTop) / (skyBottom - skyTop); // 위쪽이 더 진하다
-        var rr = (0.35 + Math.pow(rnd(), 2.2) * 1.9) * u;
-        var sa = (0.16 + rnd() * 0.8) * (0.25 + depth * 0.9);
+        // 미세한 핀포인트 — 큰 별은 드물게 섞어 장노출 사진 같은 깊이
+        var rr = (0.18 + Math.pow(rnd(), 2.8) * 1.15) * u;
+        var sa = (0.07 + Math.pow(rnd(), 1.6) * 0.7) * (0.32 + depth * 0.8) * (0.45 + starVis * 0.55);
         var temp = rnd();
-        var scol = temp < 0.16 ? '#ffe3b0' : temp < 0.44 ? '#d5e3ff' : '#ffffff';
+        var scol = temp < 0.34 ? '#cfe4ff' : temp < 0.68 ? '#ffffff' : '#ffe4c4';
         ctx.beginPath();
         ctx.arc(sx, sy, rr, 0, Math.PI * 2);
         ctx.fillStyle = rgba(scol, sa);
         ctx.fill();
-        if (rr > 1.25 * u) { // 밝은 별은 살짝 번지는 후광
+        if (rr > 0.9 * u) { // 밝은 별은 아주 옅게 번지는 후광만
           ctx.beginPath();
-          ctx.arc(sx, sy, rr * 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = rgba(scol, sa * 0.1);
+          ctx.arc(sx, sy, rr * 3.4, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(scol, sa * 0.07);
           ctx.fill();
         }
       }
-      // 눈에 띄는 별 몇 개 (십자 반짝임)
-      if (night && cloud < 55 && !draft) {
-        for (var b = 0; b < 7; b++) {
+      // 밝은 1등성 몇 개 (십자 반짝임) — 보름달 밤에도 이 몇 개는 남는다
+      if (night && !draft) {
+        var bright = Math.max(1, Math.round(1 + starVis * 5));
+        for (var b = 0; b < bright; b++) {
           var bx = x + rnd() * w;
           var by = y + h * (0.03 + rnd() * 0.6);
-          var bs = (2.6 + rnd() * 2.2) * u;
-          var ba = 0.5 + rnd() * 0.45;
+          var bs = (1.6 + rnd() * 1.3) * u;
+          var ba = (0.3 + rnd() * 0.26) * (0.55 + starVis * 0.45);
           ctx.save();
           ctx.translate(bx, by);
           ctx.beginPath(); ctx.arc(0, 0, bs, 0, Math.PI * 2);
           ctx.fillStyle = rgba('#ffffff', ba); ctx.fill();
           var sp = ctx.createRadialGradient(0, 0, 0, 0, 0, bs * 6);
-          sp.addColorStop(0, rgba('#ffffff', ba * 0.28));
-          sp.addColorStop(1, rgba('#ffffff', 0));
+          sp.addColorStop(0, rgba('#ffe4c4', ba * 0.26));
+          sp.addColorStop(1, rgba('#ffe4c4', 0));
           ctx.fillStyle = sp;
           ctx.beginPath(); ctx.arc(0, 0, bs * 6, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = rgba('#ffffff', ba * 0.22);
-          ctx.fillRect(-bs * 7, -0.4 * u, bs * 14, 0.8 * u);
-          ctx.fillRect(-0.4 * u, -bs * 7, 0.8 * u, bs * 14);
+          ctx.fillStyle = rgba('#ffffff', ba * 0.1);
+          ctx.fillRect(-bs * 5, -0.3 * u, bs * 10, 0.6 * u);
+          ctx.fillRect(-0.3 * u, -bs * 5, 0.6 * u, bs * 10);
           ctx.restore();
         }
       }
     }
 
-    /* ── 6. 은하수 띠 (밤·맑음) */
-    if (night && cloud < 48 && !draft) {
+    /* ── 6. 은하수 띠 (어두운 맑은 밤에만 또렷하다) */
+    if (night && !draft && starVis > 0.34) {
+      var mwA = clamp((starVis - 0.34) / 0.6, 0, 1);
       var mcx = x + w * (0.28 + rnd() * 0.44);
       var mcy = y + h * 0.3;
       var bandW = w * 1.6, bandH = h * 0.085;
@@ -404,34 +595,34 @@
       ctx.save();
       ctx.scale(1, bandH / (bandW * 0.5));
       var mg = ctx.createRadialGradient(0, 0, 0, 0, 0, bandW * 0.5);
-      mg.addColorStop(0, 'rgba(224,234,255,0.17)');
-      mg.addColorStop(0.32, 'rgba(206,222,255,0.09)');
-      mg.addColorStop(0.68, 'rgba(194,212,248,0.035)');
+      mg.addColorStop(0, 'rgba(224,234,255,' + (0.17 * mwA).toFixed(3) + ')');
+      mg.addColorStop(0.32, 'rgba(206,222,255,' + (0.09 * mwA).toFixed(3) + ')');
+      mg.addColorStop(0.68, 'rgba(194,212,248,' + (0.035 * mwA).toFixed(3) + ')');
       mg.addColorStop(1, 'rgba(194,212,248,0)');
       ctx.fillStyle = mg;
       ctx.beginPath(); ctx.arc(0, 0, bandW * 0.5, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       // 성진(星塵) — 띠 폭 안에 밀집
-      for (var k = 0; k < 300 * q; k++) {
+      for (var k = 0; k < 360 * mwA * q; k++) {
         var mxs = (rnd() - 0.5) * bandW * 0.96;
         var spread = bandH * Math.sqrt(Math.max(0, 1 - Math.pow(mxs / (bandW * 0.5), 2)));
         var mys = (rnd() - 0.5) * 2 * spread;
         ctx.beginPath();
-        ctx.arc(mxs, mys, (0.35 + rnd() * 0.95) * u, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(rnd() < 0.3 ? '#e8dbff' : '#eaf1ff', 0.08 + rnd() * 0.4);
+        ctx.arc(mxs, mys, (0.3 + rnd() * 0.85) * u, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(rnd() < 0.3 ? '#cfe4ff' : '#eaf1ff', (0.06 + rnd() * 0.34) * mwA);
         ctx.fill();
       }
       // 암흑대 (먼지)
       for (var d2 = 0; d2 < 5; d2++) {
         softEllipse(ctx, (rnd() - 0.5) * bandW * 0.7, (rnd() - 0.5) * bandH * 0.5,
-          bandW * (0.05 + rnd() * 0.08), bandH * (0.18 + rnd() * 0.22), (rnd() - 0.5) * 0.05, '#080a12', 0.13);
+          bandW * (0.05 + rnd() * 0.08), bandH * (0.18 + rnd() * 0.22), (rnd() - 0.5) * 0.05, '#080a12', 0.13 * mwA);
       }
       ctx.restore();
     }
 
-    /* ── 7. 구름: 고층 권운 → 중층 적운 → 저층 운저 */
-    drawClouds(ctx, x, y, w, h, {
-      pal: pal, slot: slot, cloud: cloud, family: family, rnd: rnd,
+    /* ── 7. 구름: 고층 권운 → 중층 적운 → 저층 운저 (반해상도로 그려 대기에 녹인다) */
+    drawSoftClouds(ctx, x, y, w, h, {
+      pal: pal, slot: slot, cloud: cloud, family: family, rnd: rnd, seed: seed,
       sunX: sunX, sunY: sunY, litColor: litColor, shadowColor: shadowColor,
       warm: warm, night: night, q: q, u: u, draft: draft
     });
@@ -487,6 +678,95 @@
 
   /* --------------------------------------------------------------- 구름 */
 
+  /* FBM(다층 노이즈) — 구름 알갱이의 결. 한 번 만들어 두고 쓴다. */
+  var NOISE_CACHE = { key: '', cv: null };
+  function noiseTile(seed, size) {
+    var key = (seed >>> 0) + ':' + size;
+    if (NOISE_CACHE.key === key && NOISE_CACHE.cv) return NOISE_CACHE.cv;
+    var cv = createCanvas(size, size);
+    var g = cv && cv.getContext ? cv.getContext('2d') : null;
+    if (!g || !g.createImageData) return null;
+    var nr = mulberry32((seed >>> 0) ^ 0x9e3779b9);
+    var acc = new Float32Array(size * size);
+    var amp = 1, norm = 0;
+    for (var oct = 0; oct < 4; oct++) {
+      var gn = 4 << oct;                       // 4, 8, 16, 32 격자
+      // 이어 붙여도 이음매가 보이지 않게 격자 끝을 처음 값과 맞춘다
+      var lat = new Float32Array((gn + 1) * (gn + 1));
+      for (var ly = 0; ly <= gn; ly++) {
+        for (var lx = 0; lx <= gn; lx++) {
+          lat[ly * (gn + 1) + lx] = (ly === gn || lx === gn)
+            ? lat[(ly % gn) * (gn + 1) + (lx % gn)]
+            : nr();
+        }
+      }
+      for (var y2 = 0; y2 < size; y2++) {
+        var fy = y2 / size * gn, y0 = Math.floor(fy), ty = fy - y0;
+        var sy2 = ty * ty * (3 - 2 * ty);
+        var rowA = y0 * (gn + 1), rowB = (y0 + 1) * (gn + 1);
+        for (var x2 = 0; x2 < size; x2++) {
+          var fx = x2 / size * gn, x0 = Math.floor(fx), tx = fx - x0;
+          var sx2 = tx * tx * (3 - 2 * tx);
+          var a0 = lat[rowA + x0], b0 = lat[rowA + x0 + 1];
+          var c0 = lat[rowB + x0], d0 = lat[rowB + x0 + 1];
+          var top = a0 + (b0 - a0) * sx2, bot = c0 + (d0 - c0) * sx2;
+          acc[y2 * size + x2] += (top + (bot - top) * sy2) * amp;
+        }
+      }
+      norm += amp; amp *= 0.52;
+    }
+    var img = g.createImageData(size, size);
+    var d = img.data;
+    for (var i = 0; i < acc.length; i++) {
+      var v = acc[i] / norm;                    // 0~1
+      var al = Math.pow(clamp((v - 0.22) / 0.62, 0, 1), 1.15);  // 대부분 옅고 일부만 진하게
+      var o4 = i * 4;
+      d[o4] = d[o4 + 1] = d[o4 + 2] = 255;
+      d[o4 + 3] = Math.round((0.8 + al * 0.2) * 255);
+    }
+    g.putImageData(img, 0, 0);
+    NOISE_CACHE.key = key; NOISE_CACHE.cv = cv;
+    return cv;
+  }
+
+  /**
+   * 구름 층을 반해상도 캔버스에 그려 FBM 결로 알갱이를 넣고, 다시 키워 얹는다.
+   * 타원 하나하나의 테가 사라지고 실제 구름처럼 결이 살아난다.
+   * 캔버스를 못 만들면(드물다) 그대로 한 번에 그린다.
+   */
+  function drawSoftClouds(ctx, x, y, w, h, o) {
+    var sc = 0.5;
+    var cc = createCanvas(Math.max(2, Math.round(w * sc)), Math.max(2, Math.round(h * sc)));
+    var cctx = cc && cc.getContext ? cc.getContext('2d') : null;
+    if (!cctx) { drawClouds(ctx, x, y, w, h, o); return; }
+    prepareCtx(cctx);
+    cctx.scale(sc, sc);
+    cctx.translate(-x, -y);
+    drawClouds(cctx, x, y, w, h, o);
+
+    // FBM 결 — 구름 알파를 얼룩덜룩하게 깎아 섬유·솜 질감을 준다
+    var tile = noiseTile(o.seed || 1, 256);
+    if (tile) {
+      var pat = cctx.createPattern(tile, 'repeat');
+      if (pat) {
+        cctx.save();
+        cctx.setTransform(1, 0, 0, 1, 0, 0);
+        cctx.globalCompositeOperation = 'destination-in';
+        var kk = 1.15;
+        cctx.scale(kk, kk);
+        cctx.fillStyle = pat;
+        cctx.fillRect(0, 0, Math.ceil(cc.width / kk) + 1, Math.ceil(cc.height / kk) + 1);
+        cctx.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(cc, x, y, w, h);
+    ctx.restore();
+  }
+
   function drawClouds(ctx, x, y, w, h, o) {
     var rnd = o.rnd, u = o.u, q = o.q;
     var cloud = o.cloud, slot = o.slot, family = o.family;
@@ -506,7 +786,7 @@
         var wx = x + w * (0.02 + rnd() * 0.96);
         var wy = y + h * (0.03 + rnd() * 0.4);
         var wrx = w * (0.10 + rnd() * 0.2);
-        var wry = wrx * (0.03 + rnd() * 0.05);
+        var wry = wrx * (0.045 + rnd() * 0.07);
         var rot = (rnd() - 0.5) * 0.22;
         var wa = (0.018 + rnd() * 0.03) * (1 - cov * 0.3);
         var segs = Math.max(4, Math.round(7 * q));
@@ -517,60 +797,68 @@
             wy + tt * wrx * 0.2 + (rnd() - 0.5) * wry,
             wrx * (0.2 + rnd() * 0.3) * (1 - Math.abs(tt) * 0.55),
             wry * (0.5 + rnd() * 0.7), rot,
-            mix(lit, '#ffffff', 0.3), wa * (0.5 + rnd() * 0.9), 0.22);
+            mix(lit, '#ffffff', 0.3), wa * (0.5 + rnd() * 0.9), 0.03);
         }
       }
     }
 
-    /* (b) 적운 — 뭉게뭉게. 덮개율 중간에서 가장 발달하고, 흐려지면 사라진다 */
+    /* (b) 적운 — 작은 솜덩이를 수십 개 겹쳐 실루엣을 만든다 (큰 타원 테가 보이지 않게) */
     var cumulusAmount = clamp((cloud - 3) / 34, 0, 1) * clamp((100 - cloud) / 46, 0, 1);
-    var clusters = Math.round(cumulusAmount * cumulusAmount * 11 * q);
+    var clusters = Math.round(cumulusAmount * cumulusAmount * 9 * q);
     for (var c = 0; c < clusters; c++) {
-      var depth = Math.pow(rnd(), 0.8);              // 0 = 멀리, 1 = 가까이
+      var depth = Math.pow(rnd(), 0.85);              // 0 = 멀리, 1 = 가까이
       var cx = x + w * (0.02 + rnd() * 0.96);
-      var cy = y + h * (0.15 + depth * 0.5);
-      var scale = 0.4 + depth * 1.0;
-      var R = w * (0.05 + rnd() * 0.05) * scale * (0.8 + cov * 0.4);
-      var thin = 0.5 + (1 - depth) * 0.28;
-      var baseY = Math.min(cy + R * thin * 0.85, y + h * 0.96);
-      var hazeMix = (1 - depth) * 0.4;
+      var cy = y + h * (0.10 + depth * 0.52);
+      var R = w * (0.055 + rnd() * 0.045) * (0.6 + depth * 0.9) * (0.85 + cov * 0.35);
+      var thin = 0.44 + (1 - depth) * 0.22;
+      var baseY = Math.min(cy + R * thin * 0.55, y + h * 0.95);
+      var hazeMix = (1 - depth) * 0.45;
 
       var dSun = Math.sqrt(Math.pow(cx - sunX, 2) + Math.pow((cy - sunYof(o)) * 1.3, 2)) / (w * 0.9);
       var prox = clamp(1 - dSun, 0, 1);
       var clit = mix(mix(lit, o.pal[3], hazeMix), '#ffffff', prox * 0.22);
-      var cshd = mix(shd, o.pal[3], hazeMix * 0.55);
-      var aBase = (0.05 + cov * 0.1) * (1 - depth * 0.22);
+      var cshd = mix(mix(shd, o.pal[3], hazeMix * 0.6), clit, 0.16);
+      var aPuff = clamp(0.55 + cov * 0.5, 0.3, 0.95) * (1 - depth * 0.18);
       var sunDir = sunX >= cx ? 1 : -1;
+      var capH = R * thin * (1.0 + 0.5 * (1 - depth));
 
-      // 덩어리 본체
-      softEllipse(ctx, cx, baseY - R * thin * 0.7, R * 1.9, R * thin * 1.25, 0,
-        mix(clit, cshd, 0.45), aBase * 0.55, 0.2);
-      // 밑동 (평평한 바닥)
-      softEllipse(ctx, cx, baseY - R * thin * 0.18, R * 1.75, R * thin * 0.42, 0,
-        mix(cshd, clit, 0.25), aBase * 0.6, 0.25);
+      // 아주 옅은 바탕 — 덩어리가 하늘에 떠 있는 느낌만 준다
+      softEllipse(ctx, cx, baseY - capH * 0.42, R * 1.7, capH * 0.95, 0,
+        mix(clit, cshd, 0.55), aPuff * 0.45, 0.03);
 
-      // 꼭대기 마루 — 작은 덩이들을 능선 따라 늘어놓아 윤곽을 만든다
-      var lobes = Math.max(7, Math.round((11 + rnd() * 6) * q));
-      for (var p = 0; p < lobes; p++) {
-        var px01 = (p + rnd() * 0.6) / lobes * 2 - 1;          // -1 .. 1
-        var dome = Math.sqrt(Math.max(0, 1 - px01 * px01 * 0.82));
-        var ht = R * thin * (1.05 + 0.55 * rnd()) * dome;
-        var px = cx + px01 * R * (1.3 + 0.5 * rnd());
-        var py = baseY - ht;
-        var pr = R * (0.2 + 0.22 * rnd()) * (0.75 + 0.5 * dome);
-        var shadeT = clamp(1 - ht / (R * thin * 1.7), 0, 1);
-        var col = mix(clit, cshd, Math.pow(shadeT, 0.8) * 0.9);
-        if (sunDir > 0 ? px > cx : px < cx) col = mix(col, clit, 0.25 + prox * 0.35);
-        softEllipse(ctx, px, py, pr, pr * (0.62 + rnd() * 0.28), 0, col, aBase * (0.65 + shadeT * 0.5), 0.3);
-        // 볕을 받는 모서리
-        if (ht > R * thin * 1.0 && !o.draft) {
-          softEllipse(ctx, px + sunDir * pr * 0.1, py - pr * 0.2, pr * 0.6, pr * 0.4, 0,
-            mix(clit, '#ffffff', 0.3 + prox * 0.4), aBase * 1.05, 0.3);
+      // 솜덩이 — 아래(그늘) → 몸통 → 위(볕) 순서로 겹쳐 입체를 만든다.
+      // 한 번에 섞어 그리면 평균색으로 뭉개지므로, 마지막에 칠하는 층이
+      // 공간적으로 갈리도록 세 번에 나눠 찍는다.
+      var puffs = Math.max(26, Math.round((34 + R / (w * 0.009)) * q));
+      var modes = ['body', 'shade', 'light'];
+      for (var ph = 0; ph < 3; ph++) {
+        var mode = modes[ph];
+        var count = mode === 'body' ? puffs : Math.max(6, Math.round(puffs * 0.5));
+        for (var p = 0; p < count; p++) {
+          var px01 = rnd() * 2 - 1;                              // -1 .. 1
+          var dome = Math.sqrt(Math.max(0, 1 - px01 * px01 * 0.85));
+          var px = cx + px01 * R * (0.95 + 0.3 * rnd());
+          var rise, col, al, pr2;
+          if (mode === 'light') {
+            rise = capH * (0.58 + 0.5 * dome) * (0.72 + 0.34 * rnd());
+            col = mix(clit, '#ffffff', 0.12 + prox * 0.3);
+            al = aPuff * (0.3 + 0.3 * rnd());
+          } else if (mode === 'shade') {
+            rise = capH * (0.02 + 0.34 * rnd()) * (0.35 + 0.75 * dome);
+            col = mix(shade(cshd, -0.1), cshd, 0.55);
+            al = aPuff * (0.14 + 0.18 * rnd());
+          } else {
+            rise = Math.pow(rnd(), 0.7) * capH * (0.15 + 0.9 * dome);
+            var tUp = clamp((rise / Math.max(1, capH) - 0.16) / 0.72, 0, 1);
+            col = mix(shade(cshd, -0.05), clit, Math.pow(tUp, 0.7));
+            al = aPuff * (0.34 + 0.38 * rnd());
+          }
+          var py = baseY - rise;
+          pr2 = R * (0.26 + 0.3 * rnd()) * (0.62 + 0.55 * dome) * (mode === 'body' ? 1 : (mode === 'shade' ? 1.15 : 0.82));
+          if (mode === 'body' && (sunDir > 0 ? px > cx : px < cx)) col = mix(col, clit, 0.1 + prox * 0.22);
+          softEllipse(ctx, px, py, pr2, pr2 * (0.74 + 0.28 * rnd()), (rnd() - 0.5) * 0.4, col, al, 0.06);
         }
       }
-      // 밑동 그림자
-      softEllipse(ctx, cx - sunDir * R * 0.1, baseY + R * 0.04, R * 1.4, R * 0.17, 0,
-        shade(cshd, -0.1), aBase * 1.15, 0.4);
     }
 
     /* (c) 층운 — 흐린 날 하늘을 덮는 긴 띠. 위 가장자리만 뭉게, 아래는 부드럽게 */
@@ -579,38 +867,48 @@
       var deckCol = slot === 'night' ? mix(o.pal[1], lit, 0.2) : mix(o.pal[2], lit, 0.42);
       // 천정은 두껍고 지평선 쪽은 얇아지는 결
       var dg = ctx.createLinearGradient(0, y, 0, y + h * 0.92);
-      dg.addColorStop(0, rgba(mix(deckCol, shd, 0.4), 0.16 * ov));
-      dg.addColorStop(0.45, rgba(mix(deckCol, shd, 0.15), 0.11 * ov));
-      dg.addColorStop(0.8, rgba(deckCol, 0.035 * ov));
+      dg.addColorStop(0, rgba(mix(deckCol, shd, 0.4), 0.15 * ov));
+      dg.addColorStop(0.45, rgba(mix(deckCol, shd, 0.15), 0.1 * ov));
+      dg.addColorStop(0.8, rgba(deckCol, 0.03 * ov));
       dg.addColorStop(1, rgba(deckCol, 0));
       ctx.fillStyle = dg;
       ctx.fillRect(x, y, w, h);
 
-      // 하늘을 가로지르는 층의 물결 — 낮은 대비로 결만 만든다
-      var bands = Math.max(3, Math.round((5 + ov * 6) * q));
+      // 하늘을 가로지르는 층의 물결 — 넓게 번지는 안개와 가느다란 결로만
+      var bands = Math.max(4, Math.round((6 + ov * 9) * q));
       for (var b2 = 0; b2 < bands; b2++) {
         var bTop = y + h * (0.02 + rnd() * 0.66);
-        var bH = h * (0.045 + rnd() * 0.085) * (0.75 + ov * 0.6);
-        var bx0 = x - w * 0.15 + rnd() * w * 0.4;
-        var bW = w * (0.5 + rnd() * 0.7);
-        var ba = (0.03 + ov * 0.055) * (0.7 + rnd() * 0.6);
-        // 몸통
-        softEllipse(ctx, bx0 + bW * 0.5, bTop + bH * 0.55, bW * 0.55, bH * 0.8, 0,
-          mix(deckCol, shd, 0.35), ba, 0.1);
-        // 뭉게진 윗면
-        var lbl = Math.max(9, Math.round((14 + rnd() * 8) * q));
-        for (var k2 = 0; k2 < lbl; k2++) {
-          var kx01 = k2 / (lbl - 1);
+        var bH = h * (0.03 + rnd() * 0.08) * (0.7 + ov * 0.65);
+        var ba = (0.03 + ov * 0.075) * (0.6 + rnd() * 0.7);
+        var bx0 = x + w * (rnd() * 0.5 - 0.2);
+        var bW = w * (0.55 + rnd() * 0.6);
+        var c0 = mix(deckCol, shd, 0.25 + rnd() * 0.35);
+        var c1 = mix(deckCol, lit, 0.15 + rnd() * 0.2);
+
+        // 넓고 옅은 안개 veil
+        softEllipse(ctx, bx0 + bW * 0.5, bTop + bH * 0.4, bW * 0.55, bH * 1.15, 0, c0, ba * 0.7, 0.02);
+
+        // 얇은 결 — 조금씩 어긋난 가느다란 띠 여러 개
+        var lines = Math.max(3, Math.round((4 + rnd() * 4) * q));
+        for (var k2 = 0; k2 < lines; k2++) {
+          var ly = bTop + bH * (0.15 + 0.7 * (k2 / Math.max(1, lines - 1))) + (rnd() - 0.5) * bH * 0.15;
+          var lw2 = bW * (0.35 + 0.55 * rnd());
+          var lx = bx0 + bW * 0.5 + (rnd() - 0.5) * bW * 0.3;
+          softEllipse(ctx, lx, ly, lw2, bH * (0.12 + rnd() * 0.2), 0,
+            k2 > lines * 0.6 ? mix(c1, '#ffffff', 0.15) : c0, ba * (0.55 + 0.5 * rnd()), 0.05);
+        }
+
+        // 뭉게진 윗면 — 작은 솜덩이를 성기게
+        var lbl = Math.max(5, Math.round((8 + rnd() * 6) * q));
+        for (var k3 = 0; k3 < lbl; k3++) {
+          var kx01 = rnd();
           var dome2 = Math.sin(Math.PI * clamp(kx01, 0, 1));
           var kx = bx0 + bW * kx01;
-          var ky = bTop - bH * (0.35 * dome2) * (0.5 + 0.7 * rnd());
-          var kr = bH * (0.4 + 0.45 * rnd()) * (0.5 + 0.7 * dome2);
-          softEllipse(ctx, kx, ky, kr * 2.0, kr * 0.55, 0,
-            mix(deckCol, lit, 0.18 + 0.2 * rnd()), ba * (0.5 + 0.55 * dome2), 0.16);
+          var ky = bTop - bH * (0.25 * dome2) * (0.4 + 0.8 * rnd());
+          var kr = bH * (0.3 + 0.35 * rnd()) * (0.5 + 0.7 * dome2);
+          softEllipse(ctx, kx, ky, kr * 1.6, kr * 0.7, 0,
+            mix(deckCol, lit, 0.15 + 0.25 * rnd()), ba * (0.4 + 0.5 * dome2), 0.08);
         }
-        // 아래 그늘
-        softEllipse(ctx, bx0 + bW * 0.5, bTop + bH * 0.95, bW * 0.5, bH * 0.28, 0,
-          shade(mix(deckCol, shd, 0.5), -0.05), ba * 0.9, 0.25);
       }
     }
 
@@ -1057,6 +1355,8 @@
   var api = {
     paintSky: paintSky,
     prepareCtx: prepareCtx,
+    moonPhase: moonPhase,
+    drawMoon: drawMoon,
     drawStory: drawStory,
     drawDuo: drawDuo,
     drawA4: drawA4,
