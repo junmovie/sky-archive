@@ -78,27 +78,21 @@ a{color:inherit}
   image-rendering:auto;
 }
 .plates.two{--plate-h:min(34svh,400px)}
+/* 4:5 (인스타 피드) — 캔버스와 카드 비율을 함께 바꿔 미리보기와 저장이 같아진다 */
+body[data-ratio="feed"] .plate{max-width:calc(var(--plate-h) * 0.8)}
+body[data-ratio="feed"] .plate-canvas{aspect-ratio:4 / 5}
 .plate.is-busy .plate-canvas{opacity:.45}
-/* 환경음 토글 — 포스터 우측 상단 모서리에 앉는 작은 스피커 버튼 */
-.sound-chip{
-  position:absolute;top:52px;right:12px;z-index:6;width:29px;height:29px;border-radius:50%;
-  display:grid;place-items:center;color:#fff;
-  background:rgba(12,13,16,.4);border:1px solid rgba(255,255,255,.3);
-  box-shadow:0 2px 10px rgba(0,0,0,.28);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  transition:background .2s,border-color .2s,transform .12s;
-}
-.sound-chip:active{transform:scale(.94)}
-.sound-chip:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:2px}
-.sound-chip svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.sound-chip .s-on{display:none}
-.sound-chip.is-on{background:rgba(12,13,16,.55);border-color:rgba(255,255,255,.5)}
-.sound-chip.is-on .s-on{display:block}
-.sound-chip.is-on .s-off{display:none}
+/* 환경음 토글은 포스터 밖 액션 줄에 있다 — 캔버스 위에 겹치지 않으므로 저장 이미지에 찍히지 않는다 */
+.tool-sound .s-on{display:none}
+.tool-sound.is-on .s-on{display:block}
+.tool-sound.is-on .s-off{display:none}
+.tool-sound.is-on{background:var(--field);border-color:var(--accent)}
+/* 포스터 밑 재구성 안내 한 줄 */
+.data-note{margin:9px 0 0;text-align:center;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;line-height:1.5;color:var(--mute)}
 .stage-note{margin-top:8px;text-align:center;font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;min-height:14px}
 
 /* ── 도구 ───────────────────────────────────────────── */
-.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 22px}
+.tools{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:14px 0 10px}
 .tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 6px 10px;border:1px solid var(--line);border-radius:3px;background:var(--card);transition:border-color .2s,transform .12s}
 .tool:active{transform:scale(.985)}
 .tool svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
@@ -106,6 +100,13 @@ a{color:inherit}
 .tool .t-sub{font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:var(--mute);text-transform:uppercase;text-align:center}
 .tool.is-primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .tool.is-primary .t-sub{color:var(--paper);opacity:.62}
+
+/* 저장 비율 — 스토리(9:16) / 인스타 피드(4:5) */
+.ratio-row{display:flex;align-items:center;gap:8px;margin:2px 0 18px}
+.ratio-lab{font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.ratio-segs{display:flex;gap:2px;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:2px;margin-left:auto}
+.ratio-seg{padding:4px 10px;border-radius:999px;font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--mute);white-space:nowrap;transition:color .18s,background .18s}
+.ratio-seg.is-on{background:var(--card);color:var(--ink);box-shadow:0 1px 0 rgba(0,0,0,.06)}
 
 /* ── 폼 ─────────────────────────────────────────────── */
 .panel{border-top:1px solid var(--line);padding-top:16px}
@@ -136,12 +137,23 @@ input[type=date].input{font-family:var(--mono);font-size:14px;letter-spacing:.02
 /* 추천 도시 칩은 한 줄 가로 스크롤 — 좁은 화면에서 검색창을 가리지 않는다 */
 #chipsA,#chipsB{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 #chipsA::-webkit-scrollbar,#chipsB::-webkit-scrollbar{display:none}
+/* 오른쪽 끝 페이드 — 더 넘길 내용이 있다는 신호 (끝까지 스크롤하면 사라진다) */
+#chipsA,#chipsB{
+  -webkit-mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 30px),transparent 100%);
+  mask-image:linear-gradient(to right,#000 0,#000 calc(100% - 30px),transparent 100%);
+}
+#chipsA.is-end,#chipsB.is-end{-webkit-mask-image:none;mask-image:none}
 #chipsA .chip,#chipsB .chip{flex:0 0 auto}
 .chip.is-on{border-color:var(--accent);color:var(--ink)}
 .chip:active{transform:scale(.97)}
 .segs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .seg{padding:10px 4px;border:1px solid var(--field-line);border-radius:3px;text-align:center;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--mute);transition:.18s}
 .seg.is-on{border-color:var(--accent);color:var(--ink);background:var(--field)}
+
+/* 시간 미세 조절 — 시간대 영역 안에 바로 붙는다 (서랍에 가리지 않게) */
+.fine-block{margin-top:10px}
+.fine-lab{display:block;margin-bottom:5px;font-family:var(--mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.fine-block .skybar{margin-top:0}
 
 /* ── ＋ 더 꾸미기 (접어 두는 고급 옵션) ──────────────── */
 .more{margin-top:4px;border-top:1px solid var(--line);padding-top:2px}
@@ -194,6 +206,11 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
 
 /* ── 모바일 하단 시트 탭 (PC 에서는 숨김) ──────────────── */
 .m-tabs{display:none}
+/* 우리의 하늘(2분할) — 모바일 시트 상단의 [하늘 1 | 하늘 2] 전환 (PC 는 둘 다 보이므로 숨김) */
+.split-switch{display:none}
+.split-mini{color:var(--accent);letter-spacing:.1em}
+.ss-city{overflow:hidden;text-overflow:ellipsis}
+.ss-rule{display:none}
 
 /* ── 모바일(≤768px): 사진 보정 앱 구조 ─────────────────────
    100dvh 2단 고정 — 위는 큰 포스터(58dvh 이내), 아래는 3탭 컨트롤 시트(나머지).
@@ -207,13 +224,15 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   }
   /* ① 헤더 — 워드마크 + 언어 + 1/2분할, 한 줄 */
   .top{
-    padding:calc(env(safe-area-inset-top) + 6px) 14px 6px;
-    align-items:center;flex-wrap:nowrap;gap:8px;
+    padding:calc(env(safe-area-inset-top) + 5px) 14px 5px;
+    align-items:center;flex-wrap:wrap;gap:2px 8px;
   }
-  .brand{flex:1 1 auto;min-width:0}
+  .brand{flex:1 1 100%;min-width:0;order:1}
+  .head-right{order:2}
   .wordmark{font-size:19px;line-height:1.1;white-space:nowrap}
-  .tagline{display:none}
-  .head-right{flex:0 0 auto;flex-wrap:nowrap;gap:6px;margin-left:auto}
+  /* 모바일에서도 서비스 한 줄 소개는 남긴다 — 첫 방문자가 바로 이해하게 (한 줄, 넘치면 …) */
+  .tagline{display:block;font-size:9.5px;line-height:1.3;margin-top:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .head-right{flex:1 1 100%;flex-wrap:nowrap;gap:6px;margin-left:0;justify-content:flex-end}
   .langs{padding:1px}
   .lang-btn{padding:4px 7px;font-size:9.5px;letter-spacing:.06em}
   .modes{padding:2px}
@@ -225,21 +244,26 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   /* ② 상단 프리뷰 — 화면 높이의 절반 남짓을 쓰고 줄지 않는다 */
   .left-col{flex:0 0 auto;min-width:0;display:flex;flex-direction:column;gap:6px;padding:0 14px}
   .stage{flex:0 0 auto;padding:0}
-  .plates{--plate-h:min(56dvh,520px);gap:6px}
-  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(44dvh,400px);gap:8px}
+  .plates{--plate-h:min(46dvh,430px);gap:6px}
+  .plates.two{grid-template-columns:1fr 1fr;width:92vw;max-width:92vw;margin:0 auto;--plate-h:min(38dvh,360px);gap:8px}
   .plate{max-width:calc(var(--plate-h) * 0.5625)}
   .plate-canvas{border-radius:3px}
-  .sound-chip{top:8px;right:8px;width:26px;height:26px}
-  .sound-chip svg{width:14px;height:14px}
+  .tool-sound{flex:0 0 auto;min-width:0;gap:5px}
   /* 포스터 밑 한 줄 설명은 모바일에서 감춘다 — 상단 프리뷰를 58dvh 안에 두고 시트를 넓게 남긴다
      (로딩 중에는 포스터가 흐려지고, 오류는 토스트로 알린다) */
   .stage-note{display:none}
+  .data-note{margin:5px 0 0;font-size:9px;line-height:1.35}
   .diff{margin-top:4px;gap:4px}
   .diff span{font-size:8.5px;padding:3px 7px}
 
   /* 포스터 바로 아래 얇은 한 줄 — 저장·공유 */
   .tools{display:flex;flex-direction:row;gap:6px;margin:0}
-  .tool{flex:1 1 0;min-width:0;min-height:34px;padding:6px 10px;font-size:12px;flex-direction:row;gap:6px;border-radius:4px}
+  .ratio-row{display:flex;align-items:center;gap:6px;margin:5px 0 0}
+  .ratio-lab{display:none}
+  .ratio-segs{margin-left:0;padding:1px}
+  .ratio-seg{padding:2px 8px}
+  .ratio-seg{padding:3px 8px;font-size:9px;letter-spacing:.04em}
+  .tool{flex:1 1 0;min-width:0;min-height:34px;padding:5px 9px;font-size:11.5px;flex-direction:row;gap:5px;border-radius:4px}
   .tool svg{width:15px;height:15px;flex:0 0 auto}
   .tool .t-label{font-size:12px}
   .tool .t-sub{display:none}
@@ -247,7 +271,9 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   /* ③ 하단 컨트롤 시트 — 나머지 높이 전부, 안에서만 스크롤 */
   .panel{
     flex:1 1 auto;min-height:0;margin:0;padding:0;
-    display:flex;flex-direction:column;overflow:hidden;
+    display:flex;flex-direction:column;
+    overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
     background:var(--card);border-top:1px solid var(--line);border-radius:14px 14px 0 0;
     box-shadow:0 -14px 34px -22px rgba(0,0,0,.45);
   }
@@ -263,11 +289,20 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
     transition:color .18s,background .18s,border-color .18s;
   }
   .m-tab.is-on{color:var(--ink);background:var(--card);border-color:var(--line)}
+  /* 2분할 — 어느 하늘을 편집하는지 고르는 [하늘 1 · 도시 | 하늘 2 · 도시] */
+  body.is-two .split-switch{display:flex;flex:0 0 auto;gap:6px;align-items:center;padding:6px 10px 0}
+  .ss-btn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 6px;border-radius:8px;font-size:11.5px;color:var(--mute);background:var(--field);border:1px solid transparent;white-space:nowrap;overflow:hidden}
+  .ss-btn.is-on{color:var(--ink);background:var(--card);border-color:var(--line)}
+  .ss-city{font-family:var(--mono);font-size:9.5px;opacity:.7}
+  /* 고른 하늘의 항목만 보인다 — 다른 하늘 설정이 길을 막지 않게
+     (탭 필터의 display:block 보다 항상 이기도록 !important) */
+  .panel[data-edit="A"] [data-skyedit="B"]{display:none!important}
+  .panel[data-edit="B"] [data-skyedit="A"]{display:none!important}
   .panel-head{display:none}
   #form{
     flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
     -webkit-overflow-scrolling:touch;
-    padding:10px 14px calc(18px + env(safe-area-inset-bottom));
+    padding:10px 14px calc(30px + env(safe-area-inset-bottom));
   }
   .field{margin-bottom:12px}
   footer{display:none}
@@ -279,10 +314,9 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   .panel[data-mtab="style"] [data-mtab="style"]{display:block}
 
   /* 탭이 여닫는 서랍 — 손잡이(summary)는 숨기고 내용만 그대로 보여 준다 */
-  #moreBox>.more-sum,#blockB .more>.more-sum{display:none}
+  #moreBox>.more-sum{display:none}
   .more{border-top:0;padding-top:0;margin-top:0}
   .more-body{padding:0;animation:none}
-  #blockB .more .more-body{padding-top:2px}
 
   .split-lab{align-items:center;gap:8px;margin:2px 0 10px}
   /* 좁은 화면에서 '같은 날 · 다른 곳' 은 잘리기만 한다 — 라벨과 줄만 남긴다 */
@@ -333,6 +367,15 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;color:var(--ink);
   -webkit-user-select:text;user-select:text;
 }
+
+/* 포스터 전체화면 확대 (Lightbox) */
+.lightbox{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:14px}
+.lb-bg{position:absolute;inset:0;background:rgba(4,4,6,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.lb-fig{position:relative;margin:0;display:flex;align-items:center;justify-content:center}
+.lb-fig canvas{display:block;max-width:94vw;max-height:92svh;width:auto;height:auto;border-radius:2px;box-shadow:0 40px 90px -40px rgba(0,0,0,.95)}
+.lb-x{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:14px;z-index:2;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.35);color:#fff;display:grid;place-items:center;font-size:14px;background:rgba(12,13,16,.5)}
+.lb-x:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:2px}
+.plate-canvas{cursor:zoom-in}
 
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;max-width:88vw;padding:11px 16px;border-radius:999px;background:rgba(16,16,18,.94);color:#F2EDE2;font-size:12.5px;box-shadow:0 14px 34px -14px rgba(0,0,0,.7);animation:toastIn .22s ease}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}

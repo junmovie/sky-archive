@@ -179,7 +179,7 @@ js = must(
 )
 
 # 기본 언어 — 미니앱은 한국어로 열린다 (저장값이 있으면 그 값, 상단에서 전환 가능)
-js = must(js, "var lang = saved || I18.detect();", "var lang = saved || 'ko';", "default lang")
+js = must(js, "var lang = urlLang || saved || I18.detect();", "var lang = 'ko';", "default lang")
 # 워터마크에 내부 주소(localhost·IP·점 없는 호스트)를 찍지 않는다
 js = must(
     js,

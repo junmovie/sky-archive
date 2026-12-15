@@ -10,14 +10,15 @@
     en: {
       meta: {
         title: 'SkyArchive — Atmospheric Sky Reconstruction',
-        desc: 'Pick a date and place you remember, and we’ll reconstruct its sky.',
+        desc: 'Pick a date and place — we redraw that sky from weather records.',
         lang: 'English'
       },
-      brand: { tagline: 'Pick a date and place you remember, and we’ll reconstruct its sky.' },
+      brand: { tagline: 'Pick a date and place — we redraw that sky from weather records.' },
       mode: { one: 'My sky', two: 'Two skies', label: 'View mode' },
       tool: {
-        sound: 'Ambience', soundOff: 'Off', save: 'Save image', share: 'Share'
+        sound: 'Sky sound', soundOff: 'Off', save: 'Save image', share: 'Share'
       },
+      ratio: { label: 'Save ratio', story: '9:16 Story', feed: '4:5 Feed' },
       panel: { head: 'Draw a sky', range: '1940 — today' },
       mtab: { label: 'Controls', place: 'Date & place', time: 'Time of day', style: 'Tone & text' },
       more: { label: '+ More finishing touches (optional)' },
@@ -34,7 +35,7 @@
       btn: { today: 'Today', open: 'Open this sky', close: 'Close' },
       quick: { today: 'Today', yday: 'Yesterday', year: 'A year ago', decade: '10 years ago' },
       placeholder: {
-        city: 'City name — Seoul, Tokyo, Paris',
+        city: 'Search any city or small town worldwide (e.g. Yeosu, Santorini)',
         note: 'e.g. The day you were born',
         noteB: 'e.g. Same date, two skies'
       },
@@ -42,15 +43,19 @@
       slot: { dawn: 'Dawn', day: 'Day', sunset: 'Sunset', night: 'Night' },
       tone: { natural: 'Natural', warm: 'Warm', cool: 'Cool', film: 'Film' },
       photo: { pick: 'Pull the sky colour from a photo', inUse: 'Using the photo’s sky colour', clear: 'Clear', note: 'While a photo colour is on, the hourly colour shift is paused.' },
-      split: { label: 'Second sky', hint: 'Same day · somewhere else' },
+      split: { label: 'Second sky', hint: 'Same day · somewhere else', sky1: 'Sky 1', sky2: 'Sky 2' },
       stage: {
         loading: 'Opening the sky…',
         archive: 'Archive plate · 21 Mar 1974, Seoul',
         two: 'One day, two skies',
-        fromPhoto: 'FROM PHOTO · pulled from your image'
+        fromPhoto: 'FROM PHOTO · pulled from your image',
+        dataNote: 'A sky reconstructed from weather records (ERA5 · Open-Meteo)'
       },
-      sound: { on: 'On', unsupported: 'No sound here', sea: 'Sea', rain: 'Rain', wind: 'Wind', night: 'Night' },
-      save: { sub: '9:16 · 1080px', subDuo: 'Two skies · 1080px', done: 'Saved. Check your downloads.', fail: 'Could not build the image. Try again in a moment.' },
+      sound: {
+        on: 'On', unsupported: 'No sound here', sea: 'Sea', rain: 'Rain', wind: 'Wind', night: 'Night',
+        onToast: 'That day’s sky ambience — on', offToast: 'That day’s sky ambience — off'
+      },
+      save: { sub: '9:16 · 1080px', subDuo: 'Two skies · 1080px', subFeed: '4:5 · 1080px', subFeedDuo: 'Two skies · 4:5 1080px', done: 'Saved. Check your downloads.', fail: 'Could not build the image. Try again in a moment.' },
       share: {
         title: 'Share this sky', kicker: 'For X / Instagram',
         tpl: 'The sky over {city} on {date}, {hour} — {weather}. {high} / {low}.',
@@ -70,7 +75,8 @@
       prov: {
         tpl: '{src} · {hour} observed · cloud {cloud}% · rain {precip}mm',
         fcst: '{src} · {hour} forecast · cloud {cloud}% · rain {precip}mm',
-        daily: '{src} · {hour} · daily record · cloud {cloud}% · rain {precip}mm'
+        daily: '{src} · {hour} · daily record · cloud {cloud}% · rain {precip}mm',
+        credit: 'Reconstructed from ERA5 Weather Archive · OPEN-METEO'
       },
       sun: { rise: 'Sunrise', set: 'Sunset', day: 'Daylight', h: 'h', m: 'm' },
       err: {
@@ -152,14 +158,15 @@
     ko: {
       meta: {
         title: 'SkyArchive — 그날 그곳의 하늘을 다시 꺼내다',
-        desc: '기억하고 싶은 날짜와 장소를 고르면 그날의 하늘을 그려 드려요',
+        desc: '그날, 그곳의 하늘을 기상 기록으로 다시 그려드려요',
         lang: '한국어'
       },
-      brand: { tagline: '기억하고 싶은 날짜와 장소를 고르면 그날의 하늘을 그려 드려요' },
+      brand: { tagline: '그날, 그곳의 하늘을 기상 기록으로 다시 그려드려요' },
       mode: { one: '내 하늘', two: '우리의 하늘', label: '보기 방식' },
       tool: {
-        sound: '환경음', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
+        sound: '하늘 소리', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
       },
+      ratio: { label: '저장 비율', story: '9:16 스토리', feed: '4:5 피드' },
       panel: { head: '새 하늘 꺼내기', range: '1940 — 오늘' },
       mtab: { label: '하늘 설정', place: '날짜·도시', time: '시간대', style: '톤·문구' },
       more: { label: '+ 더 꾸미기 (선택)' },
@@ -172,20 +179,24 @@
       opt: '선택',
       btn: { today: '오늘', open: '이 하늘 열기', close: '닫기' },
       quick: { today: '오늘', yday: '어제', year: '1년 전', decade: '10년 전' },
-      placeholder: { city: '도시 이름 — 서울, 도쿄, 파리', note: '예: 지우가 태어난 날', noteB: '예: 같은 날, 다른 하늘 아래 우리' },
+      placeholder: { city: '전 세계 모든 도시·작은 동네 검색 (예: 여수, 산토리니)', note: '예: 지우가 태어난 날', noteB: '예: 같은 날, 다른 하늘 아래 우리' },
       city: { empty: '검색 결과가 없습니다. 다른 이름으로 시도해 보세요.', search: '찾는 중…' },
       slot: { dawn: '새벽', day: '낮', sunset: '노을', night: '밤' },
       tone: { natural: '원본', warm: '따뜻하게', cool: '서늘하게', film: '필름' },
       photo: { pick: '사진에서 하늘 색 추출', inUse: '사진 속 하늘 색 사용 중', clear: '해제', note: '사진 색을 쓰는 동안에는 시간대 색 변화가 적용되지 않습니다.' },
-      split: { label: '두 번째 하늘', hint: '같은 날 · 다른 곳' },
+      split: { label: '두 번째 하늘', hint: '같은 날 · 다른 곳', sky1: '하늘 1', sky2: '하늘 2' },
       stage: {
         loading: '하늘을 꺼내는 중…',
         archive: '아카이브 플레이트 · 1974. 03. 21 서울',
         two: '같은 날, 두 곳의 하늘',
-        fromPhoto: 'FROM PHOTO · 사진에서 추출'
+        fromPhoto: 'FROM PHOTO · 사진에서 추출',
+        dataNote: '기상 기록(ERA5 · Open-Meteo)으로 재구성한 하늘 이미지'
       },
-      sound: { on: '켜짐', unsupported: '소리 없음', sea: '파도', rain: '빗소리', wind: '바람', night: '밤' },
-      save: { sub: '9:16 · 1080', subDuo: '두 하늘 · 1080', done: '이미지를 저장했어요.', fail: '이미지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.' },
+      sound: {
+        on: '켜짐', unsupported: '소리 없음', sea: '파도', rain: '빗소리', wind: '바람', night: '밤',
+        onToast: '그날 날씨 분위기 사운드 켜짐', offToast: '그날 날씨 분위기 사운드 꺼짐'
+      },
+      save: { sub: '9:16 · 1080', subDuo: '두 하늘 · 1080', subFeed: '4:5 · 1080', subFeedDuo: '두 하늘 · 4:5 1080', done: '이미지를 저장했어요.', fail: '이미지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.' },
       share: {
         title: '이 하늘 공유하기', kicker: 'X / 인스타그램용',
         tpl: '{date} {hour}, {city}의 하늘 — {weather}. {high} / {low}.',
@@ -205,7 +216,8 @@
       prov: {
         tpl: '{src} · {hour} 관측 · 운량 {cloud}% · 강수 {precip}mm',
         fcst: '{src} · {hour} 예보 · 운량 {cloud}% · 강수 {precip}mm',
-        daily: '{src} · {hour} · 하루 기록 · 운량 {cloud}% · 강수 {precip}mm'
+        daily: '{src} · {hour} · 하루 기록 · 운량 {cloud}% · 강수 {precip}mm',
+        credit: '기상 관측 기록 기반 재구성 · ERA5 · OPEN-METEO'
       },
       sun: { rise: '일출', set: '일몰', day: '낮 길이', h: '시간', m: '분' },
       err: {
@@ -286,12 +298,13 @@
     ja: {
       meta: {
         title: 'SkyArchive — あの日の空を、もう一度。',
-        desc: '記憶に残る日付と場所を選ぶだけで、あの日の空を描きます',
+        desc: 'その日、その場所の空を気象記録から描き直します',
         lang: '日本語'
       },
-      brand: { tagline: '記憶に残る日付と場所を選ぶだけで、あの日の空を描きます' },
+      brand: { tagline: 'その日、その場所の空を気象記録から描き直します' },
       mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
-      tool: { sound: '環境音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
+      tool: { sound: '空の音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
+      ratio: { label: '保存比率', story: '9:16 ストーリー', feed: '4:5 フィード' },
       panel: { head: '空を引き出す', range: '1940 — 今日' },
       mtab: { label: '空の設定', place: '日付・場所', time: '時間帯', style: 'トーン・文面' },
       more: { label: '＋ もっと飾る（任意）' },
@@ -304,20 +317,24 @@
       opt: '任意',
       btn: { today: '今日', open: 'この空をひらく', close: '閉じる' },
       quick: { today: '今日', yday: '昨日', year: '1年前', decade: '10年前' },
-      placeholder: { city: '都市名 — ソウル、東京、パリ', note: '例：あなたが生まれた日', noteB: '例：同じ日、違う空の下で' },
+      placeholder: { city: '世界中の都市・小さな町を検索（例：麗水、サントリーニ）', note: '例：あなたが生まれた日', noteB: '例：同じ日、違う空の下で' },
       city: { empty: '見つかりません。別の名前で試してください。', search: '検索中…' },
       slot: { dawn: '夜明け', day: '昼', sunset: '夕暮れ', night: '夜' },
       tone: { natural: 'オリジナル', warm: '暖かく', cool: '涼しく', film: 'フィルム' },
       photo: { pick: '写真から空の色を取り出す', inUse: '写真の空の色を使用中', clear: '解除', note: '写真の色を使っている間は、時間帯による色の変化は止まります。' },
-      split: { label: 'ふたつ目の空', hint: '同じ日 · 別の場所' },
+      split: { label: 'ふたつ目の空', hint: '同じ日 · 別の場所', sky1: '空 1', sky2: '空 2' },
       stage: {
         loading: '空をひらいています…',
         archive: 'アーカイブプレート · 1974. 03. 21 ソウル',
         two: '同じ日、二つの空',
-        fromPhoto: 'FROM PHOTO · 写真から抽出'
+        fromPhoto: 'FROM PHOTO · 写真から抽出',
+        dataNote: '気象記録（ERA5・Open-Meteo）から再構成した空のイメージ'
       },
-      sound: { on: 'オン', unsupported: '音が出ません', sea: '波', rain: '雨音', wind: '風', night: '夜' },
-      save: { sub: '9:16 · 1080', subDuo: '二つの空 · 1080', done: '画像を保存しました。', fail: '画像を作れませんでした。少し後でもう一度お試しください。' },
+      sound: {
+        on: 'オン', unsupported: '音が出ません', sea: '波', rain: '雨音', wind: '風', night: '夜',
+        onToast: 'あの日の空のサウンド オン', offToast: 'あの日の空のサウンド オフ'
+      },
+      save: { sub: '9:16 · 1080', subDuo: '二つの空 · 1080', subFeed: '4:5 · 1080', subFeedDuo: '二つの空 · 4:5 1080', done: '画像を保存しました。', fail: '画像を作れませんでした。少し後でもう一度お試しください。' },
       share: {
         title: 'この空を共有', kicker: 'X / Instagram 用',
         tpl: '{date} {hour}、{city}の空 — {weather}。{high} / {low}。',
@@ -337,7 +354,8 @@
       prov: {
         tpl: '{src} · {hour} 観測 · 雲量 {cloud}% · 降水 {precip}mm',
         fcst: '{src} · {hour} 予報 · 雲量 {cloud}% · 降水 {precip}mm',
-        daily: '{src} · {hour} · 1日の記録 · 雲量 {cloud}% · 降水 {precip}mm'
+        daily: '{src} · {hour} · 1日の記録 · 雲量 {cloud}% · 降水 {precip}mm',
+        credit: '気象観測記録に基づく再構成 · ERA5 · OPEN-METEO'
       },
       sun: { rise: '日の出', set: '日の入', day: '昼の長さ', h: '時間', m: '分' },
       err: {
@@ -447,17 +465,20 @@
     return v;
   }
 
+  /** 브라우저 언어 → ko / ja / en. 지역·표기 변형(ko-KR · ko_KR · ja-JP)을 모두 받는다 */
   function detect() {
     var cands = [];
     try {
       if (navigator.languages && navigator.languages.length) cands = cands.concat(navigator.languages);
       if (navigator.language) cands.push(navigator.language);
+      if (navigator.userLanguage) cands.push(navigator.userLanguage);
     } catch (e) { /* noop */ }
     for (var i = 0; i < cands.length; i++) {
-      var tag = String(cands[i] || '').toLowerCase();
-      if (tag.indexOf('ko') === 0) return 'ko';
-      if (tag.indexOf('ja') === 0) return 'ja';
-      if (tag.indexOf('en') === 0) return 'en';
+      var tag = String(cands[i] || '').toLowerCase().replace(/_/g, '-');
+      var primary = tag.split('-')[0];
+      if (primary === 'ko') return 'ko';
+      if (primary === 'ja') return 'ja';
+      if (primary === 'en') return 'en';
     }
     return 'en';
   }

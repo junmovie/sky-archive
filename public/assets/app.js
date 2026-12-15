@@ -39,11 +39,19 @@
     name: 'Seoul', slot: 'sunset'
   };
 
+  /* 저장 비율 — 9:16(스토리·배경) / 4:5(인스타 피드). 높이만 다르고 폭은 1080 그대로다 */
+  var RATIOS = {
+    story: { w: 1080, h: 1920, label: 'save.sub' },
+    feed: { w: 1080, h: 1350, label: 'save.subFeed' }
+  };
+
   var state = {
     lang: 'en',
     mode: 'one',
-    date: HERO.date,
+    date: TODAY,
     tone: 'natural',
+    ratio: 'story',
+    edit: 'A',
     A: { city: null, hour: null, slot: null, note: '' },
     B: { city: null, hour: null, slot: null, note: '' },
     skyA: null,
@@ -66,6 +74,7 @@
   function t(key, vars) { return I18.t(state.lang, key, vars); }
   function logErr(e) { if (window.console && console.warn) console.warn('[sky]', e); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function ratioSpec() { return RATIOS[state.ratio] || RATIOS.story; }
 
   function hhmm(h) {
     var m = Math.round(((h % 24) + 24) % 24 * 60) % 1440;
@@ -267,6 +276,7 @@
     out.source_label = t('source.' + (sky.source === 'archive' ? 'archive' : 'forecast'));
     out.provenance = provenanceText(sky, hour, out);
     out.watermark = watermarkText();
+    out.credit = t('prov.credit');
     out.city = cityLabel(st.city) || sky.city || '';
     out.country = countryLabel(st.city) || sky.country || '';
     out.date_label = dateLabel(sky.date);
@@ -308,23 +318,25 @@
     }
     // 초안(드래그 중)은 절반 해상도, 떼면 최소 2배 슈퍼샘플링으로(PC dpr=1 에서도 2분할 글씨가 또렷하게)
     var dpr = full ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5) : 0.6;
+    var spec = ratioSpec();
     var cssW = Math.round(cvs.clientWidth || 0);
     var cssH = Math.round(cvs.clientHeight || 0);
-    if (!cssW || !cssH) { cssW = 360; cssH = 640; }   // 아직 화면에 없거나 숨김
+    if (!cssW || !cssH) { cssW = 360; cssH = Math.round(360 * spec.h / spec.w); }   // 아직 화면에 없거나 숨김
     var W = Math.max(1, Math.round(cssW * dpr));
     var H = Math.max(1, Math.round(cssH * dpr));
     if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
     var ctx = cvs.getContext('2d');
-    // 이 시점부터 render.js 는 논리 좌표 1080×1920 으로 그린다
-    ctx.setTransform(W / 1080, 0, 0, H / 1920, 0, 0);
+    // 이 시점부터 render.js 는 논리 좌표 1080×(1920|1350) 으로 그린다
+    ctx.setTransform(W / 1080, 0, 0, H / spec.h, 0, 0);
     if (SR.prepareCtx) SR.prepareCtx(ctx);
     var st = which === 'A' ? state.A : state.B;
     var opts = {
       note: st.note, watermark: true, tone: state.tone, draft: !full,
+      layout: state.ratio === 'feed' ? 'feed' : 'story',
       L: specLabels()
     };
     if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
-    SR.drawStory(ctx, 1080, 1920, sky, opts);
+    SR.drawStory(ctx, 1080, spec.h, sky, opts);
     preloadSkyImage(which);
     if (which === 'A' && full) scheduleExportBuild();
   }
@@ -678,6 +690,8 @@
     var input = $(which === 'A' ? 'cityA' : 'cityB');
     if (input) input.value = cityLabel(st.city);
     markChips(which);
+    updateChipFade();
+    updateSplitSwitch();
     markSlots(which);
     updateBar(which);
     renderPlate(which, 1);
@@ -701,8 +715,11 @@
     var parts = [];
     parts.push('<span><i style="background:' + a.palette[2] + '"></i>' + a.city + ' ' + fmtTemp(a.temp_max) + '</span>');
     parts.push('<span><i style="background:' + b.palette[2] + '"></i>' + b.city + ' ' + fmtTemp(b.temp_max) + '</span>');
-    parts.push('<span>' + t('diff.cloud') + ' ' + Math.round(a.cloud) + '% / ' + Math.round(b.cloud) + '%</span>');
-    parts.push('<span>' + t('diff.precip') + ' ' + fmtNum(a.precip, 1) + ' / ' + fmtNum(b.precip, 1) + ' mm</span>');
+    // 어느 숫자가 어느 도시 것인지 한눈에 — 도시 이름을 값 앞에 붙인다
+    parts.push('<span>' + a.city + ' ' + t('diff.cloud') + ' ' + Math.round(a.cloud) + '% · ' +
+      b.city + ' ' + t('diff.cloud') + ' ' + Math.round(b.cloud) + '%</span>');
+    parts.push('<span>' + a.city + ' ' + fmtNum(a.precip, 1) + ' · ' +
+      b.city + ' ' + fmtNum(b.precip, 1) + ' mm</span>');
     box.innerHTML = parts.join('');
     box.hidden = false;
   }
@@ -726,11 +743,13 @@
     $('modeTwo').setAttribute('aria-pressed', one ? 'false' : 'true');
     $('figB').hidden = one;
     $('blockB').hidden = one;
+    if ($('noteBField')) $('noteBField').hidden = one;
     $('plates').className = 'plates' + (one ? '' : ' two');
     syncModeClass();
-    $('saveSub').textContent = one ? t('save.sub') : t('save.subDuo');
+    updateSaveSub();
     $('stageNote').textContent = stageNoteText();
     updateDiff();
+    updateSplitSwitch();
     if (!one) {
       if (!state.B.city) state.B.city = state.A.city;
       if (!state.skyB && state.B.city) { setBusy('B', true); loadSky('B'); }
@@ -776,8 +795,6 @@
     if (!isMobile()) return;
     var box = $('moreBox');
     if (box) box.open = (id === 'time' || id === 'style');
-    var bMore = document.querySelector('#blockB .more');
-    if (bMore) bMore.open = (id === 'time');
   }
 
   /* -------------------------------------------------------------- 언어 */
@@ -805,7 +822,9 @@
     var a = $('cityA'), b = $('cityB');
     if (a) a.value = state.A.city ? cityLabel(state.A.city) : '';
     if (b) b.value = state.B.city ? cityLabel(state.B.city) : '';
-    $('saveSub').textContent = state.mode === 'one' ? t('save.sub') : t('save.subDuo');
+    updateSaveSub();
+    updateSplitSwitch();
+    updateChipFade();
     $('stageNote').textContent = stageNoteText();
     if (state.A.note === '' && $('noteA')) $('noteA').value = '';
     updateBar('A');
@@ -970,15 +989,17 @@
     soundPaint(state.sound ? t('sound.' + (SOUND_KEY[type] || 'sea')) : t('tool.soundOff'), state.sound);
   }
 
-  /** 스피커 버튼의 모양·설명글 — 켜져 있으면 파동, 꺼져 있으면 사선 */
+  /** 하늘 소리 버튼의 모양·설명글 — 켜져 있으면 파동, 꺼져 있으면 사선 */
   function soundPaint(sub, on) {
     var btn = $('soundBtn');
     if (!btn) return;
-    btn.className = 'sound-chip' + (on ? ' is-on' : '');
+    btn.className = 'tool tool-sound' + (on ? ' is-on' : '');
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     var label = t('tool.sound') + ' · ' + sub;
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
+    var st = $('soundState');
+    if (st) st.textContent = sub;
   }
 
   function toggleSound() {
@@ -986,6 +1007,7 @@
     state.sound = !state.sound;
     if (!state.sound) Sound.off();
     updateSoundState();
+    toast(state.sound ? t('sound.onToast') : t('sound.offToast'));
   }
 
   /* ------------------------------------------------------------ 내보내기 */
@@ -994,18 +1016,23 @@
     var a = resolvedSky('A');
     if (!a) return null;
     var s = q || 1;
+    var spec = ratioSpec();
     var c = document.createElement('canvas');
-    c.width = Math.round(1080 * s);
-    c.height = Math.round(1920 * s);
+    c.width = Math.round(spec.w * s);
+    c.height = Math.round(spec.h * s);
     var ctx = c.getContext('2d');
     var L = specLabels();
+    if (SR.prepareCtx) SR.prepareCtx(ctx);
     if (state.mode === 'two' && state.skyB) {
       var b = resolvedSky('B');
       SR.drawDuo(ctx, c.width, c.height, a, b,
-        { note: state.A.note, tone: state.tone },
+        { note: state.A.note, tone: state.tone, layout: state.ratio === 'feed' ? 'feed' : 'story' },
         { note: state.B.note, tone: state.tone }, L);
     } else {
-      var opts = { note: state.A.note, watermark: true, tone: state.tone, L: L };
+      var opts = {
+        note: state.A.note, watermark: true, tone: state.tone,
+        layout: state.ratio === 'feed' ? 'feed' : 'story', L: L
+      };
       if (state.photo) opts.tag = t('stage.fromPhoto');
       SR.drawStory(ctx, c.width, c.height, a, opts);
     }
@@ -1207,6 +1234,102 @@
     document.body.style.overflow = '';
   }
 
+  /* ------------------------------------------- 저장 비율 (9:16 · 4:5) */
+
+  function updateSaveSub() {
+    var el = $('saveSub');
+    if (!el) return;
+    var two = state.mode === 'two';
+    var key = state.ratio === 'feed'
+      ? (two ? 'save.subFeedDuo' : 'save.subFeed')
+      : (two ? 'save.subDuo' : 'save.sub');
+    el.textContent = t(key);
+  }
+
+  /** 9:16 스토리 · 4:5 인스타 피드 — 미리보기·저장이 같은 비율을 쓴다 */
+  function setRatio(id) {
+    if (!RATIOS[id]) id = 'story';
+    state.ratio = id;
+    if (document.body) document.body.setAttribute('data-ratio', id);
+    var segs = document.querySelectorAll('.ratio-seg');
+    for (var i = 0; i < segs.length; i++) {
+      var on = segs[i].getAttribute('data-ratio') === id;
+      segs[i].className = 'ratio-seg' + (on ? ' is-on' : '');
+      segs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    updateSaveSub();
+    store('sa.ratio', id);
+    renderAll(1);
+  }
+
+  /* ------------------------------------------- 포스터 전체화면 확대 */
+
+  function openLightbox() {
+    var box = $('lightbox'), cvs = $('lightboxCanvas');
+    if (!box || !cvs || !state.skyA) return;
+    var src = exportCanvas(1);
+    if (!src) return;
+    var pad = 28;
+    var maxW = Math.max(200, window.innerWidth - pad);
+    var maxH = Math.max(200, window.innerHeight - pad);
+    var ar = src.width / src.height;
+    var cssW = Math.min(maxW, maxH * ar);
+    var cssH = cssW / ar;
+    var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+    cvs.width = Math.max(1, Math.round(cssW * dpr));
+    cvs.height = Math.max(1, Math.round(cssH * dpr));
+    cvs.style.width = Math.round(cssW) + 'px';
+    cvs.style.height = Math.round(cssH) + 'px';
+    var ctx = cvs.getContext('2d');
+    ctx.clearRect(0, 0, cvs.width, cvs.height);
+    try { ctx.drawImage(src, 0, 0, cvs.width, cvs.height); } catch (e) { logErr(e); return; }
+    box.hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    var box = $('lightbox');
+    if (!box) return;
+    box.hidden = true;
+    if ($('shareSheet') && !$('shareSheet').hidden) return;
+    document.body.style.overflow = '';
+  }
+
+  /* ------------------------------------------- 우리의 하늘 2 — 편집 전환 */
+
+  function setSkyEdit(which) {
+    state.edit = which === 'B' ? 'B' : 'A';
+    var panel = document.querySelector('section.panel');
+    if (panel) panel.setAttribute('data-edit', state.edit);
+    [['A', 'editA'], ['B', 'editB']].forEach(function (pair) {
+      var el = $(pair[1]);
+      if (!el) return;
+      var on = pair[0] === state.edit;
+      el.className = 'ss-btn' + (on ? ' is-on' : '');
+      el.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+
+  function updateSplitSwitch() {
+    var sw = $('splitSwitch');
+    if (!sw) return;
+    sw.hidden = state.mode !== 'two';
+    var ca = $('ssCityA'), cb = $('ssCityB');
+    if (ca) ca.textContent = state.A.city ? cityLabel(state.A.city) : '';
+    if (cb) cb.textContent = state.B.city ? cityLabel(state.B.city) : '';
+  }
+
+  /* ------------------------------------------- 도시 칩 가로 스크롤 페이드 */
+
+  function updateChipFade() {
+    ['chipsA', 'chipsB'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      var room = el.scrollWidth - el.clientWidth - Math.round(el.scrollLeft);
+      if (room <= 2) el.classList.add('is-end'); else el.classList.remove('is-end');
+    });
+  }
+
   /* --------------------------------------------------- 사진 색 추출 */
 
   function lumaOf(c) { return (c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114); }
@@ -1333,9 +1456,9 @@
     return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
   }
 
+  /** 빠른 날짜 칩 — '오늘' 은 날짜칸 옆 버튼 하나만 남기고 칩에서는 뺀다 */
   function quickDefs() {
     return [
-      { key: 'quick.today', offset: 0 },
       { key: 'quick.yday', offset: -1 },
       { key: 'quick.year', years: 1 },
       { key: 'quick.decade', years: 10 }
@@ -1400,10 +1523,9 @@
     return null;
   }
 
+  /** 마지막으로 보던 도시·톤·모드는 되살리지만, 날짜는 언제나 오늘로 시작한다 */
   function restoreSaved() {
-    var savedDate = load('sa.date');
     var savedA = load('sa.a');
-    if (savedDate && /^\d{4}-\d{2}-\d{2}$/.test(savedDate)) state.date = savedDate;
     if (savedA && savedA.city && savedA.city.lat != null) {
       state.A = {
         city: savedA.city.chip ? { chip: matchChip(savedA.city.lat, savedA.city.lon) || null, name: savedA.city.name, country: savedA.city.country, lat: savedA.city.lat, lon: savedA.city.lon, tz: savedA.city.tz } : savedA.city,
@@ -1440,10 +1562,16 @@
   }
 
   function boot() {
-    // 언어
+    // 언어 — 주소(l=) > 저장값 > 브라우저 언어
     var saved = null;
     try { saved = localStorage.getItem(LANG_KEY); } catch (e) { /* noop */ }
-    var lang = saved || I18.detect();
+    var urlLang = null;
+    try {
+      var ql = new URLSearchParams(location.search || '').get('l');
+      ql = ql ? String(ql).toLowerCase().slice(0, 2) : null;
+      if (ql && I18.LANGS.indexOf(ql) >= 0) urlLang = ql;
+    } catch (e) { /* noop */ }
+    var lang = urlLang || saved || I18.detect();
     if (I18.LANGS.indexOf(lang) < 0) lang = 'en';
     state.lang = lang;
     document.documentElement.lang = lang;
@@ -1472,12 +1600,13 @@
       if (st && (SR.TONES || []).indexOf(st) >= 0) state.tone = st;
       var sm = load('sa.mode');
       if (sm === 'two') state.mode = 'two';
+      var sr = load('sa.ratio');
+      if (sr === 'feed' || sr === 'story') state.ratio = sr;
     }
 
     if (!state.A.city) {
-      // 기본 도시는 언제나 전 세계 대표 도시 — 첫 화면(1974-03-21 서울)과 같은 서울로 맞춘다
-      var dflt = lang === 'ko' ? 'seoul' : lang === 'ja' ? 'tokyo' : lang === 'en' ? 'newyork' : 'seoul';
-      if (!restored) dflt = 'seoul';
+      // 기본 도시는 고른 언어를 따른다 — ko 서울 · ja 도쿄 · 그 외 New York
+      var dflt = lang === 'ko' ? 'seoul' : lang === 'ja' ? 'tokyo' : 'newyork';
       var chip = CHIPS.filter(function (c) { return c.id === dflt; })[0] || CHIPS[0];
       state.A.city = chipToCity(chip);
     }
@@ -1499,6 +1628,8 @@
     $('dateA').max = TODAY;
     $('dateA').value = state.date;
     $('formHint').textContent = '1940 — ' + TODAY;
+    setSkyEdit('A');
+    setRatio(state.ratio);
     if ($('noteA')) $('noteA').value = state.A.note || '';
     if ($('noteB')) $('noteB').value = state.B.note || '';
 
@@ -1539,7 +1670,15 @@
       });
     }
 
+    /** hero.json 은 1974-03-21 서울 노을 한 장 — 지금 보려는 하늘과 같을 때만 먼저 칠한다 */
+    function heroMatches() {
+      var c = state.A.city;
+      return state.date === HERO.date && !!c &&
+        Math.abs(c.lat - HERO.lat) < 0.05 && Math.abs(c.lon - HERO.lon) < 0.05;
+    }
+
     function paintHero(draft) {
+      if (!heroMatches()) return Promise.resolve(false);
       return fetch('/assets/hero.json', { cache: 'force-cache' })
         .then(function (r) { return r.json(); })
         .then(function (j) {
@@ -1596,11 +1735,35 @@
     $('modeOne').addEventListener('click', function () { setMode('one'); });
     $('modeTwo').addEventListener('click', function () { setMode('two'); });
     $('soundBtn').addEventListener('click', toggleSound);
+    $('editA').addEventListener('click', function () { setSkyEdit('A'); });
+    $('editB').addEventListener('click', function () { setSkyEdit('B'); });
+    var ratioBtns = document.querySelectorAll('.ratio-seg');
+    for (var ri = 0; ri < ratioBtns.length; ri++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { setRatio(btn.getAttribute('data-ratio')); });
+      })(ratioBtns[ri]);
+    }
+    ['plateA', 'plateB'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('click', openLightbox);
+    });
+    $('lightboxClose').addEventListener('click', closeLightbox);
+    $('lightbox').addEventListener('click', function (e) {
+      if (e.target && e.target.getAttribute('data-close')) closeLightbox();
+    });
+    ['chipsA', 'chipsB'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.addEventListener('scroll', updateChipFade, { passive: true });
+    });
     $('btnSave').addEventListener('click', saveImage);
     $('btnShare').addEventListener('click', openShare);
     $('shareClose').addEventListener('click', closeSheets);
     $('shareSheet').addEventListener('click', function (e) { if (e.target && e.target.getAttribute('data-close')) closeSheets(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheets(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      closeSheets();
+      closeLightbox();
+    });
     $('shareCopy').addEventListener('click', function () {
       copyText($('shareCaption').textContent);
       toast(t('share.copied'));

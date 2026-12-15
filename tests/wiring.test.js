@@ -175,8 +175,16 @@ test('PC에서 포스터 글씨가 뭉개지지 않게 스무딩·최소 글자 
   // 하단 작은 모노 글씨가 다시 작아지지 않게 (1080px 기준 크기·굵기 500)
   assert.ok(render.indexOf('var provSize = 20 * u') >= 0, '출처 글씨가 너무 작다');
   assert.ok(render.indexOf('var wmSize = 19 * u') >= 0, '워터마크 글씨가 너무 작다');
-  assert.ok(/F\.mono,\s*(18|23)\s*\*\s*u,\s*500/.test(render), '스펙 라벨 굵기가 부족하다');
-  assert.ok(/F\.mono,\s*(30|35)\s*\*\s*u,\s*500/.test(render), '스펙 수치 크기가 부족하다');
+  // 정보 박스 라벨 23u→29u, 수치 35u→44u (25~30% 확대)
+  assert.ok(render.indexOf('var labSize = 29 * u') >= 0, '스펙 라벨이 29u 로 커지지 않았다');
+  assert.ok(render.indexOf('var valSize = 44 * u') >= 0, '스펙 수치가 44u 로 커지지 않았다');
+  // 핵심 3항목(기온 · 운량/강수 · 일출/일몰)만 남긴다
+  const specBox = render.slice(render.indexOf('var spec = ['), render.indexOf('var colW ='));
+  assert.strictEqual((specBox.match(/^\s*\[/gm) || []).length, 3, '정보 항목이 3개가 아니다');
+  // 출처 문구 — 기상 관측 기록 기반 재구성
+  assert.ok(render.indexOf('sky.credit') >= 0, '출처 문구(sky.credit)를 찍지 않는다');
+  assert.strictEqual(I18.get('en', 'prov.credit'), 'Reconstructed from ERA5 Weather Archive · OPEN-METEO');
+  assert.ok(I18.get('ko', 'prov.credit').indexOf('ERA5') >= 0);
 });
 
 test('화면 캔버스는 표시 크기×DPR 로 그리고, 저장은 1080×1920 오프스크린으로 한다', () => {
@@ -249,17 +257,18 @@ test('첫 화면은 날짜·도시·시간대 3개만 보이고, 꾸미기는 �
   assert.strictEqual(/\sopen[\s>]/.test(openTag), false, '서랍이 기본으로 펼쳐져 있다');
   assert.ok(html.indexOf('class="more-sum"') > 0, '서랍 손잡이(summary)가 없다');
 
-  // 고급·꾸미기 4종은 서랍 안으로
-  ['id="hourA"', 'id="tones"', 'id="photoPick"', 'id="noteA"', 'id="noteChipsA"'].forEach((k) => {
+  // 고급·꾸미기(톤·사진·문구)는 서랍 안으로
+  ['id="tones"', 'id="photoPick"', 'id="noteA"', 'id="noteChipsA"'].forEach((k) => {
     assert.ok(drawer.indexOf(k) > 0, k + ' 가 서랍 밖에 있다');
   });
-  // 핵심 3개는 서랍 밖(위)
-  ['id="dateA"', 'id="cityA"', 'id="slotA"'].forEach((k) => {
+  // 핵심 4개(날짜·도시·시간대·시간 미세 조절)는 서랍 밖(위)
+  ['id="dateA"', 'id="cityA"', 'id="slotA"', 'id="hourA"'].forEach((k) => {
     assert.ok(html.indexOf(k) > 0 && html.indexOf(k) < moreAt, k + ' 가 서랍 안에 들어갔다');
   });
-  // 시간대 4버튼 줄에는 슬라이더가 남지 않는다
+  // 첫 하늘의 슬라이더는 시간대 영역(4버튼) 안에 바로 붙는다
   const slotRow = html.slice(html.indexOf('id="slotA"'), html.indexOf('id="blockB"'));
-  assert.strictEqual(slotRow.indexOf('id="hourA"'), -1, '4버튼 옆에 24시간 슬라이더가 남아 있다');
+  assert.ok(slotRow.indexOf('id="hourA"') > 0, '시간대 영역에 슬라이더가 없다');
+  assert.ok(slotRow.indexOf('id="skybarA"') > 0, '시간대 영역에 하루 바가 없다');
 });
 
 test('주소에 톤(t=)·문구(note)가 실려 오면 꾸미기 서랍을 펼친다', () => {
@@ -273,13 +282,13 @@ test('2분할의 두 번째 하늘은 도시 검색·칩을 서랍 밖에 그대
   const bEnd = html.indexOf('id="moreBox"');
   assert.ok(bStart > 0 && bEnd > bStart, 'blockB 위치가 어긋났다');
   const b = html.slice(bStart, bEnd);
-  ['id="cityB"', 'id="listB"', 'id="chipsB"', 'id="slotB"'].forEach((k) => {
+  ['id="cityB"', 'id="listB"', 'id="chipsB"', 'id="slotB"', 'id="hourB"'].forEach((k) => {
     assert.ok(b.indexOf(k) > 0, k + ' 가 두 번째 하늘 블록에 없다');
   });
-  assert.ok(/id="blockB"\s+hidden/.test(html), 'blockB 가 기본부터 노출돼 있다');
+  assert.ok(/id="blockB"[^>]*hidden/.test(html), 'blockB 가 기본부터 노출돼 있다');
 });
 
-test('포스터 아래 버튼은 저장·공유 2개이고, 환경음은 포스터 모서리 스피커 버튼이다', () => {
+test('포스터 아래 액션 줄은 저장·공유·하늘 소리 3개이고, 소리 버튼은 포스터 밖에 있다', () => {
   const toolsStart = html.indexOf('<section class="tools"');
   const tools = html.slice(toolsStart, html.indexOf('</section>', toolsStart));
   const btnIds = [];
@@ -289,22 +298,26 @@ test('포스터 아래 버튼은 저장·공유 2개이고, 환경음은 포스�
   assert.match(css, /\.tools\{[^}]*grid-template-columns:1fr 1fr/, '도구가 2열이 아니다');
   assert.ok(css.indexOf('.tool.is-primary') >= 0, '강조 버튼 스타일이 없다');
 
-  // 환경음 — 포스터(figA) 우측 상단의 작은 스피커 버튼 (id 는 soundBtn)
-  const figAt = html.indexOf('id="figA"');
+  // 하늘 소리 — 포스터 밖 액션 줄(그리드/플렉스)에 나란히. 캔버스 위에 겹치지 않는다
+  const figStart = html.indexOf('id="figA"');
+  const figEnd = html.indexOf('<section class="tools"');
+  const figA = html.slice(figStart, figEnd);
   const soundAt = html.indexOf('id="soundBtn"');
-  assert.ok(html.indexOf('id="stage"') > 0 && figAt > html.indexOf('id="stage"'), 'figA 가 무대 안에 없다');
-  assert.ok(soundAt > figAt && soundAt < html.indexOf('id="plateA"'), '스피커 버튼이 포스터 위 모서리에 없다');
+  assert.ok(soundAt > toolsStart, '하늘 소리 버튼이 액션 줄에 없다');
+  assert.strictEqual(figA.indexOf('soundBtn'), -1, '스피커 버튼이 아직 포스터(figA) 안에 있다');
+  assert.strictEqual(css.indexOf('.sound-chip'), -1, '예전 .sound-chip 스타일이 남아 있다');
+  assert.match(css, /\.tool-sound\.is-on \.s-on\{display:block\}/, '소리 켜짐 아이콘 전환이 없다');
   assert.strictEqual(html.indexOf('btnSound'), -1, '예전 환경음 버튼(btnSound)이 남아 있다');
   assert.strictEqual(app.indexOf('btnSound'), -1, 'app.js 가 예전 환경음 버튼을 찾고 있다');
-  assert.ok(app.indexOf("$('soundBtn')") > 0, 'app.js 가 스피커 버튼을 잡지 않는다');
-  assert.match(css, /\.sound-chip\{[^}]*position:absolute/, '스피커 버튼이 모서리에 앉지 않는다');
-  assert.match(css, /\.plate\{[^}]*position:relative/, '포스터가 기준 위치가 아니다');
+  assert.ok(app.indexOf("$('soundBtn')") > 0, 'app.js 가 소리 버튼을 잡지 않는다');
+  assert.ok(app.indexOf("sound.onToast") > 0 && app.indexOf("sound.offToast") > 0, '켜짐/꺼짐 토스트가 없다');
+  assert.ok(html.indexOf('id="soundState"') > 0, '소리 상태 라벨이 없다');
 });
 
 test('상단 부제는 감성 한 줄이고, 꾸미기 서랍 문구가 세 언어에 있다', () => {
-  assert.strictEqual(I18.get('ko', 'brand.tagline'), '기억하고 싶은 날짜와 장소를 고르면 그날의 하늘을 그려 드려요');
-  assert.strictEqual(I18.get('en', 'brand.tagline'), 'Pick a date and place you remember, and we’ll reconstruct its sky.');
-  assert.strictEqual(I18.get('ja', 'brand.tagline'), '記憶に残る日付と場所を選ぶだけで、あの日の空を描きます');
+  assert.strictEqual(I18.get('ko', 'brand.tagline'), '그날, 그곳의 하늘을 기상 기록으로 다시 그려드려요');
+  assert.ok(I18.get('en', 'brand.tagline').indexOf('weather records') > 0);
+  assert.ok(I18.get('ja', 'brand.tagline').indexOf('気象記録') > 0);
   assert.strictEqual(I18.get('ko', 'meta.desc'), I18.get('ko', 'brand.tagline'), 'meta.desc 와 부제가 어긋난다');
   assert.ok(html.indexOf('data-i18n="brand.tagline"') > 0, '헤더 부제가 화면에 없다');
   I18.LANGS.forEach((lang) => {
@@ -342,7 +355,7 @@ test('모바일 레이아웃은 768px 이하 100dvh 2단 고정이고 PC(900px~)
   assert.match(mobile, /#form\{[^}]*overflow-y:auto/, '시트 안쪽 스크롤이 없다');
 
   // 상단 프리뷰: 1분할 56dvh, 2분할 92vw 두 칸
-  assert.match(mobile, /--plate-h:min\((48|50|52|54|56)dvh/, '1분할 포스터 높이가 48~56dvh 가 아니다');
+  assert.match(mobile, /--plate-h:min\((44|46|48|50|52|54|56)dvh/, '1분할 포스터 높이가 44~56dvh 가 아니다');
   assert.match(mobile, /\.stage-note\{display:none\}/, '모바일에서 프리뷰 높이를 잡아먹는 설명줄이 남아 있다');
   assert.match(mobile, /\.plates\.two\{[^}]*width:92vw/, '2분할이 92vw 폭이 아니다');
   // 저장·공유는 포스터 아래 얇은 한 줄 (클래스는 .tool)
@@ -350,7 +363,8 @@ test('모바일 레이아웃은 768px 이하 100dvh 2단 고정이고 PC(900px~)
   assert.match(mobile, /\.tool\{[^}]*min-height:34px/, '도구 버튼이 컴팩트하지 않다');
   // 하단 시트 모양
   assert.match(mobile, /\.panel\{[^}]*border-radius:14px 14px 0 0/, '시트 모서리가 둥글지 않다');
-  assert.match(mobile, /\.panel\{[^}]*overflow:hidden/, '시트가 안쪽 스크롤을 가둔다');
+  assert.match(mobile, /\.panel\{[^}]*overflow-y:auto/, '시트가 세로 스크롤되지 않는다');
+  assert.match(mobile, /\.panel\{[^}]*overscroll-behavior:contain/, '시트 스크롤이 바깥으로 새어 나간다');
   assert.ok(css.indexOf('.m-tabs{display:none}') >= 0, 'PC 에서 탭이 숨겨지지 않는다');
 });
 
@@ -360,11 +374,13 @@ test('모바일 탭은 DOM 을 옮기지 않고 data-mtab 으로 항목만 골�
   assert.deepStrictEqual(Object.keys(tags).sort(), ['place', 'style', 'time']);
   assert.ok(tags.place >= 3 && tags.time >= 3 && tags.style >= 3, 'data-mtab 항목이 모자란다');
   assert.match(css, /\.panel\[data-mtab="time"\] \[data-mtab="time"\]/);
-  // 시간 슬라이더·톤·문구는 여전히 서랍(#moreBox) 안에 있다 — PC 서랍 구조 유지
+  // 톤·사진·문구는 서랍(#moreBox) 안, 시간 슬라이더는 시간대 영역에 바로 있다
   const moreAt = html.indexOf('id="moreBox"');
-  ['id="hourA"', 'id="tones"', 'id="photoPick"', 'id="noteA"'].forEach((k) => {
+  ['id="tones"', 'id="photoPick"', 'id="noteA"'].forEach((k) => {
     assert.ok(html.slice(moreAt, html.indexOf('</form>')).indexOf(k) > 0, k + ' 가 서랍 밖으로 나갔다');
   });
+  assert.ok(html.indexOf('id="hourA"') < moreAt, '시간 슬라이더가 다시 서랍 안으로 들어갔다');
+  assert.ok(html.indexOf('id="hourB"') < moreAt, '두 번째 하늘 슬라이더가 서랍 안에 있다');
 });
 
 /* ── 톤 4종: 순수 캔버스 블렌딩 ── */
@@ -487,4 +503,103 @@ test('미니앱 빌드는 사진 경로를 상대 경로로 바꾸고 skies 폴�
   assert.ok(build.indexOf("var SKY_BASE = 'skies/'") > 0, '미니앱 상대 경로 치환이 없다');
   assert.ok(build.indexOf('skies_dst') > 0, 'skies 폴더 복사가 없다');
   assert.strictEqual(html.indexOf('/assets/skies/'), -1, 'index.html 에 사진 경로가 박혀 있다');
+});
+
+/* ── 2026-12-15 리뷰 1순위: 기본값·언어·모바일·비율·확대 ── */
+
+test('첫 진입은 오늘 날짜로 시작하고, 빠른 날짜 칩에는 오늘이 없다', () => {
+  // 상태 기본값이 TODAY — 1974-03-21 은 hero.json(1974-03-21 서울)에만 남는다
+  assert.match(app, /var state = \{[\s\S]{0,160}date: TODAY,/, '기본 날짜가 TODAY 가 아니다');
+  assert.ok(app.indexOf("date: '1974-03-21'") > 0, 'hero 기준값이 사라졌다');
+  const heroAt = app.indexOf("date: '1974-03-21'");
+  const stateAt = app.indexOf('var state = {');
+  assert.ok(heroAt < stateAt, '상태 기본값에 1974-03-21 이 남아 있다');
+
+  // 날짜칸 옆 오늘 버튼은 남기고, 칩 목록에서는 뺀다
+  assert.ok(html.indexOf('id="btnToday"') > 0, '오늘 버튼이 없다');
+  const qd = app.slice(app.indexOf('function quickDefs'), app.indexOf('function buildQuickDates'));
+  assert.strictEqual(qd.indexOf('quick.today'), -1, '빠른 칩에 오늘이 남아 있다');
+  ['yday', 'year', 'decade'].forEach((k) => {
+    assert.ok(qd.indexOf('quick.' + k) > 0, 'quick.' + k + ' 가 빠졌다');
+  });
+});
+
+test('언어 감지·기억: 저장값 → 브라우저 언어, 기본 도시는 언어를 따른다', () => {
+  assert.ok(app.indexOf("localStorage.getItem(LANG_KEY)") > 0, '저장된 언어를 읽지 않는다');
+  const detect = app.indexOf('urlLang || saved || I18.detect()');
+  assert.ok(detect > 0, '언어 우선순위(주소 → 저장값 → 브라우저)가 없다');
+  assert.match(app, /lang === 'ko' \? 'seoul' : lang === 'ja' \? 'tokyo' : 'newyork'/, '기본 도시가 언어를 따르지 않는다');
+  assert.ok(app.indexOf("if (!restored) dflt = 'seoul'") < 0, '영어 사용자도 서울로 시작한다');
+  // 브라우저 언어는 지역 변형을 모두 받는다
+  assert.ok(I18.detect().length === 2);
+  assert.ok(html.indexOf("localStorage.getItem('sa.lang2')") > 0, '헤드 스크립트가 저장된 언어 키를 안 본다');
+});
+
+test('모바일에서도 상단 한 줄 소개가 보인다', () => {
+  const mobile = css.slice(css.indexOf('@media (max-width:768px)'), css.indexOf('@media (min-width:900px)'));
+  assert.strictEqual(/\.tagline\{display:none\}/.test(mobile), false, '모바일에서 소개를 숨긴다');
+  assert.match(mobile, /\.tagline\{display:block/, '모바일 소개가 보이지 않는다');
+  assert.ok(html.indexOf('data-i18n="brand.tagline"') > 0);
+});
+
+test('2분할 모바일에는 [하늘 1 | 하늘 2] 전환이 있고, 고른 하늘만 편집된다', () => {
+  assert.ok(html.indexOf('id="splitSwitch"') > 0, '하늘 전환 토글이 없다');
+  assert.ok(html.indexOf('id="editA"') > 0 && html.indexOf('id="editB"') > 0, '전환 버튼이 없다');
+  assert.match(html, /id="splitSwitch"[\s\S]{0,260}id="ssCityA"/, '도시명 자리가 없다');
+  assert.match(css, /\.panel\[data-edit="A"\] \[data-skyedit="B"\]\{display:none!important\}/, 'A 편집 때 B 를 숨기지 않는다');
+  assert.match(css, /\.panel\[data-edit="B"\] \[data-skyedit="A"\]\{display:none!important\}/, 'B 편집 때 A 를 숨기지 않는다');
+  assert.ok(app.indexOf('function setSkyEdit') > 0, '전환 처리기가 없다');
+  assert.ok(app.indexOf('function updateSplitSwitch') > 0, '도시명·표시 갱신이 없다');
+  // 드래그·스와이프 제스처는 넣지 않는다
+  assert.strictEqual(app.indexOf('touchstart'), -1, '스와이프 제스처가 들어갔다');
+});
+
+test('도시 칩 오른쪽 끝에 페이드가 있고, 끝까지 스크롤하면 사라진다', () => {
+  assert.match(css, /#chipsA,#chipsB\{[\s\S]{0,260}mask-image:linear-gradient\(to right/, '칩 페이드가 없다');
+  assert.ok(css.indexOf('#chipsA.is-end') > 0, '끝에서 페이드를 끄지 않는다');
+  assert.ok(app.indexOf('function updateChipFade') > 0);
+});
+
+test('저장 비율 9:16 / 4:5 — 미리보기와 저장이 같은 비율을 쓴다', () => {
+  assert.ok(html.indexOf('class="ratio-seg is-on" data-ratio="story"') > 0);
+  assert.ok(html.indexOf('data-ratio="feed"') > 0);
+  assert.match(app, /feed: \{ w: 1080, h: 1350/, '4:5 는 1080×1350 이어야 한다');
+  assert.ok(app.indexOf("layout: state.ratio === 'feed' ? 'feed' : 'story'") > 0, '피드 레이아웃을 넘기지 않는다');
+  assert.match(css, /body\[data-ratio="feed"\] \.plate-canvas\{aspect-ratio:4 \/ 5\}/, '미리보기 비율이 4:5 로 안 바뀐다');
+  // 피드 레이아웃은 정보 박스를 더 쓰고 위를 줄인다 (넘침 방지)
+  assert.ok(render.indexOf("var feed = opts.layout === 'feed';") > 0);
+  assert.ok(render.indexOf("feed ? 0.335 : 0.278") > 0, '피드 정보 박스 높이가 조정되지 않는다');
+  // 저장 파일 이름/문구
+  assert.strictEqual(typeof I18.get('ko', 'save.subFeed'), 'string');
+  assert.strictEqual(typeof I18.get('ko', 'ratio.feed'), 'string');
+});
+
+test('포스터를 탭하면 전체화면 확대(Lightbox)가 열리고 배경·✕·Esc 로 닫힌다', () => {
+  assert.ok(html.indexOf('id="lightbox"') > 0, '라이트박스가 없다');
+  assert.ok(html.indexOf('id="lightboxCanvas"') > 0, '확대 캔버스가 없다');
+  assert.ok(html.indexOf('id="lightboxClose"') > 0, '닫기 버튼이 없다');
+  assert.ok(app.indexOf('function openLightbox') > 0 && app.indexOf('function closeLightbox') > 0);
+  assert.match(app, /\['plateA', 'plateB'\]\.forEach[\s\S]{0,160}openLightbox/, '포스터 탭으로 열리지 않는다');
+  assert.match(app, /if \(e\.key !== 'Escape'\) return;[\s\S]{0,80}closeLightbox\(\)/, 'Esc 로 닫히지 않는다');
+  assert.ok(app.indexOf('drawImage(src') > 0, '확대할 이미지를 그리지 않는다');
+});
+
+test('포스터 아래 한 줄로 기상 기록 재구성을 알린다', () => {
+  assert.ok(html.indexOf('class="data-note"') > 0, '안내 한 줄이 없다');
+  assert.strictEqual(html.indexOf('data-i18n="stage.dataNote"') > 0, true);
+  assert.ok(I18.get('ko', 'stage.dataNote').indexOf('ERA5') >= 0);
+  assert.ok(I18.get('en', 'stage.dataNote').indexOf('ERA5') >= 0);
+});
+
+test('도시 검색 안내는 전 세계 도시·작은 동네까지 알려 준다', () => {
+  assert.strictEqual(I18.get('ko', 'placeholder.city'), '전 세계 모든 도시·작은 동네 검색 (예: 여수, 산토리니)');
+  assert.ok(I18.get('en', 'placeholder.city').indexOf('small town') > 0);
+  assert.ok(I18.get('ja', 'placeholder.city').indexOf('小さな町') > 0);
+});
+
+test('2분할 비교 칩은 도시 이름을 붙여 어느 값인지 보여 준다', () => {
+  assert.ok(app.indexOf("a.city + ' ' + t('diff.cloud')") > 0, '운량 칩에 도시명이 없다');
+  assert.ok(app.indexOf("b.city + ' ' + t('diff.cloud')") > 0, '두 번째 도시명이 없다');
+  // 예: 도쿄 운량 1% · 파리 7%
+  assert.ok(app.indexOf("' · '") > 0);
 });

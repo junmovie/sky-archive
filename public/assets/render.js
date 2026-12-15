@@ -1221,11 +1221,13 @@
     prepareCtx(ctx);
     var L = opts.L || {};
     var u = w / 1080;
-    var panelH = Math.round(h * 0.278);
+    var feed = opts.layout === 'feed';        // 4:5 인스타 피드 — 정보 박스를 조금 더 쓰고 하늘을 덜 쓴다
+    var panelH = Math.round(h * (feed ? 0.335 : 0.278));
     var skyH = h - panelH;
     var ink = '#F2EDE2';
     var dim = 'rgba(242,237,226,0.55)';
     var note = String(opts.note || '').trim();
+    var pad = 64 * u;
 
     paintSky(ctx, 0, 0, w, skyH, sky, { tone: opts.tone, draft: opts.draft, photo: opts.photo });
 
@@ -1237,16 +1239,16 @@
 
     ctx.fillStyle = 'rgba(255,255,255,0.88)';
     setFont(ctx, F.mono, 24 * u, 400);
-    fillSpaced(ctx, 'SKYARCHIVE', 64 * u, 92 * u, 5.5 * u, 'left');
+    fillSpaced(ctx, 'SKYARCHIVE', pad, 92 * u, 5.5 * u, 'left');
     ctx.fillStyle = 'rgba(255,255,255,0.34)';
-    ctx.fillRect(64 * u, 110 * u, 146 * u, 1.2 * u);
+    ctx.fillRect(pad, 110 * u, 146 * u, 1.2 * u);
     ctx.fillStyle = 'rgba(255,255,255,0.68)';
     setFont(ctx, F.mono, 22 * u, 400);
-    fillSpaced(ctx, sky.plate_no || '', w - 64 * u, 92 * u, 2 * u, 'right');
+    fillSpaced(ctx, sky.plate_no || '', w - pad, 92 * u, 2 * u, 'right');
     if (opts.tag) {
       ctx.fillStyle = 'rgba(255,255,255,0.68)';
       setFont(ctx, F.mono, 18 * u, 400);
-      fillSpaced(ctx, opts.tag, 64 * u, 138 * u, 2.4 * u, 'left');
+      fillSpaced(ctx, opts.tag, pad, 138 * u, 2.4 * u, 'left');
     }
 
     var quoteSize = 38 * u;
@@ -1285,49 +1287,63 @@
     ctx.fillStyle = panelBase;
     ctx.fillRect(0, skyH, w, panelH);
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(64 * u, skyH, w - 128 * u, 1 * u);
+    ctx.fillRect(pad, skyH, w - pad * 2, 1 * u);
 
-    var pad = 64 * u;
+    var dateY = skyH + Math.round(panelH * (feed ? 0.16 : 0.17));
     ctx.fillStyle = ink;
     setFont(ctx, F.mono, 42 * u, 500);
-    fillSpaced(ctx, sky.date_label || '', pad, skyH + 94 * u, 2.2 * u, 'left');
+    fillSpaced(ctx, sky.date_label || '', pad, dateY, 2.2 * u, 'left');
     ctx.fillStyle = dim;
     setFont(ctx, F.mono, 26 * u, 400);
-    fillSpaced(ctx, sky.date_full || '', w - pad, skyH + 94 * u, 1.0 * u, 'right');
+    fillSpaced(ctx, sky.date_full || '', w - pad, dateY, 1.0 * u, 'right');
 
+    var ruleY = dateY + 32 * u;
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(pad, skyH + 132 * u, w - pad * 2, 1 * u);
+    ctx.fillRect(pad, ruleY, w - pad * 2, 1 * u);
 
-    // 핵심 수치만 네 칸으로 — 기온 · 최고/최저 · 구름/강수 · 일출/일몰
+    /* 핵심 세 항목 — 기온 · 운량/강수 · 일출/일몰. 라벨·수치를 크게(23u→29u · 35u→44u)
+       키워 모바일 미리보기와 저장 이미지 모두에서 또렷하게 읽히게 한다. */
     var spec = [
-      [L.temp || 'THIS HOUR', fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max)],
-      [L.highlow || 'HIGH / LOW', fmtTemp(sky.temp_max) + ' / ' + fmtTemp(sky.temp_min)],
-      [L.cloudprecip || 'CLOUD / RAIN', (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%') + ' · ' + fmtNum(sky.precip, 1) + 'mm'],
-      [L.sun || 'SUNRISE / SUNSET', (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')]
+      [L.temp || 'THIS HOUR',
+        fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max),
+        (L.highlow || 'HIGH / LOW') + ' ' + fmtTemp(sky.temp_max) + ' / ' + fmtTemp(sky.temp_min)],
+      [L.cloudprecip || 'CLOUD / RAIN',
+        (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%') + ' · ' + fmtNum(sky.precip, 1) + 'mm'],
+      [L.sun || 'SUNRISE / SUNSET',
+        (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')]
     ];
-    var colW = (w - pad * 2) * 0.5;
-    var rowH = 104 * u;
-    var gridY = skyH + 194 * u;
+    var colW = (w - pad * 2) / 3;
+    var gridY = skyH + Math.round(panelH * 0.40);
+    var labSize = 29 * u;
+    var valSize = 44 * u;
     for (var k = 0; k < spec.length; k++) {
-      var col = k % 2, rowi = Math.floor(k / 2);
-      var gx = col === 0 ? pad : pad + colW * 1.04;
-      var gy = gridY + rowi * rowH;
+      var gx = pad + colW * k;
       ctx.fillStyle = dim;
-      setFont(ctx, F.mono, 23 * u, 500);
-      fillSpaced(ctx, spec[k][0], gx, gy, 1.6 * u, 'left');
+      setFont(ctx, F.mono, labSize, 500);
+      var labW = measureSpaced(ctx, spec[k][0], 1.4 * u);
+      if (labW > colW * 0.96) labSize = Math.min(labSize, labSize * (colW * 0.96) / labW);
+      setFont(ctx, F.mono, labSize, 500);
+      fillSpaced(ctx, spec[k][0], gx, gridY, 1.4 * u, 'left');
       ctx.fillStyle = ink;
-      setFont(ctx, F.mono, 35 * u, 500);
+      setFont(ctx, F.mono, valSize, 500);
       var valW = ctx.measureText(spec[k][1]).width;
-      if (valW > colW * 0.94) setFont(ctx, F.mono, 35 * u * (colW * 0.94) / valW, 500);
-      fillSpaced(ctx, spec[k][1], gx, gy + 40 * u, 0.8 * u, 'left');
+      if (valW > colW * 0.92) setFont(ctx, F.mono, valSize * (colW * 0.92) / valW, 500);
+      fillSpaced(ctx, spec[k][1], gx, gridY + 56 * u, 0.6 * u, 'left');
+      if (spec[k][2]) {
+        ctx.fillStyle = 'rgba(242,237,226,0.46)';
+        setFont(ctx, F.mono, 22 * u, 400);
+        var subW = measureSpaced(ctx, spec[k][2], 0.8 * u);
+        if (subW > colW * 0.98) setFont(ctx, F.mono, 22 * u * (colW * 0.98) / subW, 400);
+        fillSpaced(ctx, spec[k][2], gx, gridY + 96 * u, 0.8 * u, 'left');
+      }
     }
 
     /* 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
     var prov = String(sky.provenance || '').trim();
     if (prov) {
-      var provY = gridY + 2 * rowH;          // 마지막 행 아래
+      var provY = h - 92 * u;   // 출처는 아래 끝에 붙인다
       ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(pad, provY - 16 * u, w - pad * 2, 1 * u);
+      ctx.fillRect(pad, provY - 18 * u, w - pad * 2, 1 * u);
       var provSize = 20 * u;
       setFont(ctx, F.mono, provSize, 500);
       var provW = measureSpaced(ctx, prov, 1.1 * u);
@@ -1345,17 +1361,25 @@
       var wmSize = 19 * u;
       setFont(ctx, F.mono, wmSize, 500);
       var wmW = measureSpaced(ctx, wm, 0.7 * u);
-      var wmMax = w - pad * 2 - 200 * u;
+      var wmMax = (w - pad * 2) * 0.44;
       if (wmW > wmMax) {
         wmSize = wmSize * wmMax / wmW;
         setFont(ctx, F.mono, wmSize, 500);
       }
       ctx.fillStyle = 'rgba(242,237,226,0.52)';
-      fillSpaced(ctx, wm, pad, h - 30 * u, 0.7 * u, 'left');
-      // CC BY 4.0 표기 (Open-Meteo)
+      fillSpaced(ctx, wm, pad, h - 26 * u, 0.7 * u, 'left');
+      // 출처 — 기상 관측 기록 기반 재구성 (Open-Meteo · CC BY 4.0)
+      var credit = String(sky.credit || 'DATA · OPEN-METEO').trim();
+      var crSize = 18 * u;
+      setFont(ctx, F.mono, crSize, 500);
+      var crW = measureSpaced(ctx, credit, 1.1 * u);
+      var crMax = (w - pad * 2) * 0.52;
+      if (crW > crMax) {
+        crSize = crSize * crMax / crW;
+        setFont(ctx, F.mono, crSize, 500);
+      }
       ctx.fillStyle = 'rgba(242,237,226,0.42)';
-      setFont(ctx, F.mono, 15 * u, 500);
-      fillSpaced(ctx, 'DATA · OPEN-METEO', w - pad, h - 30 * u, 1.5 * u, 'right');
+      fillSpaced(ctx, credit, w - pad, h - 26 * u, 1.1 * u, 'right');
     }
   }
 
