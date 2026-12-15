@@ -305,8 +305,8 @@
       ctx0.clearRect(0, 0, cvs.width, cvs.height);
       return;
     }
-    // 초안(드래그 중)은 절반 해상도, 떼면 dpr 정밀 해상도로
-    var dpr = full ? Math.min(window.devicePixelRatio || 1, 2) : 0.6;
+    // 초안(드래그 중)은 절반 해상도, 떼면 최소 2배 슈퍼샘플링으로(PC dpr=1 에서도 2분할 글씨가 또렷하게)
+    var dpr = full ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5) : 0.6;
     var cssW = Math.round(cvs.clientWidth || 0);
     var cssH = Math.round(cvs.clientHeight || 0);
     if (!cssW || !cssH) { cssW = 360; cssH = 640; }   // 아직 화면에 없거나 숨김
