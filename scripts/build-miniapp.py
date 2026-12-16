@@ -176,10 +176,12 @@ js = must(
 js = must(
     js,
     "    $('shareCopy').addEventListener('click', function () {\n"
+    "      trackEvent('copy_link');\n"
     "      copyText($('shareCaption').textContent);\n"
     "      toast(t('share.copied'));\n"
     "    });",
     "    $('shareCopy').addEventListener('click', function () {\n"
+    "      trackEvent('copy_link');\n"
     "      copyText($('shareCaption').textContent);\n"
     "    });",
     "shareCopy handler",
@@ -234,6 +236,11 @@ html = drop_lines(
     ],
     "external head",
 )
+# Microsoft Clarity — 웹 배포용 분석 스크립트. 미니앱은 네트워크가 막혀 있으므로 통째로 걷어낸다
+clarity = re.search(r"[ \t]*<!--\s*clarity:start.*?<!--\s*clarity:end\s*-->\n?", html, re.S)
+if not clarity:
+    sys.exit("빌드 실패: clarity 블록을 찾지 못했습니다")
+html = html[:clarity.start()] + html[clarity.end():]
 html = must(html, '<html lang="en">', '<html lang="ko" data-wide>', "html tag")
 
 # 스타일·스크립트를 인라인으로

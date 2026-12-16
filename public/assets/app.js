@@ -73,6 +73,12 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function t(key, vars) { return I18.t(state.lang, key, vars); }
   function logErr(e) { if (window.console && console.warn) console.warn('[sky]', e); }
+  /** Microsoft Clarity 커스텀 이벤트 — 스크립트가 없거나(광고차단·미니앱) 실패해도 조용히 넘어간다 */
+  function trackEvent(name) {
+    try {
+      if (typeof window.clarity === 'function') window.clarity('event', name);
+    } catch (e) { /* noop */ }
+  }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function ratioSpec() { return RATIOS[state.ratio] || RATIOS.story; }
 
@@ -714,6 +720,7 @@
     updateSoundState();
     persist();
     syncUrl();
+    trackEvent('generate_sky');
   }
 
   function updateDiff() {
@@ -1128,9 +1135,10 @@
     return /iPhone|iPad|iPod|Android/i.test(ua);
   }
 
-  function openSaveModal(srcUrl) {
+  function openSaveModal(srcUrl, fromSave) {
     var box = $('saveModal'), img = $('savePreviewImg');
     if (!box || !img || !srcUrl) return false;
+    if (!fromSave) trackEvent('save_image');   // 저장 버튼을 거치지 않고 모달이 열린 경우(공유 이미지 폴백 등)
     img.src = srcUrl;
     box.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -1147,6 +1155,7 @@
 
   function saveImage() {
     if (!state.skyA) { toast(t('err.bad_coords')); return; }
+    trackEvent('save_image');
     var name = posterName();
     var ready = (state.ready && state.ready.key === posterKey()) ? state.ready : null;
 
@@ -1158,7 +1167,7 @@
         if (!cIn) return;
         src = cIn.toDataURL('image/png');
       }
-      openSaveModal(src);
+      openSaveModal(src, true);
       return;
     }
 
@@ -1170,7 +1179,7 @@
           if (navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: 'SkyArchive' }).catch(function (err) {
               if (err && err.name === 'AbortError') return;
-              if (ready.url) openSaveModal(ready.url);
+              if (ready.url) openSaveModal(ready.url, true);
             });
             return;
           }
@@ -1183,7 +1192,7 @@
         if (!cMob) return;
         srcMob = cMob.toDataURL('image/png');
       }
-      openSaveModal(srcMob);
+      openSaveModal(srcMob, true);
       return;
     }
 
@@ -1868,11 +1877,15 @@
       closeSaveModal();
     });
     $('shareCopy').addEventListener('click', function () {
+      trackEvent('copy_link');
       copyText($('shareCaption').textContent);
       toast(t('share.copied'));
     });
     $('shareDownload').addEventListener('click', saveImage);
-    $('shareImage').addEventListener('click', shareImageFile);
+    $('shareImage').addEventListener('click', function () {
+      trackEvent('share_image');
+      shareImageFile();
+    });
     // PC 창 크기·회전·모드 전환에도 1:1 선명도 유지
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
