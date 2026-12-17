@@ -228,6 +228,7 @@ html = drop_lines(
     html,
     [
         'rel="preconnect"',
+        'rel="canonical"',  # 웹 도메인을 가리키는 표식 — 미니앱에서는 외부 주소일 뿐이다
         "fonts.googleapis.com",
         'rel="icon"',
         'property="og:',
