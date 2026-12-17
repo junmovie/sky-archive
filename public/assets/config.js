@@ -4,8 +4,9 @@
  */
 window.SkyConfig = {
   // 공유 링크와 저장 이미지 워터마크에 쓸 사이트 주소.
-  // 비워 두면 지금 접속한 주소(예: sky-archive-jb45.vercel.app)를 그대로 쓴다.
-  SITE_URL: '',
+  // 값이 있으면 예전 주소(sky-archive-virid.vercel.app 등)로 들어와도 이 주소를 쓴다.
+  // 비워 두면 지금 접속한 주소를 그대로 쓴다.
+  SITE_URL: 'https://theskyarchive.vercel.app',
 
   // X(트위터) 계정 핸들 — 공유 문구 끝에 붙는다. 비워도 된다. (앞의 @는 코드가 붙인다)
   X_HANDLE: 'SkyArchive_app',

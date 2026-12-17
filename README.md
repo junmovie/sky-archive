@@ -101,7 +101,7 @@ vercel --prod   # 운영 배포
 
 ```js
 window.SkyConfig = {
-  SITE_URL: '',   // 공유 링크·워터마크에 쓸 주소. 비우면 지금 접속한 주소
+  SITE_URL: 'https://theskyarchive.vercel.app', // 공유 링크·워터마크에 쓸 주소. 비우면 지금 접속한 주소
   X_HANDLE: '',   // 공유 문구 끝에 붙는 X @핸들 (앞의 @는 코드가 붙인다)
   IG_HANDLE: '',  // 인스타그램·스레드 @핸들 (두 곳 같은 아이디)
   CHROME_LEFT: 0, // 상단 좌측에 닫기 버튼이 겹치는 앱 WebView에서 확보할 여백(px)
@@ -112,7 +112,8 @@ window.SkyConfig = {
 공유 문구는 `본문 / 링크 / #SkyArchive @X핸들 · IG/Threads @인스타핸들` 세 줄로 나갑니다.
 핸들을 비우면 그 자리만 빠집니다.
 
-- 도메인을 바꾸면 `index.html` 의 `og:image`·`og:url`·`twitter:image` 주소도 함께 바꿔 주세요.
+- 지금 값은 `SITE_URL: 'https://theskyarchive.vercel.app'` — 예전 주소(`sky-archive-virid.vercel.app`)로 들어온 사람이 포스터를 저장해도 워터마크·공유 링크는 새 주소로 찍힙니다.
+- 도메인을 바꾸면 `index.html` 의 `og:image`·`og:url`·`twitter:image`·`canonical` 주소도 함께 바꿔 주세요.
 - 공유 썸네일을 새로 그리고 싶으면 `public/assets/og.png` 만 교체하면 됩니다.
 
 ## 4. 개발 · 검증
