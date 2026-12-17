@@ -7,8 +7,11 @@ window.SkyConfig = {
   // 비워 두면 지금 접속한 주소(예: sky-archive-jb45.vercel.app)를 그대로 쓴다.
   SITE_URL: '',
 
-  // X(트위터) 계정 핸들 — 공유 문구 끝에 붙는다. 비워도 된다.
-  X_HANDLE: '',
+  // X(트위터) 계정 핸들 — 공유 문구 끝에 붙는다. 비워도 된다. (앞의 @는 코드가 붙인다)
+  X_HANDLE: 'SkyArchive_app',
+
+  // 인스타그램·스레드 계정 핸들 — 두 곳 모두 같은 아이디를 쓴다. 공유 문구 끝에 붙는다.
+  IG_HANDLE: 'skyarchive.official',
 
   // 앱인토스/미니앱처럼 좌측 상단에 닫기 버튼이 겹치는 환경에서 확보할 여백(px)
   CHROME_LEFT: 0,

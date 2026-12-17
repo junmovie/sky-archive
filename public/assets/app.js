@@ -1270,6 +1270,11 @@
     } catch (e) { /* noop */ }
   }
 
+  /** 설정에 적힌 핸들에서 앞의 @ 를 떼고 돌려준다 — 비었으면 '' */
+  function handle(v) {
+    return String(v || '').replace(/^\s*@+/, '').trim();
+  }
+
   function shareCaption() {
     var a = resolvedSky('A');
     if (!a) return '';
@@ -1284,7 +1289,12 @@
       line = cityTitle + ' · ' + a.date_full + ' ' + a.hour_label + ' — ' + weatherTitle;
     }
     var url = shareUrl();
-    var tag = '#SkyArchive' + (CFG.X_HANDLE ? ' @' + String(CFG.X_HANDLE).replace(/^@/, '') : '');
+    // 한 줄 태그: 브랜드 해시태그 + X 계정 + 인스타·스레드 계정(@ 는 코드가 붙인다)
+    var tag = '#SkyArchive';
+    var xh = handle(CFG.X_HANDLE);
+    var ih = handle(CFG.IG_HANDLE);
+    if (xh) tag += ' @' + xh;
+    if (ih) tag += ' · IG/Threads @' + ih;
     return line + '\n' + url + '\n' + tag;
   }
 
