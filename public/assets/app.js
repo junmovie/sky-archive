@@ -285,6 +285,15 @@
     out.credit = t('prov.credit');
     out.city = cityLabel(st.city) || sky.city || '';
     out.country = countryLabel(st.city) || sky.country || '';
+    /* 천문 계산(달 출몰·위치·기울기)에 쓰는 관측자 좌표·타임존은
+       서버 응답·로컬 상태·hero 어느 쪽이 와도 빠지지 않게 여기서 보장한다 */
+    var clat = (st.city && st.city.lat != null) ? Number(st.city.lat) : NaN;
+    var clon = (st.city && st.city.lon != null) ? Number(st.city.lon) : NaN;
+    if (!isFinite(Number(out.lat)) || out.lat === null) out.lat = isFinite(clat) ? clat : HERO.lat;
+    if (!isFinite(Number(out.lon)) || out.lon === null) out.lon = isFinite(clon) ? clon : HERO.lon;
+    out.lat = Number(out.lat);
+    out.lon = Number(out.lon);
+    out.tz = out.tz || out.timezone || (st.city && st.city.tz) || 'auto';
     out.date_label = dateLabel(sky.date);
     out.date_full = dateFull(sky.date);
     // 문구도 그 시각의 날씨를 따라간다 (맑은 시각에 비 문구가 나오지 않도록)

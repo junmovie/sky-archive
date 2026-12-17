@@ -132,6 +132,14 @@
     }
   }
 
+  /** 테스트·도구(Node·스크립트)에서 이미 로드한 구름 이미지를 직접 꽂을 때 */
+  function setCloudImage(id, img) {
+    if (!id) return;
+    CLOUD_IMG[id] = img;
+    CLOUD_OK[id] = !!img;
+    fireSkyReady();
+  }
+
   /** 구름 텍스처가 한 장이라도 떴는지 — 떴다면 예전 cloudy 판 대신 바탕+레이어로 그린다 */
   function anyCloudReady() {
     for (var i = 0; i < CLOUD_IDS.length; i++) if (CLOUD_OK[CLOUD_IDS[i]]) return true;
@@ -774,6 +782,196 @@
     return { phase: phase, illum: illum, age: phase * SYNODIC_MONTH, waxing: phase < 0.5 };
   }
 
+  /* --------------------------------------------- 천문 위치 (Jean Meeus)
+   * 달의 출몰·하늘 위치·기울기·시직경을 "그 장소 그 시각"의 실제 값으로 계산한다.
+   *   · 태양 : Astronomical Algorithms ch.25 약식 (겉보기 황경 → 적경·적위)
+   *   · 달   : ch.47 약식 급수 (황경·황위·지구-달 거리)
+   *   · 관측자: 그리니치 항성시 → 지방 시간각 → 고도·방위각
+   * 외부 API 없이 순수 계산만 한다 (브라우저·Node 동일).
+   */
+  var D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  var TZ_FMT = {};
+
+  function norm360(d) { d = d % 360; return d < 0 ? d + 360 : d; }
+  function numOr(v, fb) { var n = Number(v); return isFinite(n) ? n : fb; }
+
+  /** IANA 타임존의 그 시각 UTC 오프셋(분). 모르는 이름이면 경도로 어림한다 */
+  function tzOffsetMin(tz, utcMs, lon) {
+    if (tz && typeof tz === 'string' && tz !== 'auto' && typeof Intl !== 'undefined') {
+      try {
+        var fmt = TZ_FMT[tz];
+        if (!fmt) {
+          fmt = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz, hour12: false,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+          });
+          TZ_FMT[tz] = fmt;
+        }
+        var parts = fmt.formatToParts(new Date(utcMs)), p = {};
+        for (var i = 0; i < parts.length; i++) p[parts[i].type] = parts[i].value;
+        var hh = p.hour === '24' ? '00' : p.hour;
+        var wall = Date.UTC(+p.year, +p.month - 1, +p.day, +hh, +p.minute, +p.second);
+        if (isFinite(wall)) return Math.round((wall - utcMs) / 60000);
+      } catch (e) { /* 아래 경도 근사로 */ }
+    }
+    return Math.round((lon || 0) / 15 * 60);
+  }
+
+  /** 지역 날짜(YYYY-MM-DD) + 시각(0~24) → UTC 밀리초 */
+  function localMs(dateStr, hour, tz, lon) {
+    var p = String(dateStr == null ? '' : dateStr).split('-');
+    var y = +p[0], mo = +p[1], d = +p[2];
+    if (!isFinite(y) || !isFinite(mo) || !isFinite(d)) return NaN;
+    var h = clamp(numOr(hour, 12), 0, 24);
+    var guess = Date.UTC(y, mo - 1, d) + h * 3600000;
+    var off = tzOffsetMin(tz, guess, lon);
+    off = tzOffsetMin(tz, guess - off * 60000, lon);   // 서머타임 경계에서는 한 번 더
+    return guess - off * 60000;
+  }
+
+  /** UTC 밀리초 → 율리우스일 */
+  function julianDay(ms) { return ms / 86400000 + 2440587.5; }
+
+  /** 태양 겉보기 황경·적경·적위 (도) */
+  function sunEquatorial(jd) {
+    var n = jd - 2451545.0;
+    var L = norm360(280.460 + 0.9856474 * n);
+    var g = norm360(357.528 + 0.9856003 * n) * D2R;
+    var lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;
+    var eps = (23.439 - 0.0000004 * n) * D2R;
+    return {
+      lon: norm360(lam * R2D), lat: 0,
+      ra: norm360(Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) * R2D),
+      dec: Math.asin(Math.sin(eps) * Math.sin(lam)) * R2D
+    };
+  }
+
+  /** 달 황경·황위·지구-달 거리 → 적경·적위(도) — ch.47 약식 급수 */
+  function moonEquatorial(jd) {
+    var T = (jd - 2451545.0) / 36525;
+    var s = Math.sin, c = Math.cos;
+    var Lp = 218.3164477 + 481267.88123421 * T;
+    var D  = 297.8501921 + 445267.1114034 * T;
+    var M  = 357.5291092 + 35999.0502909 * T;
+    var Mp = 134.9633964 + 477198.8675055 * T;
+    var F  = 93.2720950 + 483202.0175233 * T;
+    /* 황경(도) — 1e-6 도 단위 급수 */
+    var lon = Lp
+      + 6.288774 * s(Mp * D2R) + 1.274027 * s((2 * D - Mp) * D2R) + 0.658314 * s(2 * D * D2R)
+      + 0.213618 * s(2 * Mp * D2R) - 0.185116 * s(M * D2R) - 0.114332 * s(2 * F * D2R)
+      + 0.058793 * s((2 * D - 2 * Mp) * D2R) + 0.057066 * s((2 * D - M - Mp) * D2R)
+      + 0.053322 * s((2 * D + Mp) * D2R) + 0.045758 * s((2 * D - M) * D2R)
+      - 0.040923 * s((M - Mp) * D2R) - 0.034720 * s(D * D2R) - 0.030383 * s((M + Mp) * D2R)
+      + 0.015327 * s((2 * D - 2 * F) * D2R) - 0.012528 * s((Mp + 2 * F) * D2R)
+      + 0.010980 * s((Mp - 2 * F) * D2R) + 0.010675 * s((4 * D - Mp) * D2R)
+      + 0.010034 * s(3 * Mp * D2R) + 0.008548 * s((4 * D - 2 * Mp) * D2R);
+    /* 황위(도) */
+    var lat = 5.128122 * s(F * D2R) + 0.280602 * s((Mp + F) * D2R) + 0.277693 * s((Mp - F) * D2R)
+      + 0.173237 * s((2 * D - F) * D2R) + 0.055413 * s((2 * D - Mp + F) * D2R)
+      + 0.046271 * s((2 * D - Mp - F) * D2R) + 0.032573 * s((2 * D + F) * D2R)
+      + 0.017198 * s((2 * Mp + F) * D2R) + 0.009266 * s((2 * D + Mp - F) * D2R)
+      + 0.008822 * s((2 * Mp - F) * D2R);
+    /* 지구-달 거리(km) */
+    var dist = 385000.56
+      - 20905.355 * c(Mp * D2R) - 3699.111 * c((2 * D - Mp) * D2R) - 2955.968 * c(2 * D * D2R)
+      - 569.925 * c(2 * Mp * D2R) + 48.888 * c(M * D2R) - 3.149 * c(2 * F * D2R)
+      + 246.158 * c((2 * D - 2 * Mp) * D2R) - 152.138 * c((2 * D - M - Mp) * D2R)
+      - 170.733 * c((2 * D + Mp) * D2R) - 204.586 * c((2 * D - M) * D2R)
+      - 129.620 * c((M - Mp) * D2R) + 108.743 * c(D * D2R) + 104.755 * c((M + Mp) * D2R);
+    var lam = lon * D2R, bet = lat * D2R;
+    var eps = (23.4392911 - 0.0130042 * T) * D2R;
+    return {
+      lon: norm360(lon), lat: lat, dist: dist,
+      ra: norm360(Math.atan2(Math.sin(lam) * Math.cos(eps) - Math.tan(bet) * Math.sin(eps), Math.cos(lam)) * R2D),
+      dec: Math.asin(Math.sin(bet) * Math.cos(eps) + Math.cos(bet) * Math.sin(eps) * Math.sin(lam)) * R2D
+    };
+  }
+
+  /** 그리니치 항성시 → 지방 시간각·고도·방위각 (도) */
+  function altAzOf(raDeg, decDeg, latDeg, lonDeg, jd) {
+    var T = (jd - 2451545.0) / 36525;
+    var d = jd - 2451545.0;
+    var gmst = 280.46061837 + 360.98564736629 * d + 0.000387933 * T * T - T * T * T / 38710000;
+    var ha = norm360(gmst + lonDeg - raDeg);
+    if (ha > 180) ha -= 360;                        // −180~+180 · 자오선이 0 (동쪽 음수)
+    var H = ha * D2R, dec = decDeg * D2R, lat = latDeg * D2R;
+    var sinAlt = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
+    var alt = Math.asin(clamp(sinAlt, -1, 1)) * R2D;
+    var az = Math.atan2(-Math.cos(dec) * Math.sin(H),
+      Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(H)) * R2D;
+    return { alt: alt, az: norm360(az), ha: ha };
+  }
+
+  /** 고도·방위각 → 동/북/천정 단위벡터 (관측자 수평 좌표계) */
+  function dirVec(altDeg, azDeg) {
+    var a = altDeg * D2R, z = azDeg * D2R;
+    return { e: Math.cos(a) * Math.sin(z), n: Math.cos(a) * Math.cos(z), u: Math.sin(a) };
+  }
+
+  /**
+   * 밝은 면의 화면 회전각(라디안, 캔버스 기준 시계방향).
+   * 포스터 하늘은 관측자가 하늘을 바라보는 쪽을 따라간다:
+   * 북반구는 남쪽(오른쪽=서쪽), 남반구는 북쪽(오른쪽=동쪽)을 바라본 구도다.
+   * 그래서 남반구에서는 같은 초승달이 반대쪽으로 기운다.
+   */
+  function brightLimbAngle(altM, azM, altS, azS, southern) {
+    var m = dirVec(altM, azM), s = dirVec(altS, azS);
+    var dx = southern ? (s.e - m.e) : (m.e - s.e);   // 화면 오른쪽 성분
+    var dy = s.u - m.u;                               // 화면 위쪽 성분
+    return Math.atan2(-dy, dx);
+  }
+
+  /**
+   * 그 하늘 그 시각의 실제 달 — 고도·방위각·시간각·위상·기울기·거리.
+   * lat/lon/date/hour 가 없으면 null (그때는 예전 방식으로 대신한다).
+   */
+  function moonScene(sky) {
+    if (!sky) return null;
+    var lat = numOr(sky.lat, NaN), lon = numOr(sky.lon, NaN);
+    if (!isFinite(lat) || !isFinite(lon)) return null;
+    var tz = sky.tz || 'auto';
+    var ms = localMs(sky.date, sky.hour, tz, lon);
+    if (!isFinite(ms)) return null;
+    var jd = julianDay(ms);
+    var mn = moonEquatorial(jd), sn = sunEquatorial(jd);
+    var ma = altAzOf(mn.ra, mn.dec, lat, lon, jd);
+    var sa = altAzOf(sn.ra, sn.dec, lat, lon, jd);
+    /* 지심 → 지표 관측자 시차 보정 (달은 가까워서 고도가 최대 0.95°까지 내려간다) */
+    var par = Math.asin(clamp(6378.14 / mn.dist, 0, 1)) * R2D * Math.cos(ma.alt * D2R);
+    /* 태양-달 이각 → 위상과 밝은 면 비율 (합삭 0° · 망 180°) */
+    var cosEl = Math.sin(mn.lat * D2R) * Math.sin(sn.lat * D2R)
+      + Math.cos(mn.lat * D2R) * Math.cos(sn.lat * D2R) * Math.cos((mn.lon - sn.lon) * D2R);
+    var elong = Math.acos(clamp(cosEl, -1, 1)) * R2D;
+    var waxing = norm360(mn.lon - sn.lon) < 180;
+    var phase = waxing ? elong / 360 : 1 - elong / 360;
+    var southern = lat < 0;
+    return {
+      alt: ma.alt - par, az: ma.az, ha: ma.ha, parallax: par, southern: southern,
+      sunAlt: sa.alt, sunAz: sa.az,
+      elongate: elong, waxing: waxing,
+      phase: phase, illum: (1 - Math.cos(elong * D2R)) / 2, age: phase * SYNODIC_MONTH,
+      dist: mn.dist, sizeScale: 384400 / mn.dist,
+      rot: brightLimbAngle(ma.alt, ma.az, sa.alt, sa.az, southern),
+      jd: jd
+    };
+  }
+
+  /**
+   * 실제 고도·시간각 → 하늘 위 자리.
+   * 고도 0°(지평선)~90°(천정)를 아래~위로, 동→남/북→서 진행을 왼쪽~오른쪽으로 편다.
+   * (방위각 대신 시간각을 쓰는 이유: 방위각은 자오선에서 좌우가 뒤집혀 그림이 튄다.
+   *  같은 진행을 끊김 없이 나타낸다.) 오른쪽 위 UI 버튼과 겹치지 않게 여백만 남긴다.
+   */
+  function moonPlace(scene, x, y, w, h) {
+    var alt = clamp(scene.alt, 0, 90);
+    var up = Math.pow(alt / 90, 0.75);            // 지평선 근처를 조금 넓게
+    var dir = scene.southern ? -1 : 1;            // 남반구는 북쪽을 바라보므로 좌우가 뒤집힌다
+    var px = clamp(0.5 + dir * clamp(scene.ha, -180, 180) / 180 * 0.34, 0.13, 0.87);
+    var py = clamp(0.87 - up * 0.75, 0.10, 0.87);
+    return { x: x + w * px, y: y + h * py, px: px, py: py };
+  }
+
   /**
    * 달 원판 텍스처 — 어두운 바다(마레)와 미세한 크레이터를 오프스크린에 그린다.
    * 위상 마스크로 잘라 쓰기 때문에 어두운 면이 남지 않는다.
@@ -835,21 +1033,27 @@
   /**
    * 위상대로 달을 그린다 — 뒤에 검은·회색 원이 절대 남지 않는다.
    *
-   * 1) 달무리: 빛을 받은 면적이 클수록 넓고 밝게 번진다
+   * 1) 달무리: 빛을 받은 면적이 클수록 넓고 밝게 번진다 (구름이 많으면 달무리 위주로)
    * 2) 지구조: 얇은 달에서 어두운 면이 아주 희미하게 보인다
    * 3) 원판 텍스처를 그린 뒤 위상 마스크(반원 + 타원 경계)로 잘라 얹는다
+   *
+   * moonOpts.rot  : 밝은 면이 향할 화면 회전각(라디안) — 실제 태양 방향에서 나온 값
+   * moonOpts.veil : 구름이 달을 가리는 정도(0~1) — 원반은 흐려지고 달무리만 남는다
    */
-  function drawMoon(ctx, cx, cy, mr, mp, col, seed) {
+  function drawMoon(ctx, cx, cy, mr, mp, col, seed, moonOpts) {
     if (!(mr > 0.2)) return;
+    var opt = moonOpts || {};
+    var rot = isFinite(opt.rot) ? opt.rot : 0;
+    var veil = clamp(opt.veil || 0, 0, 1);
     var illum = clamp(mp.illum, 0, 1);
     var waning = mp.phase > 0.5;
     var p = waning ? 1 - mp.phase : mp.phase;   // 0(삭) ~ 0.5(망)
     var k = Math.cos(Math.PI * 2 * p);          // 1(삭) → 0(반달) → -1(망)
     var lit = col.lit, shd = col.shadow;
 
-    /* 1. 달무리 — 보름달에 가까울수록 강하고 넓다 */
-    var haloA = 0.05 + Math.pow(illum, 0.8) * 0.3;
-    var haloR = mr * (5.2 + illum * 3.4);
+    /* 1. 달무리 — 보름달에 가까울수록 강하고 넓다. 구름이 많을수록 더 번진다 */
+    var haloA = (0.05 + Math.pow(illum, 0.8) * 0.3) * (1 + veil * 0.85);
+    var haloR = mr * (5.2 + illum * 3.4) * (1 + veil * 0.55);
     var mh = ctx.createRadialGradient(cx, cy, mr * 0.55, cx, cy, haloR);
     mh.addColorStop(0, rgba(lit, haloA * 0.9));
     mh.addColorStop(0.16, rgba(lit, haloA * 0.46));
@@ -862,7 +1066,10 @@
 
     ctx.save();
     ctx.translate(cx, cy);
+    ctx.rotate(rot);                            // 실제 기울기 — 밝은 면이 태양 쪽을 향한다
     if (waning) ctx.scale(-1, 1);               // 하현·그믐은 좌우를 뒤집어 그린다
+    /* 구름 뒤의 달: 원판·지구조는 흐려지고 달무리만 남는다 */
+    if (veil > 0) ctx.globalAlpha = clamp(1 - veil * 0.82, 0.16, 1);
 
     /* 2. 지구조(earthshine) */
     if (illum < 0.5) {
@@ -1010,21 +1217,45 @@
       }
     }
 
-    /* ── 2. 태양/달의 자리 */
+    /* ── 2. 태양/달의 자리
+       달은 그 시각 그 장소에서 실제로 하늘 어디에 떠 있는지로 자리를 잡는다:
+       고도(지평선~천정) → 세로, 동→서 진행(시간각) → 가로, 태양 방향 → 기울기. */
     var side = rnd() < 0.5 ? 0.28 : 0.72;
     var jitter = (rnd() - 0.5) * 0.07;
     var sunX = x + w * clamp(side + jitter, 0.12, 0.88);
     var sunY, sunR, isMoon = false, mpMoon = null;
+    var moonX = 0, moonY = 0, moonR = 0, moonRot = 0, moonVeil = 0, moonShown = false, moonUp = false;
+    /* 실제 천문 계산 — 좌표가 없거나 계산이 안 되면 예전 자리로 대신한다 */
+    var scene = (slot === 'night' || slot === 'sunset' || slot === 'dawn') ? moonScene(sky) : null;
     if (slot === 'sunset') { sunY = y + h * 0.705; sunR = w * 0.036; }
     else if (slot === 'dawn') { sunY = y + h * 0.775; sunR = w * 0.029; }
     else if (slot === 'day') { sunY = y + h * 0.165; sunR = w * 0.030; }
     else {
-      // 밤: 달은 왼쪽 위에만 띄운다 — 포스터 오른쪽 위의 환경음(🔇) 버튼과 구도가 겹치지 않게
+      // 예전 자리(시드 랜덤) — 난수 소비를 그대로 두어 별·구름 배치를 바꾸지 않는다
       sunX = x + w * (0.235 + rnd() * 0.12);
       sunY = y + h * (0.15 + rnd() * 0.11);
       sunR = w * (0.019 + rnd() * 0.003);
       isMoon = true;
       mpMoon = moonPhase(sky.date);
+    }
+    if (scene) {
+      var mpReal = { phase: scene.phase, illum: scene.illum, age: scene.age, waxing: scene.waxing };
+      moonUp = scene.alt > 0;
+      /* 밤에는 지평선 위에 있을 때만, 박명에는 해가 진 뒤 조금 높이 떠 있을 때만 보인다 */
+      moonShown = slot === 'night'
+        ? moonUp
+        : (moonUp && scene.alt > 4 && scene.sunAlt < -0.9);
+      if (moonShown) {
+        var pl = moonPlace(scene, x, y, w, h);
+        moonX = pl.x; moonY = pl.y;
+        moonR = w * 0.0205 * clamp(scene.sizeScale || 1, 0.9, 1.1);   // 근지점·원지점 ±7%
+        moonRot = scene.rot - (scene.waxing ? 0 : Math.PI);
+        moonVeil = clamp((cloud - 40) / 55, 0, 1);
+        mpMoon = mpReal;
+        if (slot === 'night') { sunX = moonX; sunY = moonY; }         // 달빛 산란도 달 자리에서
+      } else if (slot === 'night') {
+        mpMoon = mpReal;      // 지평선 아래 — 달빛도 없다
+      }
     }
 
     var litColor, shadowColor, glowColor;
@@ -1081,6 +1312,15 @@
       ctx.fillStyle = disc;
       ctx.beginPath(); ctx.arc(0, 0, sunR, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+
+      /* 해가 진 뒤 지평선 위에 떠 있는 달 (초저녁 초승달·새벽 반달) — 실제 자리·기울기 */
+      if (moonShown) {
+        drawMoon(ctx, moonX, moonY, moonR, mpMoon, {
+          lit: mix('#fff4e0', pal[3], 0.30),
+          shadow: mix(pal[0], '#2a2030', 0.42),
+          maria: mix(pal[2], '#b9a7a0', 0.5)
+        }, seed, { rot: moonRot, veil: moonVeil });
+      }
     } else if (slot === 'day') {
       // 높은 태양: 작고 강한 코어 + 아주 넓은 확산
       flareBand(ctx, sunX, sunY, w * 0.34, h * 0.6, '#fffdf0', 0.28);
@@ -1097,17 +1337,20 @@
       ctx.fillStyle = dd;
       ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 1.3, 0, Math.PI * 2); ctx.fill();
     } else {
-      // 달: 실제 위상(포스터 날짜 기준) + 은은한 달무리. 어두운 면은 칠하지 않는다
-      drawMoon(ctx, sunX, sunY, sunR, mpMoon, {
-        lit: mix(pal[2], '#dfe8ff', 0.62),
-        shadow: mix(pal[0], '#0a0e1a', 0.35),
-        maria: mix(pal[2], '#98a6c4', 0.5)
-      }, seed);
+      // 달: 실제 위상·기울기. 지평선 아래(altitude ≤ 0)인 시각에는 그리지 않는다.
+      // 구름이 많으면 원반이 흐려지고 달무리만 남는다.
+      if (isMoon && moonShown && mpMoon) {
+        drawMoon(ctx, moonX, moonY, moonR, mpMoon, {
+          lit: mix(pal[2], '#dfe8ff', 0.62),
+          shadow: mix(pal[0], '#0a0e1a', 0.35),
+          maria: mix(pal[2], '#98a6c4', 0.5)
+        }, seed, { rot: moonRot, veil: moonVeil });
+      }
     }
 
     /* ── 5. 별: 달빛·운량이 별을 지우고, 빛공해 등급이 남는 별의 수를 정한다
        starVisibility = (1 - 운량) * (1 - 달 밝기 * 0.55) */
-    var moonIllum = isMoon ? mpMoon.illum : 0;
+    var moonIllum = (isMoon && moonUp && mpMoon) ? mpMoon.illum : 0;
     var starVis = night
       ? clamp((1 - cloud / 100) * (1 - moonIllum * 0.55), 0, 1)
       : (warm ? clamp((1 - cloud / 100) * 0.18, 0, 0.2) : 0);
@@ -1654,13 +1897,17 @@
       ctx.fillStyle = wg;
       ctx.fillRect(x, y, w, h);
       // 3) 지평선의 따뜻한 코랄·골드 글로우 (screen)
+      //    반지름(w*0.92)이 하늘 절반을 넘는데 예전에는 아래 40%만 잘라 칠해서
+      //    y + h*0.6 자리에 칼로 자른 듯한 가로 절단선이 생겼다.
+      //    하늘 전체에 칠하고(경계 없음) 외곽 stop 을 0 으로 두어 하늘 안에서 자연히 사라진다.
       ctx.globalCompositeOperation = 'screen';
       var wglow = ctx.createRadialGradient(x + w * 0.5, y + h * 0.97, 0, x + w * 0.5, y + h * 0.97, w * 0.92);
-      wglow.addColorStop(0, 'rgba(255,132,84,0.18)');
-      wglow.addColorStop(0.5, 'rgba(255,178,112,0.10)');
+      wglow.addColorStop(0, 'rgba(255,132,84,0.17)');
+      wglow.addColorStop(0.42, 'rgba(255,178,112,0.082)');
+      wglow.addColorStop(0.74, 'rgba(255,196,124,0.026)');
       wglow.addColorStop(1, 'rgba(255,206,132,0)');
       ctx.fillStyle = wglow;
-      ctx.fillRect(x, y + h * 0.6, w, h * 0.4);
+      ctx.fillRect(x, y, w, h);
     } else if (tone === 'cool') {
       // 1) 하늘 전체 — 서늘한 블루 (soft-light)
       ctx.globalCompositeOperation = 'soft-light';
@@ -2069,12 +2316,17 @@
     FONTS: F,
     _internal: {
       mulberry32: mulberry32, mix: mix, rgba: rgba, softEllipse: softEllipse,
-      setSkyImage: setSkyImage, skyTextureId: skyTextureId, skyTextureClass: skyTextureClass,
+      setSkyImage: setSkyImage, setCloudImage: setCloudImage,
+      skyTextureId: skyTextureId, skyTextureClass: skyTextureClass,
       skyTextureTransform: skyTextureTransform, skyFallbackId: skyFallbackId,
       skyCloudBand: skyCloudBand, seasonTone: seasonTone, cloudPlan: cloudPlan,
       pollutionLevel: pollutionLevel, POLLUTION_LEVELS: POLLUTION_LEVELS,
       cloudLightFor: cloudLightFor, cloudIdsFor: cloudIdsFor, hslHex: hslHex,
-      drawCloudLayers: drawCloudLayers
+      drawCloudLayers: drawCloudLayers,
+      /* 천문 위치 — 테스트·점검용 */
+      norm360: norm360, tzOffsetMin: tzOffsetMin, localMs: localMs, julianDay: julianDay,
+      sunEquatorial: sunEquatorial, moonEquatorial: moonEquatorial, altAzOf: altAzOf,
+      brightLimbAngle: brightLimbAngle, moonScene: moonScene, moonPlace: moonPlace
     }
   };
 
