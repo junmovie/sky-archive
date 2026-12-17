@@ -116,7 +116,47 @@ test('위상: 1969-07-21 휴스턴 밤은 차오르는 반달 언저리(46%)', (
   assert.ok(Math.abs(m.illum - 0.46) < 0.05, 'illum=' + m.illum.toFixed(3));
 });
 
-/* ─────────────────────────────────────────────── 기울기 (남/북반구) */
+/* ─────────────────────────────────────── 기울기 (시선 접평면 기준, 남/북반구 공통) */
+
+/* 밝은 면이 향하는 화면 방향 — rot 은 캔버스 회전각이라 화면 y 는 아래가 +다 */
+const limbDir = (rot) => ({ x: Math.cos(rot), y: Math.sin(rot) });   // y>0 = 아래, x>0 = 오른쪽
+
+test('기울기: 휴스턴 1969-07-20 21:50 은 +29.1°, 07-21 21:50 은 +23.2° (태양은 오른쪽·아래)', () => {
+  const a = scene('1969-07-20', 21 + 50 / 60, HOUSTON);
+  const b = scene('1969-07-21', 21 + 50 / 60, HOUSTON);
+  assert.ok(Math.abs(deg(a.rot) - 29.1) < 1.5, '07-20 rot=' + deg(a.rot).toFixed(1));
+  assert.ok(Math.abs(deg(b.rot) - 23.2) < 1.5, '07-21 rot=' + deg(b.rot).toFixed(1));
+  // 태양은 달보다 서쪽(방위각 큼) → 오른쪽, 지평선 아래 → 아래
+  assert.ok(a.sunAz > a.az && a.sunAlt < a.alt, '기저 조건');
+  const d = limbDir(a.rot);
+  assert.ok(d.x > 0.8 && d.y > 0.3, '밝은 면 방향 ' + d.x.toFixed(2) + '/' + d.y.toFixed(2));
+});
+
+test('기울기: 시드니 2026-12-17 21:00 은 +167° — 북반구와 반대쪽으로 기운다', () => {
+  const s = scene('2026-12-17', 21, { lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney' });
+  assert.ok(Math.abs(deg(s.rot) - 167) < 2, 'rot=' + deg(s.rot).toFixed(1));
+  // 남반구 저녁 달은 밝은 면이 왼쪽·아래를 향한다
+  const d = limbDir(s.rot);
+  assert.ok(d.x < -0.9 && d.y > 0.1, '밝은 면 방향 ' + d.x.toFixed(2) + '/' + d.y.toFixed(2));
+});
+
+test('기울기: 시드니 초저녁 초승달(2026-12-12 19:30, 10%)은 왼쪽·아래 +124°', () => {
+  const s = scene('2026-12-12', 19.5, { lat: -33.8688, lon: 151.2093, tz: 'Australia/Sydney' });
+  assert.ok(s.alt > 5, '달이 떠 있어야 한다 alt=' + s.alt.toFixed(1));
+  assert.ok(Math.abs(s.illum - 0.10) < 0.04, 'illum=' + s.illum.toFixed(2));
+  assert.ok(Math.abs(deg(s.rot) - 124) < 3, 'rot=' + deg(s.rot).toFixed(1));
+  const d = limbDir(s.rot);
+  assert.ok(d.x < 0 && d.y > 0.6, '밝은 면 방향 ' + d.x.toFixed(2) + '/' + d.y.toFixed(2));
+});
+
+test('기울기: 태양이 달 바로 아래면 남/북반구 구분 없이 +90° (밝은 면이 아래)', () => {
+  const south = X.brightLimbAngle(30, 180, -10, 180);   // 시선 방위와 태양 방위가 같다
+  const north = X.brightLimbAngle(30, 0, -10, 0);
+  assert.ok(Math.abs(deg(south) - 90) < 0.01, 'south=' + deg(south).toFixed(2));
+  assert.ok(Math.abs(deg(north) - 90) < 0.01, 'north=' + deg(north).toFixed(2));
+  // 태양이 바로 위면 밝은 면은 위쪽(−90°)을 향한다
+  assert.ok(Math.abs(deg(X.brightLimbAngle(30, 180, 70, 180)) + 90) < 0.01);
+});
 
 test('기울기: 초저녁 달은 서울에서 오른쪽, 시드니에서 왼쪽으로 기운다', () => {
   const a = scene('2026-12-17', 18, SEOUL);                                  // 북반구
@@ -132,7 +172,9 @@ test('기울기: 초저녁 달은 서울에서 오른쪽, 시드니에서 왼쪽
 test('기울기: 저녁 달은 태양 쪽(지평선 아래)으로 밝은 면이 기운다', () => {
   const m = scene('1969-07-21', 21 + 50 / 60, HOUSTON);
   // 밝은 면의 y 성분이 아래(+): 태양이 달보다 낮으므로
-  assert.ok(Math.sin(m.rot) > 0.5, 'sin(rot)=' + Math.sin(m.rot).toFixed(2));
+  assert.ok(Math.sin(m.rot) > 0.25, 'sin(rot)=' + Math.sin(m.rot).toFixed(2));
+  // 오른쪽 성분도 커야 한다 — 태양이 서쪽에 있으므로
+  assert.ok(Math.cos(m.rot) > 0.85, 'cos(rot)=' + Math.cos(m.rot).toFixed(2));
 });
 
 test('기울기: 자오선을 지나면 기울기가 실제로 돌아간다 (18시 → 22시 서울)', () => {

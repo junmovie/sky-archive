@@ -122,6 +122,80 @@ test('달 그리기: 어두운 면에 회색 원이 남지 않는다', { skip: !
   });
 });
 
+test('달 그리기: rot 을 주면 차오름·기움 모두 밝은 면이 그 방향을 향한다', { skip: !createCanvas }, () => {
+  // 캔버스 좌표계에서 rot 방향 = (cos rot, sin rot), y 는 아래가 +
+  const centroid = (phase, rot) => {
+    const size = 240, cx = 120, cy = 120, mr = 46;
+    const cv = createCanvas(size, size);
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+    R.drawMoon(ctx, cx, cy, mr, { phase: phase, illum: (1 - Math.cos(Math.PI * 2 * phase)) / 2 },
+      { lit: '#ffffff', shadow: '#000000', maria: '#000000' }, 7, rot == null ? {} : { rot: rot });
+    const d = ctx.getImageData(0, 0, size, size).data;
+    let sx = 0, sy = 0, sw = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x - cx, dy = y - cy;
+        if (dx * dx + dy * dy > mr * mr) continue;
+        const a = d[(y * size + x) * 4 + 3];
+        sx += dx * a; sy += dy * a; sw += a;
+      }
+    }
+    return { r: Math.hypot(sx / sw, sy / sw), ang: Math.atan2(sy / sw, sx / sw) * 180 / Math.PI };
+  };
+  const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const rot = -50;   // 오른쪽 위
+  [0.16, 0.84].forEach((phase) => {
+    const c = centroid(phase, rot * Math.PI / 180);
+    assert.ok(c.r > 4, 'phase ' + phase + ': 밝은 면이 치우쳐 있지 않다 (r=' + c.r.toFixed(1) + ')');
+    assert.ok(angDiff(c.ang, rot) < 12, 'phase ' + phase + ': 밝은 면 방향 ' + c.ang.toFixed(1) + '° vs ' + rot + '°');
+  });
+  // rot 이 없으면 예전 방식 그대로 — 차오르면 오른쪽, 기우면 왼쪽
+  assert.ok(angDiff(centroid(0.16, null).ang, 0) < 12, 'rot 없음·차오름은 오른쪽');
+  assert.ok(angDiff(centroid(0.84, null).ang, 180) < 12, 'rot 없음·기움은 왼쪽');
+});
+
+test('렌더러가 달 기울기를 실제 태양 방향으로 넘기고, 기움에서 두 번 뒤집지 않는다', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../public/assets/render.js'), 'utf8');
+  assert.ok(src.indexOf('moonRot = scene.rot;') >= 0, 'moonRot 이 scene.rot 을 그대로 받지 않는다');
+  assert.strictEqual(src.indexOf('- (scene.waxing ? 0 : Math.PI)'), -1, '기움에서 180° 를 또 더한다');
+  assert.ok(src.indexOf('if (waning && !isFinite(opt.rot)) ctx.scale(-1, 1);') >= 0, 'rot 이 있을 때도 좌우를 뒤집는다');
+  assert.ok(/function brightLimbAngle\(altM, azM, altS, azS\)/.test(src), 'brightLimbAngle 이 southern 분기를 아직 받는다');
+});
+
+test('그리기: 밤하늘의 기우는 달도 밝은 면이 rot 쪽에 있다 (하현·그믐 배선)', { skip: !createCanvas }, () => {
+  // 2026-12-04 05:00 서울 — 24% 기우는 달이 23° 높이에 뜬 시각
+  const sky = Object.assign({
+    slot: 'night', cloud: 8, precip: 0, family: 'clear', wind: 4, seed: 424242,
+    palette: ['#0c1020', '#182038', '#26304a', '#3b445c']
+  }, { date: '2026-12-04', hour: 5, lat: 37.5665, lon: 126.978, tz: 'Asia/Seoul' });
+  const m = R._internal.moonScene(sky);
+  assert.strictEqual(m.waxing, false, '기우는 달이어야 한다');
+  assert.ok(m.alt > 5, '달이 떠 있어야 한다 alt=' + m.alt.toFixed(1));
+
+  const W = 1080, H = 1386;
+  const cv = createCanvas(W, H);
+  const ctx = cv.getContext('2d');
+  R.paintSky(ctx, 0, 0, W, H, sky, { photo: false, flat: true });
+  const pl = R._internal.moonPlace(m, 0, 0, W, H);
+  const mr = W * 0.0205 * Math.min(1.1, Math.max(0.9, m.sizeScale));
+  const img = ctx.getImageData(0, 0, W, H).data;
+  const lumAt = (px, py) => {
+    const x0 = Math.round(px - 2), y0 = Math.round(py - 2);
+    let s = 0, n = 0;
+    for (let y = y0; y < y0 + 5; y++) for (let x = x0; x < x0 + 5; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= H) continue;
+      const i = (y * W + x) * 4;
+      s += img[i] * 0.3 + img[i + 1] * 0.59 + img[i + 2] * 0.11; n++;
+    }
+    return s / n;
+  };
+  const dx = Math.cos(m.rot), dy = Math.sin(m.rot), r = mr * 0.55;
+  const lit = lumAt(pl.x + dx * r, pl.y + dy * r);
+  const dark = lumAt(pl.x - dx * r, pl.y - dy * r);
+  assert.ok(lit > dark * 1.5, '밝은 면 ' + lit.toFixed(1) + ' vs 반대쪽 ' + dark.toFixed(1));
+});
+
 test('렌더러가 실제 위상을 쓰고, 예전 겹친 공 버그가 없다', () => {
   const src = fs.readFileSync(path.join(__dirname, '../public/assets/render.js'), 'utf8');
   assert.ok(src.indexOf('SYNODIC_MONTH = 29.53058867') >= 0, '삭망월 상수가 없다');

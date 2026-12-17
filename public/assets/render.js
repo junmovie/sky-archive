@@ -911,14 +911,20 @@
 
   /**
    * 밝은 면의 화면 회전각(라디안, 캔버스 기준 시계방향).
-   * 포스터 하늘은 관측자가 하늘을 바라보는 쪽을 따라간다:
-   * 북반구는 남쪽(오른쪽=서쪽), 남반구는 북쪽(오른쪽=동쪽)을 바라본 구도다.
-   * 그래서 남반구에서는 같은 초승달이 반대쪽으로 기운다.
+   *
+   * 관측자가 달을 바라보는 시선(m = dirVec(altM, azM))에 수직인 천구 접평면을 세우고,
+   * 그 평면의 오른쪽 단위벡터 r 과 천정 쪽 위쪽 단위벡터 u 에 태양 방향 s 를 내적한다.
+   *   r = ( cos azM, -sin azM, 0 )                — 수평, 시선 방위에서 시계방향 90°
+   *   u = ( -sin aM sin azM, -sin aM cos azM, cos aM ) — 시선 방향의 천정 투영
+   * 밝은 면(+X)이 태양 쪽을 향하므로 rot = atan2(-s·u, s·r).
+   * 방위각이 그대로 들어가므로 북반구·남반구 모두 실제 시선 방향이 자동으로 반영된다
+   * (예전의 southern 분기·m.e - s.e 근사는 기울기가 달이 기운 방향과 어긋났다).
    */
-  function brightLimbAngle(altM, azM, altS, azS, southern) {
-    var m = dirVec(altM, azM), s = dirVec(altS, azS);
-    var dx = southern ? (s.e - m.e) : (m.e - s.e);   // 화면 오른쪽 성분
-    var dy = s.u - m.u;                               // 화면 위쪽 성분
+  function brightLimbAngle(altM, azM, altS, azS) {
+    var aM = altM * D2R, zM = azM * D2R;
+    var s = dirVec(altS, azS);
+    var dx = s.e * Math.cos(zM) - s.n * Math.sin(zM);   // s·r (화면 오른쪽 성분)
+    var dy = -s.e * Math.sin(aM) * Math.sin(zM) - s.n * Math.sin(aM) * Math.cos(zM) + s.u * Math.cos(aM); // s·u (화면 위쪽 성분)
     return Math.atan2(-dy, dx);
   }
 
@@ -952,7 +958,7 @@
       elongate: elong, waxing: waxing,
       phase: phase, illum: (1 - Math.cos(elong * D2R)) / 2, age: phase * SYNODIC_MONTH,
       dist: mn.dist, sizeScale: 384400 / mn.dist,
-      rot: brightLimbAngle(ma.alt, ma.az, sa.alt, sa.az, southern),
+      rot: brightLimbAngle(ma.alt, ma.az, sa.alt, sa.az),
       jd: jd
     };
   }
@@ -1067,7 +1073,9 @@
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rot);                            // 실제 기울기 — 밝은 면이 태양 쪽을 향한다
-    if (waning) ctx.scale(-1, 1);               // 하현·그믐은 좌우를 뒤집어 그린다
+    /* rot 이 실제 태양 방향에서 온 값이면 기움(waning)도 이미 그 각에 들어 있다.
+       여기서 또 뒤집으면 밝은 면이 태양 반대쪽으로 가므로, rot 이 없을 때(예전 방식)만 뒤집는다 */
+    if (waning && !isFinite(opt.rot)) ctx.scale(-1, 1);
     /* 구름 뒤의 달: 원판·지구조는 흐려지고 달무리만 남는다 */
     if (veil > 0) ctx.globalAlpha = clamp(1 - veil * 0.82, 0.16, 1);
 
@@ -1249,7 +1257,7 @@
         var pl = moonPlace(scene, x, y, w, h);
         moonX = pl.x; moonY = pl.y;
         moonR = w * 0.0205 * clamp(scene.sizeScale || 1, 0.9, 1.1);   // 근지점·원지점 ±7%
-        moonRot = scene.rot - (scene.waxing ? 0 : Math.PI);
+        moonRot = scene.rot;   // 이미 차오름·기움 모두 태양이 있는 밝은 면 방향을 가리킨다
         moonVeil = clamp((cloud - 40) / 55, 0, 1);
         mpMoon = mpReal;
         if (slot === 'night') { sunX = moonX; sunY = moonY; }         // 달빛 산란도 달 자리에서
