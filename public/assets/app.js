@@ -65,6 +65,7 @@
   };
 
   var seq = { A: 0, B: 0 };
+  var renderSeq = { A: 0, B: 0 };
   var timers = {};
 
   /* ---------------------------------------------------------- 기본 유틸 */
@@ -81,6 +82,17 @@
   }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function ratioSpec() { return RATIOS[state.ratio] || RATIOS.story; }
+
+  /* 클릭 즉시 로딩 표시를 먼저 페인트한 뒤 무거운 캔버스·기상 연산을 돌린다 (INP 지연 방지) */
+  var rafFn = (typeof window !== 'undefined' && window.requestAnimationFrame)
+    ? function (fn) { return window.requestAnimationFrame(fn); }
+    : function (fn) { return setTimeout(fn, 16); };
+  function afterPaint(fn) {
+    rafFn(function () { setTimeout(fn, 0); });
+  }
+  function normQuery(s) {
+    return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
+  }
 
   function hhmm(h) {
     var m = Math.round(((h % 24) + 24) % 24 * 60) % 1440;
@@ -375,14 +387,25 @@
     resizeTimer = setTimeout(function () {
       // PC↔모바일 경계를 넘으면 시트 탭 상태를 다시 맞힌다 (서랍 열림/닫힘 포함)
       if (isMobile()) setMTab(state.mtab);
-      if (state.skyA) renderPlate('A', 1);
-      if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
+      if (state.skyA) scheduleRender('A', 1);
+      if (state.mode === 'two' && state.skyB) scheduleRender('B', 1);
     }, 160);
   }
 
   function renderAll(q) {
     renderPlate('A', q);
     if (state.mode === 'two') renderPlate('B', q);
+  }
+
+  /** 무거운 캔버스 그리기를 다음 페인트 뒤로 미룬다 — 같은 판에 겹쳐 부르면 마지막 것만 그린다 */
+  function scheduleRender(which, quality, done) {
+    var id = ++renderSeq[which];
+    afterPaint(function () {
+      if (id !== renderSeq[which]) return;
+      renderPlate(which, quality);
+      if (done) done();
+    });
+    return id;
   }
 
   /* ------------------------------------------------------------ 하루 바 */
@@ -465,7 +488,7 @@
         var sky = which === 'A' ? state.skyA : state.skyB;
         st.hour = sky ? slotHour(sky, id) : null;
         markSlots(which);
-        if (sky) { updateBar(which); renderPlate(which, 1); updateSoundState(); persist(); syncUrl(); }
+        if (sky) { updateBar(which); scheduleRender(which, 1); updateSoundState(); persist(); syncUrl(); }
         else loadSky(which);
       });
       host.appendChild(b);
@@ -501,7 +524,8 @@
       b.addEventListener('click', function () {
         state.tone = id;
         buildTones();
-        renderAll(1);
+        scheduleRender('A', 1);
+        if (state.mode === 'two') scheduleRender('B', 1);
         persist();
         syncUrl();
       });
@@ -535,7 +559,7 @@
     var text = String(t('notechip.' + key + 'Text') || '').slice(0, 24);
     st.note = text;
     if (input) input.value = text;
-    renderPlate(which, 1);
+    scheduleRender(which, 1);
     persist();
   }
 
@@ -558,11 +582,11 @@
   function markChips(which) {
     var host = $(which === 'A' ? 'chipsA' : 'chipsB');
     var st = which === 'A' ? state.A : state.B;
-    if (!host || !st.city) return;
-    var id = st.city.chip ? st.city.chip.id : null;
+    if (!host) return;
+    var id = (st.city && st.city.chip) ? st.city.chip.id : null;
     var kids = host.children;
     for (var i = 0; i < kids.length; i++) {
-      kids[i].className = 'chip' + (kids[i].getAttribute('data-chip') === id ? ' is-on' : '');
+      kids[i].className = 'chip' + (id && kids[i].getAttribute('data-chip') === id ? ' is-on' : '');
     }
   }
 
@@ -579,26 +603,40 @@
     var st = which === 'A' ? state.A : state.B;
     st.city = c;
     st.level = null;          /* 도시가 바뀌면 빛공해 등급은 서버가 다시 정한다 */
+    /* 이전 검색·불러오기가 뒤늦게 도착해 새 도시를 덮지 않게 취소한다 */
+    clearTimeout(searchTimers[which]);
+    searchSeq[which]++;
+    hideList(which);
     var input = $(which === 'A' ? 'cityA' : 'cityB');
     if (input) input.value = cityLabel(c);
     markChips(which);
-    hideList(which);
-    setBusy(which, true);
+    updateSplitSwitch();
+    setBusy(which, true);      /* 클릭 즉시 로딩 상태를 먼저 보여 준다 */
     loadSky(which);
   }
 
   /* --------------------------------------------------------- 도시 검색 */
 
   var searchTimers = {};
+  var searchSeq = { A: 0, B: 0 };
+  var listQuery = { A: '', B: '' };     /* 지금 목록이 어떤 검색어의 결과인지 */
 
   function hideList(which) {
     var el = $(which === 'A' ? 'listA' : 'listB');
     var inp = $(which === 'A' ? 'cityA' : 'cityB');
     if (el) { el.hidden = true; el.innerHTML = ''; }
     if (inp) inp.setAttribute('aria-expanded', 'false');
+    listQuery[which] = '';
   }
 
-  function renderList(which, items) {
+  function cityFromResult(c) {
+    return {
+      chip: null, name: c.name, country: c.country || '', admin1: c.admin1 || '',
+      lat: c.lat, lon: c.lon, tz: c.tz || 'auto', population: c.population || 0
+    };
+  }
+
+  function renderList(which, items, q) {
     var el = $(which === 'A' ? 'listA' : 'listB');
     var inp = $(which === 'A' ? 'cityA' : 'cityB');
     if (!el) return;
@@ -620,24 +658,86 @@
         m.textContent = [c.admin1 && c.admin1 !== c.name ? c.admin1 : '', c.country || ''].filter(Boolean).join(' · ');
         b.appendChild(n);
         b.appendChild(m);
-        b.addEventListener('click', function () {
-          pickCity(which, { chip: null, name: c.name, country: c.country || '', admin1: c.admin1 || '', lat: c.lat, lon: c.lon, tz: c.tz || 'auto', population: c.population || 0 });
-        });
+        b.addEventListener('click', function () { pickCity(which, cityFromResult(c)); });
         el.appendChild(b);
       });
     }
     el.hidden = false;
     if (inp) inp.setAttribute('aria-expanded', 'true');
+    listQuery[which] = normQuery(q);
   }
 
-  function searchCities(which, q) {
+  function searchCities(which, q, tok) {
     fetch('api/cities?q=' + encodeURIComponent(q) + '&lang=' + state.lang)
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        if (tok != null && tok !== searchSeq[which]) return;
+        var inp = $(which === 'A' ? 'cityA' : 'cityB');
+        if (inp && normQuery(inp.value) !== normQuery(q)) return;   /* 입력이 바뀌면 옛 결과를 버린다 */
         if (!j || !j.ok) throw new Error('search failed');
-        renderList(which, j.results || []);
+        renderList(which, j.results || [], q);
       })
-      .catch(function (e) { logErr(e); renderList(which, []); });
+      .catch(function (e) {
+        if (tok != null && tok !== searchSeq[which]) return;
+        logErr(e);
+        renderList(which, [], q);
+      });
+  }
+
+  /** 검색창에 직접 입력한 도시명으로 최신 지오코딩 좌표를 다시 조회해 첫 결과로 바꾼다 */
+  function resolveCityByName(which, q) {
+    var tok = ++searchSeq[which];
+    clearTimeout(searchTimers[which]);
+    hideList(which);
+    setBusy(which, true);
+    afterPaint(function () {
+      if (tok !== searchSeq[which]) return;
+      fetch('api/cities?q=' + encodeURIComponent(q) + '&lang=' + state.lang)
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (tok !== searchSeq[which]) return;
+          var list = (j && j.results) || [];
+          if (!j || !j.ok || !list.length) { setBusy(which, false); toast(t('city.empty')); return; }
+          pickCity(which, cityFromResult(list[0]));
+        })
+        .catch(function (e) {
+          if (tok !== searchSeq[which]) return;
+          logErr(e);
+          setBusy(which, false);
+          toast(t('err.network'));
+        });
+    });
+  }
+
+  /**
+   * 검색창의 현재 글자로 도시를 확정한다.
+   *  1) 자동완성 목록이 지금 입력값의 결과면 첫 항목(명시적으로 고른 좌표)을 쓴다
+   *  2) 이미 선택된 도시와 입력값이 정확히 같으면 좌표를 다시 묻지 않고 유지한다
+   *  3) 직접 입력한 이름은 지오코딩을 새로 조회한다 (옛 lat/lon 캐시를 쓰지 않는다)
+   */
+  function commitCityInput(which, force) {
+    var input = $(which === 'A' ? 'cityA' : 'cityB');
+    var st = which === 'A' ? state.A : state.B;
+    if (!input) return;
+    var q = input.value.trim();
+    if (!q) { hideList(which); toast(t('err.bad_coords')); setBusy(which, false); return; }
+    var list = $(which === 'A' ? 'listA' : 'listB');
+    if (list && !list.hidden && listQuery[which] === normQuery(q)) {
+      var first = list.firstChild;
+      if (first && typeof first.click === 'function' && first.className !== 'c-empty') {
+        first.click();
+        return;
+      }
+      hideList(which);
+      toast(t('city.empty'));
+      return;
+    }
+    if (st.city && normQuery(cityLabel(st.city)) === normQuery(q)) {
+      hideList(which);
+      if (force || !(which === 'A' ? state.skyA : state.skyB)) loadSky(which);
+      return;
+    }
+    resolveCityByName(which, q);
   }
 
   /* ------------------------------------------------------------- 불러오기 */
@@ -645,7 +745,10 @@
   function setBusy(which, on) {
     state.busy[which] = on;
     var fig = $(which === 'A' ? 'figA' : 'figB');
-    if (fig) fig.className = 'plate' + (on ? ' is-busy' : '');
+    if (fig) {
+      fig.className = 'plate' + (on ? ' is-busy' : '');
+      fig.setAttribute('aria-busy', on ? 'true' : 'false');
+    }
     var note = $('stageNote');
     if (note) {
       if (state.busy.A || state.busy.B) note.textContent = t('stage.loading');
@@ -663,6 +766,12 @@
 
   function loadSky(which) {
     var st = which === 'A' ? state.A : state.B;
+    var input = $(which === 'A' ? 'cityA' : 'cityB');
+    /* 검색창에 다른 도시명이 입력돼 있으면 옛 좌표로 그리지 않고 지오코딩부터 다시 한다 */
+    if (input && input.value.trim() && (!st.city || normQuery(input.value) !== normQuery(cityLabel(st.city)))) {
+      resolveCityByName(which, input.value.trim());
+      return;
+    }
     if (!st.city) { toast(t('err.bad_coords')); setBusy(which, false); return; }
     var hour = (st.hour == null) ? null : st.hour;
     var url = 'api/sky?date=' + encodeURIComponent(state.date) +
@@ -676,30 +785,33 @@
       (st.level == null ? '' : '&level=' + st.level) +
       (st.city.population ? '&pop=' + encodeURIComponent(st.city.population) : '');
     var token = ++seq[which];
-    setBusy(which, true);
-    fetch(url)
-      .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
-      .then(function (res) {
-        if (token !== seq[which]) return;
-        var j = res.body;
-        if (!j || j.ok !== true) {
-          var code = (j && j.error) || null;
-          throw new Error(code ? t('err.' + code) : ((j && j.message) || t('err.generic')));
-        }
-        applySky(which, j);
-        setBusy(which, false);
-      })
-      .catch(function (e) {
-        if (token !== seq[which]) return;
-        logErr(e);
-        setBusy(which, false);
-        var msg = String(e && e.message || '');
-        if (!msg || msg === 'Failed to fetch' || msg.indexOf('NetworkError') >= 0) msg = t('err.network');
-        toast(msg.slice(0, 120));
-      });
+    renderSeq[which]++;              /* 대기 중이던 옛 캔버스 그리기는 버린다 */
+    setBusy(which, true);            /* 로딩 상태를 먼저 칠하고 */
+    afterPaint(function () {         /* 다음 페인트 뒤에 기상 요청·캔버스 연산을 돌린다 */
+      if (token !== seq[which]) return;
+      fetch(url)
+        .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
+        .then(function (res) {
+          if (token !== seq[which]) return;
+          var j = res.body;
+          if (!j || j.ok !== true) {
+            var code = (j && j.error) || null;
+            throw new Error(code ? t('err.' + code) : ((j && j.message) || t('err.generic')));
+          }
+          applySky(which, j, token);
+        })
+        .catch(function (e) {
+          if (token !== seq[which]) return;
+          logErr(e);
+          setBusy(which, false);
+          var msg = String(e && e.message || '');
+          if (!msg || msg === 'Failed to fetch' || msg.indexOf('NetworkError') >= 0) msg = t('err.network');
+          toast(msg.slice(0, 120));
+        });
+    });
   }
 
-  function applySky(which, sky) {
+  function applySky(which, sky, token) {
     if (which === 'A') state.skyA = sky; else state.skyB = sky;
     var st = which === 'A' ? state.A : state.B;
     if (!st.city) {
@@ -712,13 +824,16 @@
     else if (st.hour == null) st.hour = sky.hour == null ? 12 : sky.hour;
 
     var input = $(which === 'A' ? 'cityA' : 'cityB');
-    if (input) input.value = cityLabel(st.city);
+    if (input && document.activeElement !== input) input.value = cityLabel(st.city);
     markChips(which);
     updateChipFade();
     updateSplitSwitch();
     markSlots(which);
     updateBar(which);
-    renderPlate(which, 1);
+    /* 무거운 포스터 그리기는 다음 페인트 뒤로 — 로딩 표시가 먼저 화면에 찍힌다 */
+    scheduleRender(which, 1, function () {
+      if (token == null || token === seq[which]) setBusy(which, false);
+    });
     if (which === 'A') {
       document.documentElement.style.setProperty('--accent', sky.accent || '#B08A4A');
       state.heroUsed = false;
@@ -778,10 +893,10 @@
     if (!one) {
       if (!state.B.city) state.B.city = state.A.city;
       if (!state.skyB && state.B.city) { setBusy('B', true); loadSky('B'); }
-      else if (state.skyB) { updateBar('B'); renderPlate('B', 1); }
+      else if (state.skyB) { updateBar('B'); scheduleRender('B', 1); }
     }
     // 모드가 바뀌면 A 카드 크기도 달라진다 — 새 크기 해상도로 다시 그린다
-    if (state.skyA) renderPlate('A', 1);
+    if (state.skyA) scheduleRender('A', 1);
     persist();
     syncUrl();
   }
@@ -1112,7 +1227,14 @@
   var buildTimer = null;
   function scheduleExportBuild() {
     clearTimeout(buildTimer);
-    buildTimer = setTimeout(buildExport, 200);
+    buildTimer = setTimeout(function () {
+      /* 1080×1920 저장용 캔버스 생성 — 입력·페인트가 끝난 유휴 시간에 돌린다 */
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(function () { buildExport(); }, { timeout: 1500 });
+      } else {
+        buildExport();
+      }
+    }, 350);
   }
   function buildExport() {
     if (!state.skyA) return;
@@ -1380,7 +1502,8 @@
     }
     updateSaveSub();
     store('sa.ratio', id);
-    renderAll(1);
+    scheduleRender('A', 1);
+    if (state.mode === 'two') scheduleRender('B', 1);
     scheduleExportBuild();
   }
 
@@ -1509,7 +1632,7 @@
         } catch (e) { logErr(e); }
         state.photo = { palette: pal, thumb: thumb };
         renderPhotoUI();
-        renderPlate('A', 1);
+        scheduleRender('A', 1);
         updateBar('A');
         persist();
       };
@@ -1548,7 +1671,7 @@
     var inp = $('photoInput');
     if (inp) inp.value = '';
     renderPhotoUI();
-    renderPlate('A', 1);
+    scheduleRender('A', 1);
     updateBar('A');
     persist();
   }
@@ -1669,12 +1792,13 @@
     function add(font, sample) {
       try { jobs.push(document.fonts.load(font, sample)); } catch (e) { /* noop */ }
     }
-    add('400 40px "Bodoni Moda"', 'Seoul');
-    add('300 30px Inter', 'The sky');
-    add('400 20px "JetBrains Mono"', '0123');
-    add('400 30px "Noto Sans KR"', '서울');
-    add('300 30px "Noto Sans JP"', '東京');
-    add('400 40px "Noto Serif KR"', '서울');
+    add('600 40px "Bodoni Moda"', 'Seoul');
+    add('500 30px Inter', 'The sky');
+    add('600 30px Inter', 'The sky');
+    add('600 20px "JetBrains Mono"', '0123');
+    add('600 30px "Noto Sans KR"', '서울');
+    add('600 30px "Noto Sans JP"', '東京');
+    add('600 40px "Noto Serif KR"', '서울');
     // 폰트 파일이 실제로 다 내려온 뒤 한 번 더 그린다 — 늦게 도착한 폰트로 글자가 흐려지는 것을 막는다
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
     return Promise.race([
@@ -1791,8 +1915,8 @@
       SR.onReady(function () {
         clearTimeout(skyReadyTimer);
         skyReadyTimer = setTimeout(function () {
-          if (state.skyA) renderPlate('A', 1);
-          if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
+          if (state.skyA) scheduleRender('A', 1);
+          if (state.mode === 'two' && state.skyB) scheduleRender('B', 1);
         }, 60);
       });
     }
@@ -1838,8 +1962,8 @@
 
     waitFonts().then(function () {
       heroHold.then(function (ok) {
-        if (state.skyA) renderPlate('A', 1);            // 폰트 적용해 한 번 더 선명하게
-        if (state.mode === 'two' && state.skyB) renderPlate('B', 1);
+        if (state.skyA) scheduleRender('A', 1);            // 폰트 적용해 한 번 더 선명하게
+        if (state.mode === 'two' && state.skyB) scheduleRender('B', 1);
         var needA = !state.skyA || fromUrl || restored;  // 요청한 하늘로 다시 확인
         if (needA && state.A.city) { setBusy('A', true); loadSky('A'); }
         if (state.mode === 'two') { setBusy('B', true); loadSky('B'); }
@@ -1937,16 +2061,27 @@
       if (input) {
         input.addEventListener('input', function () {
           var q = input.value.trim();
+          var st = which === 'A' ? state.A : state.B;
           clearTimeout(searchTimers[which]);
-          if (q.length < 2) { hideList(which); return; }
-          searchTimers[which] = setTimeout(function () { searchCities(which, q); }, 280);
+          searchSeq[which]++;
+          hideList(which);
+          /* 입력값이 바뀌면 이전 도시의 좌표 캐시를 버린다 — 옛 lat/lon 으로 다른 도시를 그리지 않게 */
+          if (!st.city || normQuery(q) !== normQuery(cityLabel(st.city))) {
+            if (st.city) { st.city = null; st.level = null; markChips(which); updateSplitSwitch(); }
+            seq[which]++;            /* 진행 중이던 옛 도시 요청 취소 */
+            renderSeq[which]++;      /* 대기 중이던 옛 캔버스 그리기 취소 */
+            if (state.busy[which]) setBusy(which, false);
+          }
+          if (q.length < 2) return;
+          var tok = searchSeq[which];
+          searchTimers[which] = setTimeout(function () { searchCities(which, q, tok); }, 280);
         });
         input.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape') hideList(which);
+          if (e.key === 'Escape') { hideList(which); return; }
           if (e.key === 'Enter') {
             e.preventDefault();
-            var first = $(which === 'A' ? 'listA' : 'listB');
-            if (first && !first.hidden && first.firstChild && first.firstChild.click) first.firstChild.click();
+            e.stopPropagation();
+            commitCityInput(which);
           }
         });
         input.addEventListener('blur', function () { setTimeout(function () { hideList(which); }, 180); });
@@ -1958,14 +2093,14 @@
           st.slot = null;
           updateBar(which);
           markSlots(which);
-          renderPlate(which, 0.55);
+          scheduleRender(which, 0.55);
           updateDiff();
         });
         var commit = function () {
           var st = which === 'A' ? state.A : state.B;
           st.hour = parseInt(range.value, 10) / 60;
           st.slot = null;
-          renderPlate(which, 1);
+          scheduleRender(which, 1);
           updateDiff();
           updateSoundState();
           persist();
@@ -1979,28 +2114,29 @@
 
     $('noteA').addEventListener('input', function () {
       state.A.note = $('noteA').value.slice(0, 60);
-      renderPlate('A', 1);
+      scheduleRender('A', 1);
       persist();
       syncUrl();
     });
     $('noteB').addEventListener('input', function () {
       state.B.note = $('noteB').value.slice(0, 60);
-      if (state.mode === 'two') renderPlate('B', 1);
+      if (state.mode === 'two') scheduleRender('B', 1);
       persist();
       syncUrl();
     });
     $('form').addEventListener('submit', function (e) {
       e.preventDefault();
       state.heroUsed = false;
-      loadSky('A');
-      if (state.mode === 'two') loadSky('B');
+      /* 생성/엔터 — 검색창에 다른 도시명이 있으면 최신 좌표로 다시 조회한 뒤 그린다 */
+      commitCityInput('A', true);
+      if (state.mode === 'two') commitCityInput('B', true);
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') { if (state.sound) Sound.off(); }
       else if (state.sound) updateSoundState();
     });
 
-    if (!state.skyA) renderPlate('A', 1);
+    if (!state.skyA) scheduleRender('A', 1);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

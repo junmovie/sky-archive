@@ -201,7 +201,7 @@ test('포스터 문구 예시 칩이 입력창 아래에 있고, 세 언어 문�
   assert.ok(html.indexOf('id="noteChipsB"') >= 0, 'noteB 예시 칩이 없다');
   assert.ok(app.indexOf('buildNoteChips') >= 0, 'app.js 가 칩을 만들지 않는다');
   assert.ok(app.indexOf('function applyNoteChip') >= 0, '칩 클릭 처리기가 없다');
-  assert.ok(/applyNoteChip[\s\S]{0,400}renderPlate\(which, 1\)/.test(app.slice(app.indexOf('function applyNoteChip'))), '칩을 누르면 다시 그리지 않는다');
+  assert.ok(/applyNoteChip[\s\S]{0,400}(?:renderPlate|scheduleRender)\(which, 1\)/.test(app.slice(app.indexOf('function applyNoteChip'))), '칩을 누르면 다시 그리지 않는다');
   ['born', 'met', 'wed', 'trip'].forEach((k) => {
     I18.LANGS.forEach((lang) => {
       assert.strictEqual(typeof I18.get(lang, 'notechip.' + k), 'string', lang + ' notechip.' + k);
@@ -634,7 +634,7 @@ test('paintSky 는 바탕 → 틴트 → 구름 → 톤 순서로 얹고, 로딩
   assert.ok(render.indexOf('preloadClouds: preloadClouds') > 0, 'preloadClouds 가 export 되지 않는다');
   assert.ok(render.indexOf('textureFor: textureFor') > 0, 'textureFor 가 export 되지 않는다');
   assert.ok(app.indexOf('SR.onReady(') > 0, 'app.js 가 사진 로딩 뒤 다시 그리지 않는다');
-  assert.match(app, /SR\.onReady\([\s\S]{0,320}renderPlate\('A', 1\)/, 'onReady 콜백이 포스터를 다시 그리지 않는다');
+  assert.match(app, /SR\.onReady\([\s\S]{0,320}(?:renderPlate|scheduleRender)\('A', 1\)/, 'onReady 콜백이 포스터를 다시 그리지 않는다');
   assert.match(app, /preloadSkyImage[\s\S]{0,240}SR\.preloadSkies\(\[SR\.textureFor/, '필요한 바탕 한 장을 먼저 받지 않는다');
   assert.match(app, /SR\.preloadClouds\(SR\.cloudIdsFor\(sky\)\)/, '이 하늘의 구름 텍스처를 먼저 받지 않는다');
   assert.ok(render.indexOf("ctx.globalCompositeOperation = 'soft-light'") > 0, '기상 틴트가 블렌딩이 아니다');
@@ -825,4 +825,77 @@ test('공유 링크는 빛공해 등급(au/bu)을 보존하고, 2분할이 아�
   // 범위를 벗어난 값은 0~2 로 접는다
   const clampd = U.build({ date: '2024-03-15', mode: 'one', A: { city: { lat: 1, lon: 2, tz: 'auto' }, level: 7 } });
   assert.strictEqual(clampd.get('au'), '2');
+});
+
+/* ── 2026-12-19: 도시 재검색 전환 · 영문 가독성 · INP(로딩 선페인트) ── */
+
+test('도시 재검색: 입력이 바뀌면 옛 좌표를 버리고, 엔터/생성 시 현재 도시명으로 다시 지오코딩한다', () => {
+  // 입력값 변경 → 선택 좌표 초기화 · 진행 중 요청 취소
+  assert.ok(app.indexOf('function commitCityInput') > 0, '검색창 확정 처리기가 없다');
+  assert.ok(app.indexOf('function resolveCityByName') > 0, '도시명 지오코딩 처리기가 없다');
+  const inputAt = app.indexOf("input.addEventListener('input'");
+  const inputBlock = app.slice(inputAt, inputAt + 1200);
+  assert.match(inputBlock, /if \(!st\.city \|\| normQuery\(q\) !== normQuery\(cityLabel\(st\.city\)\)\) \{[\s\S]{0,200}st\.city = null;/, '입력이 바뀌어도 옛 좌표가 남는다');
+  assert.match(inputBlock, /seq\[which\]\+\+/, '진행 중이던 옛 도시 요청을 취소하지 않는다');
+  assert.match(inputBlock, /renderSeq\[which\]\+\+/, '대기 중이던 옛 캔버스 그리기를 취소하지 않는다');
+
+  // 엔터 → 목록이 없으면 지금 입력값으로 지오코딩
+  assert.match(app, /if \(e\.key === 'Enter'\) \{[\s\S]{0,120}commitCityInput\(which\)/, '엔터가 검색창 확정을 부르지 않는다');
+  // 자동완성 목록은 지금 입력값의 결과일 때만 쓴다 (옛 검색어 결과 클릭 방지)
+  assert.ok(app.indexOf('listQuery[which] === normQuery(q)') > 0, '목록 결과의 검색어를 확인하지 않는다');
+  // 직접 입력 → api/cities?q= 로 최신 좌표를 다시 조회
+  const resolveAt = app.indexOf('function resolveCityByName');
+  const resolveBlock = app.slice(resolveAt, resolveAt + 1200);
+  assert.ok(resolveBlock.indexOf("fetch('api/cities?q=' + encodeURIComponent(q)") > 0, '지오코딩을 다시 조회하지 않는다');
+  assert.ok(resolveBlock.indexOf('pickCity(which, cityFromResult(list[0]))') > 0, '첫 결과 좌표로 도시를 바꾸지 않는다');
+  // 같은 도시가 그대로면 좌표 재조회 없이 유지 (날짜·시간만 바꾼 경우)
+  assert.match(app, /if \(st\.city && normQuery\(cityLabel\(st\.city\)\) === normQuery\(q\)\) \{[\s\S]{0,140}loadSky\(which\);/, '같은 도시인데 다시 지오코딩한다');
+  // 스카이 요청도 입력값과 선택 도시가 다르면 옛 좌표로 보내지 않는다
+  const loadAt = app.indexOf('function loadSky(which)');
+  const loadBlock = app.slice(loadAt, loadAt + 700);
+  assert.match(loadBlock, /input\.value\.trim\(\) && \(!st\.city \|\| normQuery\(input\.value\) !== normQuery\(cityLabel\(st\.city\)\)\)[\s\S]{0,120}resolveCityByName/, 'loadSky 가 옛 좌표로 요청한다');
+  // 폼 제출(생성)도 현재 입력값 기준으로 확정한다
+  assert.match(app, /addEventListener\('submit'[\s\S]{0,260}commitCityInput\('A', true\)/, '생성 제출이 입력 도시명을 반영하지 않는다');
+});
+
+test('영문 가독성: 포스터 글씨 굵기·크기·자간과 다크 텍스트 섀도우를 적용한다', () => {
+  assert.ok(render.indexOf('function setTextShadow') > 0 && render.indexOf('function clearTextShadow') > 0, '텍스트 섀도우 도우미가 없다');
+  const story = render.slice(render.indexOf('function drawStory'), render.indexOf('function drawDuo'));
+  // 문구 300→500 · 38→42, 도시명 400→600 · 96→104
+  assert.ok(story.indexOf('var quoteSize = 42 * u;') > 0, '문구 크기가 커지지 않았다');
+  assert.match(story, /setFont\(ctx, F\.sans, quoteSize, 500\)/, '문구가 아직 얇다');
+  assert.ok(story.indexOf('var citySize = 104 * u;') > 0, '도시명 크기가 커지지 않았다');
+  assert.match(story, /setFont\(ctx, F\.serif, citySize, 600\)/, '도시명이 아직 얇다');
+  assert.ok(story.indexOf('setTracking(ctx, 1.6 * u)') > 0, '도시명 자간이 없다');
+  assert.ok(story.indexOf('setTextShadow(ctx, 16 * u, 0.62)') > 0, '문구에 다크 섀도우가 없다');
+  assert.ok(story.indexOf('setTextShadow(ctx, 24 * u, 0.66)') > 0, '도시명에 다크 섀도우가 없다');
+  assert.ok(story.indexOf('setTextShadow(ctx, 12 * u, 0.58)') > 0, '메타 줄에 다크 섀도우가 없다');
+  const duo = render.slice(render.indexOf('function drawDuo'), render.indexOf('function drawA4'));
+  assert.ok(duo.indexOf('setFont(ctx, F.serif, 44, 600)') > 0, '2분할 도시명 굵기가 부족하다');
+  assert.ok(duo.indexOf('setTextShadow(ctx, 12, 0.62)') > 0, '2분할 도시명에 섀도우가 없다');
+  // 굵은 웨이트(600)를 받아 오도록 폰트 링크에 추가
+  assert.match(html, /Bodoni\+Moda:opsz,wght@6\.\.96,400;6\.\.96,500;6\.\.96,600/, 'Bodoni Moda 600 웨이트가 없다');
+  assert.match(html, /Inter:wght@300;400;500;600/, 'Inter 600 웨이트가 없다');
+  assert.match(html, /JetBrains\+Mono:wght@400;500;600/, 'JetBrains Mono 600 웨이트가 없다');
+});
+
+test('INP 개선: 클릭 즉시 로딩 표시를 먼저 칠하고 캔버스 연산은 다음 프레임으로 미룬다', () => {
+  assert.ok(app.indexOf('function afterPaint') > 0, 'afterPaint 가 없다');
+  assert.ok(app.indexOf('window.requestAnimationFrame') > 0, 'requestAnimationFrame 을 쓰지 않는다');
+  assert.ok(app.indexOf('function scheduleRender') > 0, 'scheduleRender 가 없다');
+  assert.ok(app.indexOf('requestIdleCallback') > 0, '저장용 캔버스 생성이 유휴 시간으로 밀리지 않는다');
+  // 로딩 배지 요소와 스타일
+  assert.ok(html.indexOf('class="plate-loading"') > 0, '로딩 배지가 없다');
+  assert.ok(css.indexOf('.plate.is-busy .plate-loading{opacity:1}') > 0, '로딩 배지 표시 규칙이 없다');
+  assert.ok(app.indexOf("fig.setAttribute('aria-busy'") > 0, 'aria-busy 표시가 없다');
+  // loadSky: busy 를 먼저 켜고 fetch·applySky 는 afterPaint 뒤
+  const load = app.slice(app.indexOf('function loadSky(which)'), app.indexOf('function applySky(which'));
+  assert.match(load, /setBusy\(which, true\);[\s\S]{0,200}afterPaint\(function \(\) \{[\s\S]{0,200}fetch\(url\)/, '로딩 표시보다 기상 요청이 먼저다');
+  // applySky: 캔버스는 scheduleRender 로 미루고, 그리기가 끝난 뒤 busy 해제
+  const apply = app.slice(app.indexOf('function applySky(which'), app.indexOf('function updateDiff'));
+  assert.match(apply, /scheduleRender\(which, 1, function \(\) \{[\s\S]{0,120}setBusy\(which, false\)/, 'applySky 가 캔버스를 다음 프레임으로 미루지 않는다');
+  // 도시 선택·톤·슬롯·저장비율 같은 클릭도 캔버스 그리기를 미룬다
+  assert.match(app, /function pickCity[\s\S]{0,500}setBusy\(which, true\);/, 'pickCity 가 즉시 로딩 표시를 하지 않는다');
+  const tones = app.slice(app.indexOf('function buildTones'), app.indexOf('function buildNoteChips'));
+  assert.ok(tones.indexOf('scheduleRender') > 0 && tones.indexOf('renderAll(1)') < 0, '톤 클릭 등에 동기 renderAll(1) 이 남아 있다');
 });

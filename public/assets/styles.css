@@ -82,6 +82,17 @@ a{color:inherit}
 body[data-ratio="feed"] .plate{max-width:calc(var(--plate-h) * 0.8)}
 body[data-ratio="feed"] .plate-canvas{aspect-ratio:4 / 5}
 .plate.is-busy .plate-canvas{opacity:.45}
+/* 클릭 즉시 보이는 로딩 배지 — 캔버스 연산을 다음 프레임으로 미루기 전에 먼저 페인트된다 */
+.plate-loading{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  padding:7px 13px;border-radius:999px;background:rgba(8,11,18,.66);
+  border:1px solid rgba(255,255,255,.22);color:#FFF;
+  font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.12em;
+  text-transform:uppercase;white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .12s ease;text-shadow:0 1px 4px rgba(0,0,0,.6);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+}
+.plate.is-busy .plate-loading{opacity:1}
 /* 환경음 토글은 포스터 밖 액션 줄에 있다 — 캔버스 위에 겹치지 않으므로 저장 이미지에 찍히지 않는다 */
 .tool-sound .s-on{display:none}
 .tool-sound.is-on .s-on{display:block}

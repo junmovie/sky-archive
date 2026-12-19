@@ -619,6 +619,23 @@
   function setFont(ctx, family, size, weight) {
     ctx.font = (weight || 400) + ' ' + Math.max(1, Math.round(size)) + 'px ' + family;
   }
+  /** 자간 — 지원하는 브라우저(Chrome/Safari 최신)에서만 적용되고 없으면 무시된다 */
+  function setTracking(ctx, px) {
+    try { if ('letterSpacing' in ctx) ctx.letterSpacing = (px ? px : 0) + 'px'; } catch (e) { /* noop */ }
+  }
+  /** 밝은 아침·낮 하늘 위에서도 영문이 묻히지 않게 — 은은한 다크 텍스트 섀도우 */
+  function setTextShadow(ctx, blur, alpha) {
+    ctx.shadowColor = 'rgba(8,12,22,' + (alpha == null ? 0.6 : alpha) + ')';
+    ctx.shadowBlur = Math.max(1, blur || 10);
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = Math.max(1, Math.round((blur || 10) * 0.14));
+  }
+  function clearTextShadow(ctx) {
+    ctx.shadowColor = 'rgba(0,0,0,0)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+  }
   /** 캔버스를 화면 크기로 줄여 그릴 때 글자·선이 뭉개지지 않게 — 스무딩을 항상 켠다.
    *  (Windows PC 는 imageSmoothingQuality 기본값이 low 라서 작은 글씨가 더 지저분해진다) */
   function prepareCtx(ctx) {
@@ -1977,56 +1994,69 @@
 
     paintSky(ctx, 0, 0, w, skyH, sky, { tone: opts.tone, draft: opts.draft, photo: opts.photo });
 
-    var sg = ctx.createLinearGradient(0, skyH * 0.46, 0, skyH);
+    /* 밝은 낮 하늘에서도 글자가 묻히지 않게 아래쪽 스크림을 조금 더 깊게 깐다 */
+    var sg = ctx.createLinearGradient(0, skyH * 0.34, 0, skyH);
     sg.addColorStop(0, 'rgba(0,0,0,0)');
-    sg.addColorStop(1, 'rgba(0,0,0,0.42)');
+    sg.addColorStop(0.55, 'rgba(6,10,18,0.20)');
+    sg.addColorStop(1, 'rgba(4,8,16,0.62)');
     ctx.fillStyle = sg;
-    ctx.fillRect(0, skyH * 0.46, w, skyH * 0.54);
+    ctx.fillRect(0, skyH * 0.34, w, skyH * 0.66);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    setFont(ctx, F.mono, 24 * u, 400);
-    fillSpaced(ctx, 'SKYARCHIVE', pad, 92 * u, 5.5 * u, 'left');
-    ctx.fillStyle = 'rgba(255,255,255,0.34)';
-    ctx.fillRect(pad, 110 * u, 146 * u, 1.2 * u);
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    setFont(ctx, F.mono, 22 * u, 400);
-    fillSpaced(ctx, sky.plate_no || '', w - pad, 92 * u, 2 * u, 'right');
+    ctx.fillStyle = 'rgba(255,255,255,0.97)';
+    setFont(ctx, F.mono, 26 * u, 600);
+    setTextShadow(ctx, 10 * u, 0.55);
+    fillSpaced(ctx, 'SKYARCHIVE', pad, 92 * u, 6 * u, 'left');
+    clearTextShadow(ctx);
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.fillRect(pad, 112 * u, 152 * u, 1.2 * u);
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    setFont(ctx, F.mono, 24 * u, 600);
+    setTextShadow(ctx, 8 * u, 0.48);
+    fillSpaced(ctx, sky.plate_no || '', w - pad, 92 * u, 2.2 * u, 'right');
     if (opts.tag) {
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      setFont(ctx, F.mono, 18 * u, 400);
-      fillSpaced(ctx, opts.tag, pad, 138 * u, 2.4 * u, 'left');
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      setFont(ctx, F.mono, 20 * u, 600);
+      fillSpaced(ctx, opts.tag, pad, 142 * u, 2.6 * u, 'left');
     }
+    clearTextShadow(ctx);
 
-    var quoteSize = 38 * u;
-    setFont(ctx, F.sans, quoteSize, 300);
-    var qLines = wrapLines(ctx, note || sky.quote || '', w * 0.80, 3);
-    var citySize = 96 * u;
+    /* 영문 가독성 — 굵기 300→500 · 크기 38→42 · 자간을 살짝 넓히고 다크 섀도우 */
+    var quoteSize = 42 * u;
+    setFont(ctx, F.sans, quoteSize, 500);
+    var qLines = wrapLines(ctx, note || sky.quote || '', w * 0.86, 3);
+    var citySize = 104 * u;
     var metaY = skyH - 124 * u;
-    var cityY = metaY - 50 * u;
-    var qBottom = cityY - citySize * 1.32;
+    var cityY = metaY - 54 * u;
+    var qBottom = cityY - citySize * 1.26;
 
-    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.fillStyle = 'rgba(255,255,255,0.98)';
     ctx.textAlign = 'center';
+    setTextShadow(ctx, 16 * u, 0.62);
     for (var li = 0; li < qLines.length; li++) {
-      ctx.fillText(qLines[li], w / 2, qBottom - (qLines.length - 1 - li) * (quoteSize * 1.54));
+      ctx.fillText(qLines[li], w / 2, qBottom - (qLines.length - 1 - li) * (quoteSize * 1.48));
     }
 
     ctx.fillStyle = '#FFFFFF';
-    setFont(ctx, F.serif, citySize, 400);
+    setFont(ctx, F.serif, citySize, 600);
+    setTracking(ctx, 1.6 * u);
     var cityName = String(sky.city || '').trim() || '—';
     var cw = ctx.measureText(cityName).width;
     if (cw > w * 0.86) {
       citySize = citySize * (w * 0.86) / cw;
-      setFont(ctx, F.serif, citySize, 400);
+      setFont(ctx, F.serif, citySize, 600);
     }
+    setTextShadow(ctx, 24 * u, 0.66);
     ctx.fillText(cityName, w / 2, cityY);
+    setTracking(ctx, 0);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    setFont(ctx, F.mono, 26 * u, 400);
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    setFont(ctx, F.mono, 28 * u, 500);
     var partsMet = [sky.slot_label, sky.weather, sky.country, sky.hour_label].filter(function (x) { return !!x; });
     var metLine = partsMet.join(' · ');
-    if (ctx.measureText(metLine).width > w * 0.88) setFont(ctx, F.mono, 22 * u, 400);
-    fillSpaced(ctx, metLine, w / 2, metaY, 2.0 * u, 'center');
+    if (measureSpaced(ctx, metLine, 2.4 * u) > w * 0.88) setFont(ctx, F.mono, 24 * u, 500);
+    setTextShadow(ctx, 12 * u, 0.58);
+    fillSpaced(ctx, metLine, w / 2, metaY, 2.4 * u, 'center');
+    clearTextShadow(ctx);
     ctx.textAlign = 'left';
 
     var panelBase = mix(sky.palette[0], '#07080A', 0.87);
@@ -2037,11 +2067,11 @@
 
     var dateY = skyH + Math.round(panelH * (feed ? 0.16 : 0.17));
     ctx.fillStyle = ink;
-    setFont(ctx, F.mono, 42 * u, 500);
-    fillSpaced(ctx, sky.date_label || '', pad, dateY, 2.2 * u, 'left');
-    ctx.fillStyle = dim;
-    setFont(ctx, F.mono, 26 * u, 400);
-    fillSpaced(ctx, sky.date_full || '', w - pad, dateY, 1.0 * u, 'right');
+    setFont(ctx, F.mono, 42 * u, 600);
+    fillSpaced(ctx, sky.date_label || '', pad, dateY, 2.4 * u, 'left');
+    ctx.fillStyle = 'rgba(242,237,226,0.66)';
+    setFont(ctx, F.mono, 26 * u, 500);
+    fillSpaced(ctx, sky.date_full || '', w - pad, dateY, 1.1 * u, 'right');
 
     var ruleY = dateY + 32 * u;
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
@@ -2064,22 +2094,22 @@
     var valSize = 44 * u;
     for (var k = 0; k < spec.length; k++) {
       var gx = pad + colW * k;
-      ctx.fillStyle = dim;
-      setFont(ctx, F.mono, labSize, 500);
+      ctx.fillStyle = 'rgba(242,237,226,0.66)';
+      setFont(ctx, F.mono, labSize, 600);
       var labW = measureSpaced(ctx, spec[k][0], 1.4 * u);
       if (labW > colW * 0.96) labSize = Math.min(labSize, labSize * (colW * 0.96) / labW);
-      setFont(ctx, F.mono, labSize, 500);
+      setFont(ctx, F.mono, labSize, 600);
       fillSpaced(ctx, spec[k][0], gx, gridY, 1.4 * u, 'left');
       ctx.fillStyle = ink;
-      setFont(ctx, F.mono, valSize, 500);
+      setFont(ctx, F.mono, valSize, 600);
       var valW = ctx.measureText(spec[k][1]).width;
-      if (valW > colW * 0.92) setFont(ctx, F.mono, valSize * (colW * 0.92) / valW, 500);
+      if (valW > colW * 0.92) setFont(ctx, F.mono, valSize * (colW * 0.92) / valW, 600);
       fillSpaced(ctx, spec[k][1], gx, gridY + 56 * u, 0.6 * u, 'left');
       if (spec[k][2]) {
-        ctx.fillStyle = 'rgba(242,237,226,0.46)';
-        setFont(ctx, F.mono, 22 * u, 400);
+        ctx.fillStyle = 'rgba(242,237,226,0.56)';
+        setFont(ctx, F.mono, 22 * u, 500);
         var subW = measureSpaced(ctx, spec[k][2], 0.8 * u);
-        if (subW > colW * 0.98) setFont(ctx, F.mono, 22 * u * (colW * 0.98) / subW, 400);
+        if (subW > colW * 0.98) setFont(ctx, F.mono, 22 * u * (colW * 0.98) / subW, 500);
         fillSpaced(ctx, spec[k][2], gx, gridY + 96 * u, 0.8 * u, 'left');
       }
     }
@@ -2091,13 +2121,13 @@
       ctx.fillStyle = 'rgba(255,255,255,0.10)';
       ctx.fillRect(pad, provY - 18 * u, w - pad * 2, 1 * u);
       var provSize = 20 * u;
-      setFont(ctx, F.mono, provSize, 500);
+      setFont(ctx, F.mono, provSize, 600);
       var provW = measureSpaced(ctx, prov, 1.1 * u);
       if (provW > w - pad * 2) {
         provSize = provSize * (w - pad * 2) / provW;
-        setFont(ctx, F.mono, provSize, 500);
+        setFont(ctx, F.mono, provSize, 600);
       }
-      ctx.fillStyle = 'rgba(242,237,226,0.58)';
+      ctx.fillStyle = 'rgba(242,237,226,0.68)';
       fillSpaced(ctx, prov, pad, provY + 28 * u, 1.1 * u, 'left');
     }
 
@@ -2105,26 +2135,26 @@
       // 바이럴 워터마크 — 저장한 이미지에 사이트 주소가 함께 찍힌다
       var wm = String(sky.watermark || opts.watermarkText || 'SkyArchive').trim();
       var wmSize = 19 * u;
-      setFont(ctx, F.mono, wmSize, 500);
+      setFont(ctx, F.mono, wmSize, 600);
       var wmW = measureSpaced(ctx, wm, 0.7 * u);
       var wmMax = (w - pad * 2) * 0.44;
       if (wmW > wmMax) {
         wmSize = wmSize * wmMax / wmW;
-        setFont(ctx, F.mono, wmSize, 500);
+        setFont(ctx, F.mono, wmSize, 600);
       }
-      ctx.fillStyle = 'rgba(242,237,226,0.52)';
+      ctx.fillStyle = 'rgba(242,237,226,0.62)';
       fillSpaced(ctx, wm, pad, h - 26 * u, 0.7 * u, 'left');
       // 출처 — 기상 관측 기록 기반 재구성 (Open-Meteo · CC BY 4.0)
       var credit = String(sky.credit || 'DATA · OPEN-METEO').trim();
       var crSize = 18 * u;
-      setFont(ctx, F.mono, crSize, 500);
+      setFont(ctx, F.mono, crSize, 600);
       var crW = measureSpaced(ctx, credit, 1.1 * u);
       var crMax = (w - pad * 2) * 0.52;
       if (crW > crMax) {
         crSize = crSize * crMax / crW;
-        setFont(ctx, F.mono, crSize, 500);
+        setFont(ctx, F.mono, crSize, 600);
       }
-      ctx.fillStyle = 'rgba(242,237,226,0.42)';
+      ctx.fillStyle = 'rgba(242,237,226,0.52)';
       fillSpaced(ctx, credit, w - pad, h - 26 * u, 1.1 * u, 'right');
     }
   }
@@ -2140,43 +2170,49 @@
     var items = [[a, optsA || {}, 0, half], [b, optsB || {}, half, w - half]];
     for (var i = 0; i < items.length; i++) {
       var sky = items[i][0], ox = items[i][2], iw = items[i][3], o = items[i][1];
-      var sgm = ctx.createLinearGradient(0, h * 0.6, 0, h);
+      var sgm = ctx.createLinearGradient(0, h * 0.5, 0, h);
       sgm.addColorStop(0, 'rgba(0,0,0,0)');
-      sgm.addColorStop(1, 'rgba(0,0,0,0.55)');
+      sgm.addColorStop(0.55, 'rgba(6,10,18,0.22)');
+      sgm.addColorStop(1, 'rgba(4,8,16,0.66)');
       ctx.fillStyle = sgm;
-      ctx.fillRect(ox, h * 0.6, iw, h * 0.4);
+      ctx.fillRect(ox, h * 0.5, iw, h * 0.5);
 
       ctx.fillStyle = '#FFFFFF';
-      setFont(ctx, F.serif, 40, 400);
+      setFont(ctx, F.serif, 44, 600);
+      setTracking(ctx, 1.2);
       ctx.textAlign = 'center';
       var nm = String(sky.city || '').trim() || '—';
       var nmW = ctx.measureText(nm).width;
-      if (nmW > iw * 0.82) setFont(ctx, F.serif, 40 * (iw * 0.82) / nmW, 400);
+      if (nmW > iw * 0.82) setFont(ctx, F.serif, 44 * (iw * 0.82) / nmW, 600);
+      setTextShadow(ctx, 12, 0.62);
       ctx.fillText(nm, ox + iw / 2, h - 250);
+      setTracking(ctx, 0);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      setFont(ctx, F.mono, 16, 400);
-      fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 212, 1.6, 'center');
-      fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 182, 1.2, 'center');
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-      setFont(ctx, F.mono, 16, 400);
-      fillSpaced(ctx, (sky.date_label || '') + (sky.hour_label ? ' · ' + sky.hour_label : ''), ox + iw / 2, h - 140, 2, 'center');
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      setFont(ctx, F.mono, 18, 500);
+      setTextShadow(ctx, 8, 0.55);
+      fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 210, 1.8, 'center');
+      fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 180, 1.4, 'center');
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
+      setFont(ctx, F.mono, 17, 500);
+      fillSpaced(ctx, (sky.date_label || '') + (sky.hour_label ? ' · ' + sky.hour_label : ''), ox + iw / 2, h - 138, 2.2, 'center');
       var nt = String(o.note || '').trim();
       if (nt) {
-        ctx.fillStyle = 'rgba(255,255,255,0.62)';
-        setFont(ctx, F.sans, 18, 400);
-        ctx.fillText(nt, ox + iw / 2, h - 104);
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        setFont(ctx, F.sans, 20, 500);
+        ctx.fillText(nt, ox + iw / 2, h - 102);
       }
+      clearTextShadow(ctx);
       ctx.textAlign = 'left';
     }
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
     ctx.fillRect(half - 0.5, 0, 1, h);
     var wm = String((a && a.watermark) || 'SkyArchive');
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    setFont(ctx, F.mono, 16, 400);
+    ctx.fillStyle = 'rgba(255,255,255,0.72)';
+    setFont(ctx, F.mono, 16, 600);
     fillSpaced(ctx, wm, w / 2, h - 40, 0.8, 'center');
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    setFont(ctx, F.mono, 12.5, 400);
+    ctx.fillStyle = 'rgba(255,255,255,0.46)';
+    setFont(ctx, F.mono, 12.5, 600);
     fillSpaced(ctx, 'DATA · OPEN-METEO', w - 20, h - 40, 1.2, 'right');
   }
 

@@ -127,16 +127,18 @@ js = must(
 # 폰트 대기 목록도 미니앱 내장 이름으로
 js = must(
     js,
-    "    add('400 40px \"Bodoni Moda\"', 'Seoul');\n"
-    "    add('300 30px Inter', 'The sky');\n"
-    "    add('400 20px \"JetBrains Mono\"', '0123');\n"
-    "    add('400 30px \"Noto Sans KR\"', '서울');\n"
-    "    add('300 30px \"Noto Sans JP\"', '東京');\n"
-    "    add('400 40px \"Noto Serif KR\"', '서울');",
-    "    add('400 40px \"Bodoni Moda\"', 'Seoul');\n"
-    "    add('300 30px Pretendard', 'The sky');\n"
-    "    add('400 20px \"JetBrains Mono\"', '0123');\n"
-    "    add('400 40px Hahmlet', '서울');",
+    "    add('600 40px \"Bodoni Moda\"', 'Seoul');\n"
+    "    add('500 30px Inter', 'The sky');\n"
+    "    add('600 30px Inter', 'The sky');\n"
+    "    add('600 20px \"JetBrains Mono\"', '0123');\n"
+    "    add('600 30px \"Noto Sans KR\"', '서울');\n"
+    "    add('600 30px \"Noto Sans JP\"', '東京');\n"
+    "    add('600 40px \"Noto Serif KR\"', '서울');",
+    "    add('600 40px \"Bodoni Moda\"', 'Seoul');\n"
+    "    add('500 30px Pretendard', 'The sky');\n"
+    "    add('600 30px Pretendard', 'The sky');\n"
+    "    add('600 20px \"JetBrains Mono\"', '0123');\n"
+    "    add('600 40px Hahmlet', '서울');",
     "waitFonts",
 )
 # 클립보드: 미니앱 화면에는 navigator.clipboard 가 없다 — 문구를 선택해 길게 눌러 복사하게 한다
