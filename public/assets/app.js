@@ -397,13 +397,21 @@
     if (state.mode === 'two') renderPlate('B', q);
   }
 
-  /** 무거운 캔버스 그리기를 다음 페인트 뒤로 미룬다 — 같은 판에 겹쳐 부르면 마지막 것만 그린다 */
+  var pendingDone = { A: null, B: null };
+  /** 무거운 캔버스 그리기를 다음 페인트 뒤로 미룬다 — 같은 판에 겹쳐 부르면 마지막 것만 그린다.
+   *  뒤에 예약된 그리기가 앞의 콜백(로딩 해제 등)을 잃지 않도록 pendingDone 에 모아 둔다. */
   function scheduleRender(which, quality, done) {
+    if (done) pendingDone[which] = done;
     var id = ++renderSeq[which];
     afterPaint(function () {
       if (id !== renderSeq[which]) return;
-      renderPlate(which, quality);
-      if (done) done();
+      try {
+        renderPlate(which, quality);
+      } finally {
+        var cb = pendingDone[which];
+        pendingDone[which] = null;
+        if (cb) cb();
+      }
     });
     return id;
   }
