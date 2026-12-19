@@ -1800,6 +1800,8 @@
     function add(font, sample) {
       try { jobs.push(document.fonts.load(font, sample)); } catch (e) { /* noop */ }
     }
+    add('600 40px "Playfair Display"', 'Nobeyama London');
+    add('700 40px "Playfair Display"', 'Nobeyama London');
     add('600 40px "Bodoni Moda"', 'Seoul');
     add('500 30px Inter', 'The sky');
     add('600 30px Inter', 'The sky');
@@ -1814,7 +1816,7 @@
         Promise.all(jobs.map(function (p) { return p.catch(function () { }); })),
         ready
       ]),
-      new Promise(function (r) { setTimeout(r, 2500); })
+      new Promise(function (r) { setTimeout(r, 4000); })
     ]);
   }
 
@@ -1967,6 +1969,14 @@
     }
 
     var heroHold = paintHero(true);
+
+    /* 타임아웃으로 먼저 그렸더라도 웹폰트가 실제로 준비되면(document.fonts.ready) 한 번 더 그린다 */
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        if (state.skyA) scheduleRender('A', 1);
+        if (state.mode === 'two' && state.skyB) scheduleRender('B', 1);
+      }, function () { /* noop */ });
+    }
 
     waitFonts().then(function () {
       heroHold.then(function (ok) {

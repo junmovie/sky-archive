@@ -89,7 +89,7 @@ body[data-ratio="feed"] .plate-canvas{aspect-ratio:4 / 5}
   border:1px solid rgba(255,255,255,.22);color:#FFF;
   font-family:var(--mono);font-size:10.5px;font-weight:600;letter-spacing:.12em;
   text-transform:uppercase;white-space:nowrap;pointer-events:none;
-  opacity:0;transition:opacity .12s ease;text-shadow:0 1px 4px rgba(0,0,0,.6);
+  opacity:0;transition:opacity .12s ease;text-shadow:0 2px 12px rgba(0,0,0,.38);
   -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
 }
 .plate.is-busy .plate-loading{opacity:1}

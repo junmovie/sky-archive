@@ -11,7 +11,8 @@
   'use strict';
 
   var F = {
-    serif: "'Bodoni Moda','Noto Serif KR','Playfair Display',ui-serif,Georgia,serif",
+    /* 도시명 — 얇은 세로획이 흰 구름에 묻히지 않도록 굵기 600 이 있는 Playfair Display */
+    serif: "'Playfair Display','Bodoni Moda','Noto Serif KR',ui-serif,Georgia,serif",
     sans: "'Inter','Noto Sans KR','Noto Sans JP',-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif",
     mono: "'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace"
   };
@@ -623,12 +624,12 @@
   function setTracking(ctx, px) {
     try { if ('letterSpacing' in ctx) ctx.letterSpacing = (px ? px : 0) + 'px'; } catch (e) { /* noop */ }
   }
-  /** 밝은 아침·낮 하늘 위에서도 영문이 묻히지 않게 — 은은한 다크 텍스트 섀도우 */
-  function setTextShadow(ctx, blur, alpha) {
-    ctx.shadowColor = 'rgba(8,12,22,' + (alpha == null ? 0.6 : alpha) + ')';
-    ctx.shadowBlur = Math.max(1, blur || 10);
+  /** 하늘 위 영문 텍스트 공통 다크 드롭섀도우 — CSS text-shadow: 0 2px 12px rgba(0,0,0,.38) 와 같은 값 */
+  function setTextShadow(ctx, blur, alpha, offsetY) {
+    ctx.shadowColor = 'rgba(0,0,0,' + (alpha == null ? 0.38 : alpha) + ')';
+    ctx.shadowBlur = blur == null ? 12 : blur;
     ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = Math.max(1, Math.round((blur || 10) * 0.14));
+    ctx.shadowOffsetY = offsetY == null ? 2 : offsetY;
   }
   function clearTextShadow(ctx) {
     ctx.shadowColor = 'rgba(0,0,0,0)';
@@ -2004,14 +2005,14 @@
 
     ctx.fillStyle = 'rgba(255,255,255,0.97)';
     setFont(ctx, F.mono, 26 * u, 600);
-    setTextShadow(ctx, 10 * u, 0.55);
+    setTextShadow(ctx);
     fillSpaced(ctx, 'SKYARCHIVE', pad, 92 * u, 6 * u, 'left');
     clearTextShadow(ctx);
     ctx.fillStyle = 'rgba(255,255,255,0.42)';
     ctx.fillRect(pad, 112 * u, 152 * u, 1.2 * u);
     ctx.fillStyle = 'rgba(255,255,255,0.86)';
     setFont(ctx, F.mono, 24 * u, 600);
-    setTextShadow(ctx, 8 * u, 0.48);
+    setTextShadow(ctx);
     fillSpaced(ctx, sky.plate_no || '', w - pad, 92 * u, 2.2 * u, 'right');
     if (opts.tag) {
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
@@ -2031,7 +2032,7 @@
 
     ctx.fillStyle = 'rgba(255,255,255,0.98)';
     ctx.textAlign = 'center';
-    setTextShadow(ctx, 16 * u, 0.62);
+    setTextShadow(ctx);
     for (var li = 0; li < qLines.length; li++) {
       ctx.fillText(qLines[li], w / 2, qBottom - (qLines.length - 1 - li) * (quoteSize * 1.48));
     }
@@ -2045,7 +2046,7 @@
       citySize = citySize * (w * 0.86) / cw;
       setFont(ctx, F.serif, citySize, 600);
     }
-    setTextShadow(ctx, 24 * u, 0.66);
+    setTextShadow(ctx);
     ctx.fillText(cityName, w / 2, cityY);
     setTracking(ctx, 0);
 
@@ -2054,7 +2055,7 @@
     var partsMet = [sky.slot_label, sky.weather, sky.country, sky.hour_label].filter(function (x) { return !!x; });
     var metLine = partsMet.join(' · ');
     if (measureSpaced(ctx, metLine, 2.4 * u) > w * 0.88) setFont(ctx, F.mono, 24 * u, 500);
-    setTextShadow(ctx, 12 * u, 0.58);
+    setTextShadow(ctx);
     fillSpaced(ctx, metLine, w / 2, metaY, 2.4 * u, 'center');
     clearTextShadow(ctx);
     ctx.textAlign = 'left';
@@ -2184,13 +2185,13 @@
       var nm = String(sky.city || '').trim() || '—';
       var nmW = ctx.measureText(nm).width;
       if (nmW > iw * 0.82) setFont(ctx, F.serif, 44 * (iw * 0.82) / nmW, 600);
-      setTextShadow(ctx, 12, 0.62);
+      setTextShadow(ctx);
       ctx.fillText(nm, ox + iw / 2, h - 250);
       setTracking(ctx, 0);
 
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
       setFont(ctx, F.mono, 18, 500);
-      setTextShadow(ctx, 8, 0.55);
+      setTextShadow(ctx);
       fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 210, 1.8, 'center');
       fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 180, 1.4, 'center');
       ctx.fillStyle = 'rgba(255,255,255,0.72)';

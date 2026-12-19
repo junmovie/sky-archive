@@ -867,16 +867,26 @@ test('영문 가독성: 포스터 글씨 굵기·크기·자간과 다크 텍스
   assert.ok(story.indexOf('var citySize = 104 * u;') > 0, '도시명 크기가 커지지 않았다');
   assert.match(story, /setFont\(ctx, F\.serif, citySize, 600\)/, '도시명이 아직 얇다');
   assert.ok(story.indexOf('setTracking(ctx, 1.6 * u)') > 0, '도시명 자간이 없다');
-  assert.ok(story.indexOf('setTextShadow(ctx, 16 * u, 0.62)') > 0, '문구에 다크 섀도우가 없다');
-  assert.ok(story.indexOf('setTextShadow(ctx, 24 * u, 0.66)') > 0, '도시명에 다크 섀도우가 없다');
-  assert.ok(story.indexOf('setTextShadow(ctx, 12 * u, 0.58)') > 0, '메타 줄에 다크 섀도우가 없다');
+  // 하늘 위 영문 공통 드롭섀도우 — rgba(0,0,0,.38) · blur 12 · offsetY 2
+  assert.ok(render.indexOf("ctx.shadowColor = 'rgba(0,0,0,' + (alpha == null ? 0.38 : alpha) + ')'") > 0, 'shadowColor 0.38 이 아니다');
+  assert.ok(render.indexOf('ctx.shadowBlur = blur == null ? 12 : blur;') > 0, 'shadowBlur 12 가 아니다');
+  assert.ok(render.indexOf('ctx.shadowOffsetY = offsetY == null ? 2 : offsetY;') > 0, 'shadowOffsetY 2 가 아니다');
+  assert.ok((story.match(/setTextShadow\(ctx\);|setTextShadow\(ctx\);/g) || []).length >= 4, '포스터 상·하단 문구에 섀도우가 빠졌다');
+  assert.ok(story.indexOf("ctx.fillStyle = 'rgba(255,255,255,0.97)'") > 0, '상단 영문이 흐리다');
+  assert.ok(story.indexOf('setTextShadow(ctx);') > 0, '도시명·문구에 섀도우가 없다');
   const duo = render.slice(render.indexOf('function drawDuo'), render.indexOf('function drawA4'));
   assert.ok(duo.indexOf('setFont(ctx, F.serif, 44, 600)') > 0, '2분할 도시명 굵기가 부족하다');
-  assert.ok(duo.indexOf('setTextShadow(ctx, 12, 0.62)') > 0, '2분할 도시명에 섀도우가 없다');
-  // 굵은 웨이트(600)를 받아 오도록 폰트 링크에 추가
+  assert.ok(duo.indexOf('setTextShadow(ctx);') > 0, '2분할 도시명에 섀도우가 없다');
+  // 도시명 세리프 — Playfair Display 600 (얇은 세로획이 흰 구름에 묻히지 않게)
+  assert.match(render, /serif: "'Playfair Display','Bodoni Moda','Noto Serif KR',ui-serif,Georgia,serif"/, '도시명 세리프가 Playfair Display 가 아니다');
+  assert.match(html, /family=Playfair\+Display:wght@500;600;700/, 'Playfair Display 웹폰트가 없다');
   assert.match(html, /Bodoni\+Moda:opsz,wght@6\.\.96,400;6\.\.96,500;6\.\.96,600/, 'Bodoni Moda 600 웨이트가 없다');
   assert.match(html, /Inter:wght@300;400;500;600/, 'Inter 600 웨이트가 없다');
   assert.match(html, /JetBrains\+Mono:wght@400;500;600/, 'JetBrains Mono 600 웨이트가 없다');
+  // 캔버스 폰트 로드·document.fonts.ready 보장
+  assert.ok(app.indexOf("add('600 40px \"Playfair Display\"', 'Nobeyama London')") > 0, 'Playfair Display 600 로드가 없다');
+  assert.ok(app.indexOf('document.fonts.ready.then(function ()') > 0, 'document.fonts.ready 재그리기가 없다');
+  assert.ok(css.indexOf('text-shadow:0 2px 12px rgba(0,0,0,.38)') > 0, 'CSS 드롭섀도우 값이 다르다');
 });
 
 test('INP 개선: 클릭 즉시 로딩 표시를 먼저 칠하고 캔버스 연산은 다음 프레임으로 미룬다', () => {

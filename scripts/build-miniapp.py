@@ -82,7 +82,8 @@ render = read(os.path.join(PUB, "assets", "render.js"))
 render = must(
     render,
     "var F = {\n"
-    "    serif: \"'Bodoni Moda','Noto Serif KR','Playfair Display',ui-serif,Georgia,serif\",\n"
+    "    /* 도시명 — 얇은 세로획이 흰 구름에 묻히지 않도록 굵기 600 이 있는 Playfair Display */\n"
+    "    serif: \"'Playfair Display','Bodoni Moda','Noto Serif KR',ui-serif,Georgia,serif\",\n"
     "    sans: \"'Inter','Noto Sans KR','Noto Sans JP',-apple-system,BlinkMacSystemFont,'Helvetica Neue',sans-serif\",\n"
     "    mono: \"'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace\"\n"
     "  };",
@@ -127,6 +128,8 @@ js = must(
 # 폰트 대기 목록도 미니앱 내장 이름으로
 js = must(
     js,
+    "    add('600 40px \"Playfair Display\"', 'Nobeyama London');\n"
+    "    add('700 40px \"Playfair Display\"', 'Nobeyama London');\n"
     "    add('600 40px \"Bodoni Moda\"', 'Seoul');\n"
     "    add('500 30px Inter', 'The sky');\n"
     "    add('600 30px Inter', 'The sky');\n"
