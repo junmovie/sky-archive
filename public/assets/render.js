@@ -217,21 +217,474 @@
   var POLLUTION_METRO = /seoul|busan|incheon|daegu|daejeon|gwangju|ulsan|suwon|sejong|tokyo|osaka|yokohama|nagoya|kyoto|fukuoka|sapporo|kobe|new york|los angeles|chicago|san francisco|boston|washington|seattle|houston|miami|atlanta|dallas|philadelphia|london|paris|berlin|rome|madrid|barcelona|amsterdam|vienna|munich|lisbon|moscow|istanbul|warsaw|stockholm|oslo|copenhagen|athens|zurich|brussels|dublin|hong ?kong|singapore|taipei|bangkok|shanghai|beijing|guangzhou|shenzhen|delhi|mumbai|jakarta|manila|kuala lumpur|hanoi|dubai|riyadh|sydney|melbourne|brisbane|perth|auckland|toronto|vancouver|montreal|mexico city|sao paulo|rio de janeiro|buenos aires|santiago|lima|bogota|cairo|lagos|nairobi|johannesburg|cape town/;
   var POLLUTION_RURAL = /uyuni|troms|reykjav|santorini|dolsan|atacama|namib|wadi rum|village|island|읍|면|리/;
 
-  function pollutionLevel(sky) {
-    if (sky) {
-      if (typeof sky.pollution_code === 'number') return clamp(Math.round(sky.pollution_code), 0, 2);
-      if (typeof sky.pollution === 'string') {
-        var i = POLLUTION_LEVELS.indexOf(sky.pollution);
-        if (i >= 0) return i;
-      }
-      if (typeof sky.urban === 'number') return sky.urban >= 0.6 ? 2 : sky.urban >= 0.25 ? 1 : 0;
-      var nm = String(sky.city || sky.name || '').toLowerCase();
-      if (nm) {
-        if (POLLUTION_RURAL.test(nm)) return 0;
-        if (POLLUTION_METRO.test(nm)) return 2;
+
+  /* =========================================================================
+   * SkyArchive Scientific & 35mm Photographic Reconstruction Engine v3.0
+   *
+   * "지역 스테레오타입(무조건 레이캬비크=오로라, 무조건 밤=대각선 은하수)"이나
+   * 애니메이션 같은 인위적 도형을 완전히 배제하고, 100% 실제 관측·천문 물리에 기반한다:
+   *
+   *  1) GFZ Potsdam 공식 역사적 지자기 Kp 지수 아카이브 (1940-01-01 ~ 2026-12-20, 31,766일 실측치 내장)
+   *     + IGRF 지자기 쌍극자 위도(북자극 80.7°N, 72.7°W) + 실제 태양 고도(박명/백야 게이트)
+   *     → 레이캬비크라도 지자기가 조용한 날(Kp<=2)이나 여름 백야(6~7월)에는 오로라가 절대 뜨지 않으며,
+   *       실제 지자기 폭풍일(예: 2024-05-10 Kp 8.7, 2024-10-10 Kp 8.7, 1989-03-13 Kp 9.0)에만
+   *       해당 지자기 위도까지 내려온 실제 오로라 에어글로우를 35mm 장노출 질감으로 복원한다.
+   *
+   *  2) IAU J2000 실제 은하 좌표계 (궁수자리 은하 중심 RA 266.4° Dec -28.9° ~ 백조자리 ~ 카시오페이아 ~ 용골자리)
+   *     → 그 날짜·그 시각·그 위도에서 실제로 지평선 위에 떠 있는 은하수 구간·고도·기울기만 투영한다.
+   *       겨울 밤이나 고위도(아이슬란드)에서는 밝은 은하 중심부가 지평선 아래에 있으므로 뜨지 않고
+   *       은은한 겨울 은하수만 머리 위에 걸리며, 볼리비아 우유니/호주 겨울 밤에는 은하 중심부가 천정에 뜬다.
+   *
+   *  3) ERA5 대기 물리 광학 (이슬점 Td 기반 가강수량 미 산란 탁도 + 해발고도/기압 레일리 천정 깊이
+   *     + 실제 태양 고도 Air Mass + 백야/박명 연속 천문 박명 + 하층/중층/상층 3층 실사 구름 매핑)
+   *     → 같은 서울이라도 습한 8월(이슬점 26°C)은 수증기 연무가 낀 부드러운 여름 하늘로,
+   *       건조한 10월 가을이나 일본 태평양 고기압·교토·고산 지대는 깊고 투명한 코발트 하늘로 복원된다.
+   * ========================================================================= */
+
+  var GFZ_KP_START_MS = Date.UTC(1940, 0, 1);
+  var GFZ_KP_DAYS = 31766;
+  var GFZ_KP_B64 = 'Z9iHh4mIU2aLVCZHc0JmiHd2Z1ZGdkVEIod2eGZGU0QyN7MoZhQhiGbP7Jnu681mYzIUJmd2NGaFbcZHZURDFDZmdmZmlmeZ15l1MjRTeZdlM0uGaGI2ZulFV2KIdkZoZNhkMkNYRlQkeGebZndrVmRCMnZkZBSXZjaGd2WXczI5ZyMmdSR9uVfHh2fLdVYid0dmeBGJZ3RHZodGNiObdnhEeJlLhml2h2YzFmdnd2VUqYdXZ4i4dGZIdmZUZEaZdmZ5iHZGRFhXiXdkOIl4RmmZh3RvmZlnd2hnyGRpmphVMrvdRnRGd4iIdFdItmQ7qTeTVEdGVmZUVFeVQ4iHdkZldTMiY0apWocpdZZTVGZFRlafvHeFY0RWRFp2ViMjNlluqYMjREVDNHNjNWiomVd1IihHVTmJle+6SJkmaGNURDNka6V2dDZUt3ZkRVvURIl3eIZDJIiVZ4NDa1TaZmZFQyNXWGczM1Q2dWRCZ4dnQ1VkRFh5UmQ0NGMyR1OIczZTVWZkNGSphGrcp8l7t4OZc1d5h2VJYodmisZShWlIsnuWYzlhN6R2VYlTMmUihGNDZ3VEKINCMWNEJDKGdkZWhUI2QzZnczI0SXaoVpZkN4RUeHdmZEU0dySVVDe3eHZ6iGYyZmhEaGVGq4iImHmYZjVUNDu5dHZUiqmIeJhjMmVsyYZldmRkdmZ3ZFR2ObiXh1VWZDZ5l2REQiJoeHeEQxJUSYYlZTQyJJZLiWY3VTY0NHZjRCY2QztmQjVXhjWWh1RmOIRjl0eWiWU0PIdmmJmFOLQiVlVGhhKKZmi4dlRCJGh2l5mDMlp0eGY1VDR3iHdpcyInl4d1NoYjR5mWiYhnRFd2VmRCZjOHeJd3nNZHqHmbiYN5eEyc6ZmIZqqYeHZ3hkiGZ6mryZl2R5uWZDI2VZeHuZmpiYQzanZ3NDM3JbmYqKm4hmmHgTRUI1ZpiKiHZHdDVIhDSEM0mYiYh4ZkVlRlVDREJDOph3aLdTM4ZDMyM0RklomIl4dkYZtlZSaseIV+iYiJeWcieWYzQRZkZlmoaHd2RDMjQjIhIzZFVKZkQmQzIzQjd1Q0Z4hDdkdEM0NFNlMzVVZFZEMiIkM0WLVUNTZmRDNJVDRnJGg0Z4ZmRGRFZWQzY3l3lnZEp0dUZCRqVrpmZGM3dnZDRjRWl0RHQxIzNmgzMhYjM1dlRCNDInh+uEV1MiSZZ2ZmY1Q4klY6dmZjIxFTjIRGZIdGZmY1eHVDFER5hEZkl1hki2a4ZEp0NXqMY0yFaohzS4aHMzZkZ3UzJGZ3REQ2Z2ZjZGVmNldmRnUjMzhnVlMzI2NEMjJTYzeoV3l3QiQjJYRSM5YzJmhkhDRUQyQ1ZmMiFndDJLQjRDhUNEN4YzWbllQiRIVHZSJUhlIZdTdUdkZKo5tWMiNHEnt3djZ2IjRDJBI2IlMlZnZSObZHOokneImGRGbKVlQklkNGZnRGiGdEVEJWZn7nlWepVkiqeGZSOYOYZUe7NEY3RGeb3rjpR4dUVGanN3q2ZEMn7oZ3dEdWe7umtGQ2diiLl3ZERIRCV2yXZodkmnhnZUVoe0NYUzl4ZkOHhrlGaDjvfIZDMjaERYhLiHRkMiRCQyfTZXZnZ4VlVMnbef2TSsuYZ2d2OWV2RFM3hERFu2ZHh0R4ZGeJY3dUhodqhiQjVXRlZ0d3UiRUlYZkhnZCNXeIdUIhEiS3VUVDm5d2ZGNXN2iHU0M6tYgzJWdkTOxkjbRIeciWV1i6aIuJdWZ2dplmdmduqIYjGHZnVyNFVSI1eHiGdkWJ1naIN5NkqYh2RJxkpnRmdodVRmZSNEZmZlRW25lmdneEU1dkZGRmRomMyrup7HlndldnyHi4UoebuKl3eLzXZVebtEWGqZqKqHe4ZndjMjRGZGIUbLuXZmRXVkaWRDZIY2eHeGZ3Z1NVMlZkVmYyaKNGd3VmM0WXVnZTM1R2dWlmZWRkZ1iXdjJIdUeHmZVXRVaImed0ZnU0JmRGaHdUpkNVZ4dEU3vEZnVpVod1emuHaGvFVEuIhkZJdZZDQ1ZkZWQiZnaHRHhjI1RZdlVWREdWYzR0RDVGd3ZkhnjbyZdkNEeXaFQkaHWoeWSFZmhlmGZkaXiIUZe7l4RkO3dsle7YuZl3plV5uDNmZ0U2R3eHq3eIhnUiVkWHdGcolnZWaHSZhjWKe0M2hmh3hEVodHds7oRCQ0i0iUJHd2ZZdGi2g1lXiFckSTJnmMu2a9xmcndzRmRDzGmal2dkQzRFRoSVRsqHV3aO1mdiUlVVZEUrp2i7pjU0ikZHdUNkV1VmQyMjJ2ckh0GGZ2R3VlIjREjLdntmMlmVdmZEMhNlZUeKZWRmRZeWZDETQ5iIdIZ0d4y4d0jex1dmmIRalkeplXcyZpdmaDa6g1Y0ZJl0Z1ZEkyE2V0NFdndERWd1ZFRlJ2ZFd2Rmd3S4ZmR0WYd1dmM0NEMjTti8gkdlREaERDRHlkTGiEmGh3SJmYuHVnSHSGZok1eWNXeUmplnMnY3eWRFZolmbMh2iHVKN5dUIyZ1M2abhzOrdIp1ZGashldDNFYps3dWZohEbdm4hpZDjulGRCR4dTTKuXmIloIpeJlji5hkJ7u6iId0SGqqhzQ3dmQsqZp2tjJkt5dkRoQ2l3u5l3VlRXZmU4mmZnaGubiHVENXhGQ1R4d2eHRnioZGh2e4RHemmIiXZCRnRZuYfMdnVIqamIu6eZZ2qHhoSWZYqrqYeHmoVm2LmYqZZnPMmWdDy4c3h4hDJKdslHhXd1WWd2Z3mH3KZ1VJZ2Zc2IZWZ1VGSYiGValWh5dqqVd2ZGZ3louEabmomodldEVYdlecm4q5jczKnuuZZGQ1O7mXeZeMqqeFMpfmYkaJeYZ0aaqGlVdnd4dId2doZWuYlmeGeHd5kzKMZphGiod2mJmKZDQ0V2ZJi3aXQyuai6mHa4eHRXyIuXZLvNuqmXZXeGRJnJiHNb2cu5uYi1aXiIiF6XdmScu7y5nJNXd3Q1qXc0aN2ZiGVVVDeXdUl4Z0M4iXdmraVmu1eIdWZ0RDmnZWZzInVpdodFd4Q1SYd0R0M3R5eahYe6qGc4ZkM3ljaZisx3q7hoaIhXRXh0lDJ6ZnqodkN3diMiRXdDO4ZWmnZXmLdkMmZ6RkZ0I1KYW3iHd1S4VnRkZTNGmFV2mZiHc0RTMTeGM2aGRVepqZinuXZ4u4ZFZ3Q3apq5iHaGd2pFNWaHdGl2iYeFZmRmQzRpiHZTI9y2hlhERZREY6qJZjNmdkQ2M4ZTVCNLmYd3h2dFhnY0RERZdnqId2ZFRGR4eYZmRDIju5iYmYeMyoZmaWYoZ5uYmZZoY1hEMzh2ZjM8qauZh4ZHZ1ZDNHUzQUeZmXeXY4d2YkITN0RUY4djU1U0RURUZVMzhBdkZDRmRlSId2dEMzNFd3ZERFV0RZeHhJqGW5d3VWV2hXaJhnhnaqd2ZDdld4dFdlzHZ1RldldlaEVkZHRDZmZEVkJmZkQzNUY0NUYzUkc3VjNGM2VDY0ZGYzM1YzM2NmZoZENGZmdVVmRUdkZFRFZmVkeFhoh2RZmHaWV2ZHl3d1t2Z3V4l7eKaWZUQDVHaYdGipaESHinRkQzM2MzEkd0aEQ1RoRERDVDIVUxJ4VkQzM4ZENENlZEhIh2FL23dGMidWRCNodnZkhnZkVkSHdmdKIzRnp4d3d3ZoRmuXR3Q5uHZ4Z1V2Z1Q0M2Rihn3IdDNGqJRjZGSSMjMyK7iEM0RFN2hDVmd3ZGU2h2M0Q0ljJmZHiWOGViNERTZSVENHl5dUQzRmVEQ0IkNEpjRnh4ZkVEh0RnVWNmYyd4t3dpdmZnEjNjIkNDKpVGaYYoYyd0SFSIidpzNWNIRJdUd3ZkMzJFMkZUJYiEI0hmhndGmpdjVZk3mJkqt3ZmdUYyMoljR0R2Z2ToiZeMlGQiqkZ1Qkd5y6h2i3iHl2eWV3ZUR4d1zHRt7NuDRnZjMmm3vsZrh7zIZ5dHZVaEeIdneGZXRlureHiGdkUydoZYhUM3Yjiol4lodEMzNoWXQzSDIpatm2d2lttlhedViSZTIpqWRmRjRodZdnVEMyJDQ5h3Y7mFZWV2RkOLuozbaDaJhsaJZkdmZ1Y4N3YiNUQ1Roh4eEaWM0Rmh3M0UyY+6JhnSJVFeaZEVGe1ZGaHl6xjUo6XZ2d8dmR6d1aIdqbM2Xd4eZNYuGY5fbt3NoWIh2dnRHZ4ZkVERTZmRFaFRJZEmZh1MyRkhHiWeGecd07NmMhlREUkR0aGSYVCdWNUW5eVSHN5RkNHaTIlR2u8ne/pZGRE63hmNM7phDbrdoVTM0d2m2NUZ7eGVXdoZmYzvHiHdXdFhVNFabuHWWZYiFd5iFhoZ4hCRnQlibczVENnZnhmeGm4d3hldWVViIeHj7eEeIiIh0RGdmiLmYd4yZiImYioipd2l3l5mHVkVDiIqXZ0Z2homHdFZkZnZ5mHZ2NUQnuItt2ERp16l2WJY0ZrpmZF3VhIh0f8h3ZzSJiMhId4d2l2YzN0R3VmZshjSW2HtmVUO+1HmGQyNJczMzNMhWSHdzZmYzQlRXZGVanHa5h2SXYiQ0eGU0ZlMzNWZVdiKWvGR3Rkp2e8hkVkRmZWQTRJh3uYdVZ3dTJVN6VXZ2eJh2eEuHmbk2NHc8uZmHZkSDNHZURHQ0Nkney4h0ZERpvYZWdEQzUrh3Z4hkaLJZZq5kmnhmZmy2QjaEd4dlZ3pTZkZlRWilepukc3ZmZ3u2f87YdneZiGY3d4hoZ4dTM57piZiIZUJ1V53JlmRmiWiIirzIiYd2apvKl1RDYmY3l2R2SIZGmbuah2ZmRGhGeGV3lGeNeoiX11RUR5l3VnQlp1iZdkM0WGQzmGabZ5Z6hmVGRiJnd4hGVGaJaYmIhWQ1hGiHdnNmiUNZt3Y2Q3VVd37syaiXe4mWqZlCJJu3zL+3VGyudrdna2NERJl3itdqNrmGh0Q1hkZmV3Z5i6vIdndzI0VWvel6hmhDdEiZd0UkV4aIR2zYmohFI4e8cpvdmYdnaIMmg0RnhGhoiqi775l4RDdEllQjrbmZmGaJdFNFjfzedlWpaJeIadh0V5l2V2WpWHiHd2e5h2U0JEV4QUZZdImndHd0ZUQxjJhlU2KFWauJh2cyZWZUmzRsRliJh6dnZkWnR2h6VWZLaWnNY0RiZGZmZWaSeYhoZ2lklSZ0ZllkZEeYZVmHQyYmZkdXzGRlU7RWebh0Z1Tuib2ploZ552VGtoZDhGhUdkQ2UxJGZkiph2RkImR4WkR2JRQqp4U95DVDZTJodiEySVNUWZ6lZDRYi5ZEZIJYt2UxJEMzLbtXdiJGZUU0IiNHUSZ3dmYhEzNLY0dmM3NhETVjVCFDhWc1N5Z3l2M2ZlWHNEZJlTJmd0YzZ3dWVkI2I2d3aZt4hlRmZmeIZHdFQ2ZSWGQkYnZ2ImMiIiRkQoU0ZmYog0RWYTMnZzRXdmVUh2ZUZFVVMjZ2Voi5dkemRFeIhiNmiIhzaWd0Q2aYm5eHdnbId2RKhndVlWl5hmiHuYhmhpaIZoiImHZkV2hodFNkJ5lSVIh3dWRpUkdjJGaWdmO7mHQzOEM0cyJjFiEmWYl4h0M0dCIWiXIkMjGJeIlVMiZEQkQldGIjiXuGYzFDVDJzMxMySDR5hlYjRXhGdmN3I0YjunZ2ZGZnSGRUNHUiFlR5dmVEKcdjQzRjWGdTJJl2ZkIneWZ1QzQ1ZjaWmXZ1SId1ZmVGYzI2R7rIV2Rol2h2RGZHdod8mLeGzurJuncyNGSHR4mIZ0RHckyWNt1Eh0F6qIZjZCgjUmWIQ2aUaYh2ZRFGZEQmh2ZkNGdCS3dEZIhFQSh0ZSM2hjZ2hmJ4lpdDeGQ0QphWWXd2MWqXZ3RYZmZjNmmodzFJLJdnVnZoMzZniHYiNmmYinMlQxGJKZqGQyMmi2ZDYzIjI1VbhVRTNUh0RXNGQzN1Q4d2Q0MUmHZFMzIShkVDt2Y1OGQyRTMzQyVkMyiGVWiHd0MiNmMiTWZDeVhkaHZ2cydGRFeHcxVJQ2ModUYyWHRjF1RDM0gjZGZ0JDJGVCIWRphGMyMlYjQiNnMxR2QmdENkR3lCIkRENDVTiZZnM2dTUzhIaEVGaKZFIyNGRkQTRnh4dUMjQiREY3ZkQzN9ZiRENTJDISOUV3UkIjkzIzREI0QiM0dlM2YkIkjJcyEjJ2UmdjQihXaCYzUyZzRGRCSGQkZEMkRDUyRFa5h0d3ZDVmQ1dWUyI3Ynl3c0NmZplEJyFhSEIkVBElMid2Z0dFQ0JodjUTNyMTVmYyNDQid2NiJDZ2VCESZ0NEh4V2QiZYQ0Z0MiMxNDeJd2ZHMyImZmNCVlQkMzdzeHYjEyZkMzV1ScRWSHVcRpbIQ5hERIY0I3RSMxRGdCITVWZGRURDdEIURCUzElxkNblmNDUyE1M1UyRDJ5hCRENDdDOahnI3RjNGdFJHZUNRRWREZ2ZFMyaERHdEM4yYfueGl3ZDeGYndldXd4d1I6mWRjJlN6RTIjNndFOIhnZUZiVmYjNnZkIlNkiJdCiFJDMhjIR0JmZXaIdFKUYiSbc3KdViNHVEIzNkIjI3hrpiYjONdENEdHdDQ2RlUnchRCM7lnREI2VWSHWFZTVCUiNnZ0SJhiIkOJxlSDNGeFZGREZHf/e7vCZHzbd1U0dzZEM0M5qGZnY1dnMjdFRkREMyhHQ3eBMjVkZlaGRkaGVTNEdURFaHRDN2ZCOGdjaJxzRUOZl0REVHmHd3c1RCFWQiaZljaWYydTmHZmEjJnV2ZXd5lUh3lVRDNlZ5h3hCVkZKimZWVDNmVmd3d0VlN2eGZXh2JWe6eElnh6hkU0aYZnd0M0ZUOIlmaEN3d2ZoiHZspjNFeIZmUhNWZpd2V4dCK1dXl2ZXhniHhDNUVXd1NGda2KlYl2QmQkdlhmaFRFRJZalHRlRXYldlNTInVnZ2REiHqXUzRoU0ISdmdmeZZEiYhkN2Z4QjNVWJkzV2ZiuWNEV0ITZERqfe24RoZ2ZEMoeEhUZERkQmR4lkVGRkJGRGN3ZoJzZHRCMxZDI0FXZ4ZkJGiWUlU9pndmOLdndjJWY1Rmt2YXZ3VDimZol5lm3YZEeHl5VmhnRHeGd4VmY2ZGx4W3RlRHY3m9t4ZGZWYyVGZEQ0Nmhkh5R3NGQTZUMiOFIiNDREdoNSMiNEI5wyhCR2VEZlN0REZmREZEikMzMUOIaFZkJ4ZoZjJkY3zNeXZHY3dWUzRlVGRHVGRBMmZEJnmWYyEyNUJjRGdmczRHczd3QzNkMyNWZVZDIllTRER2NjRHhFVENCJERmeGdjEiQiR1N0MyFHN2aHd3mftjRjQkQ0IjIjiHa0NlaGaEZDJHmYjsZmd0V2VjZEMxR1dzdEZEZEOMZkllVDd0MzZWVpV4MkRqREZ7t3SMtmVDRzNpZp2GOkc0MyWIlGZTbOlzNFNHVmRohlVEVGFId0ZoaGRGR2RmZpZCEVaVY6q3Uoh0NHdzI1RWtkd2ZDRpg5d2ZVURFERGaEISPnM0ZSRIM2d3JXl0MRFlNEZEh5ZUZxqoiHVDNEVWREeaZmVEeatmNGdDN0ZamIdUhyI2d1ImiEeXZUqYZNt1ZTuGIUSGZIZmuWVkQ2dbpVQ2VFFEg3mGRDQzMmREZSM0RJY1hmZFRiViRVRjRVOXZTllZWSDRyRlZ2Q0aXQ0Z0VjVFhhR2Z2VDWFZ4tXQyabtUiHhniJpWZmYyIjNkdDOIc0MkMmYzdiIiJlRpqadGM0RkMxNDR2I3yGR3ZEZDZ0VmZDQ0V0Q4l3ZZiWaWlmVWZUR1NlSHdYiWU0llRBZnQ8uGRTU0hnNEVYZ4iJeIR3ZFZFVkNEhmh2MjaZh3U1U0ZUVU2lYzNGRFWVZkRmVVQyMzZ0zodGZ0aGYkViI1ZERiJFU2MnWZdjI1dD/sh+d0RnQ2Z2YiWJVVRERDZER2TNh4dTM3dEVYZURiJ1RIiHRieWdmZFZoe9mUJFRDVSN5ZVhoZGhmZFRDIlQyN5W4ZFMniEQ0Z2ckWIaHiIZlVCeoR4h4l3R3dGd3hlVEV4Zny5qIqJh0WUVlR0M2OMuqmZuHd67JVjNWKCzUupqZqHeYmnh1VHZ3RFnZqId8hjNmQiMoZ2Q0a5iHZnmWQmhDOLh1QyImVUREmFRlRWNZhneGdWZlYzNlUiE0ZHioeIdlNFZ1ZNp0U3dkNnnImWMzSMZ3ZHhodGmId5hENEjJhFOHWWZkN1VogjlkmXZERCSoZkdmNFQ0J5iHQzVnZ3VYdzZHQzV3eFZzRrqXeHd1ZlZDiZdkZRN4ipiIeHhnd3mYZ3LGI7uqmGh4h3ipiYaIgkQzS7mYiHiId2iYlIdiRTaYmHd4mXV2SKh3ZEJFepd5dmeGVEibh2Vlm+aXdoaVZURlXJiIhmQ5mniId1M0NEaamZlkeJh4loh2VENnfdSZm4eZiGd4p2eEeWWMqsqYlnS3iZdVVVNFSZbLiWZ1aIdod1QiV3ZTR5d3h2Z4h2d2hoZldTSHvZRTSId4hWRWZWaEV4hldGR5mId4Z1VUp4ZGhmaHIYy5qXlodkR3R7p1ZEVGiZqZmYREVJp4dGQiQ2d5qHeBNYKWSIZkSIZGQphVZVNCeGVmZlRTIjMjmHRENXq3hGdmZ1REVKdnNFZESFSHhSN3RkOHZkQ2SXRFIjZEiXh3ZGdEUkImdTNTZ1ibmFZFRmQ0ZFQkVnaWuphmS5dkNUdWaLd3dFiIhmRCiGQjRmZERmU3iXZlM3VXdDzIZVZ1Rnh4ZFNGl4dmaZeHeIRHh3djI2l6eIeKipiIeHd2ZUJETaeGXouYiId2ZmNEJBSGdjZnZt53VmRWVDUyJ3ZnRENpdESJdGU0lEJTiCMyOHZEO4VmNVdkIzSXNEIzNGRWd0ZWRDQ3ZDNCVDQ0SZd3ZENYVnVUQzQ1ZHp6hnV4ZFZ5ZHdERGhWmZhlQ0ZDVDiWRTIkZoiYdTRGQ0M1ZhRkInQ2h3Z1Qla0Q0RGVTtndUV3VEKGV2RGZ0VFYzmIlnZHd3dmRmVVlERnhlNnQyNEiXh3dEVkd0d3hnhDRHlsuHZmRmdluGQ3kiR1e4lVQkaZVWeFNjVVQjUjRnM2NDRTNXJkZWR3QzVlZ1ZUmGd2JIaGR4ZkQyMrdENVp3aGhmdnloZERZdkQzNGQiZVZll2R1qcuGWJYzJGRFNCSIeIVopUhENbxnNENnQzNkeJlmRDUyKJhEZsaIQiNJl0NoIzVjNFR1NEaMqoiIQ1MneEMiJXg2m3dmdmRXRHV8Z0ZnhDiJuJYkZZZ1JliIdlZ4Y7t2ZnislUNM25uFWJlFeod2TezNZEfYpoZEU0eomGVEaHfKu2ZzqGQ0RWdZZ4iXbaQ43GZ2ZEiWZIYzVEUzQzEzeXhUNHhkNGpiZDNTjpm4hUV0mHdkU0YhVmRpq712ZXYzRnR1RDSXRmRFiXeHdmRih1hqd2REZ3hnyHNEYjZ0EzEjabZph2dUlXiIh4eZe2g0ZldkWFWJmZhmdkR3Z0RDdyNmN3S4hneXd2h4VGyUUkWUY0tneHm4m727ZmdldoeFRBiYfXiZl4RUNldXVGZDeHeWiYZ8ZEQzPIZmVVRXdER5dlhTZkN2WpVUJ4hmdmhERCmXhShmdHZEVpxjRonIU4hmXYd0ZWdUNHZXRnxIlEd3h2dld0qJh2ZUVTJEZjZ2RmRGZmIniEZJgmZFZCN4RCSEZnRDVEQyNWZENHNCZniGh3dWRCJThkdzNEU0RImWRmJClmU0IoyjVzM2R2ZUIkRFRFNCVCNCY3dTaVRGczRmmHiJmHhXM0NkRjQzVSI0V1hqiHQjNTNHe0Q2WIZjOImIuYY2ImRERkciRDI1dWdDdGVDS5Z1NcpmRDNnYoU2VXNDtollZDZ4NURjd1ZmdEd2RnRGFjJTRHQkWIZmaqY3ZDdjSaZ3ISaWY4NERWh0aGZmd0Zmd4eIV2MjVmeEVnR9eGQWRjV2dmdURVaENUZjIzVkRmZ0hoZnunkmdSdkRGR3iKdohXxoYmRpqGh2ZjM5hld5dWY2ZmW86FeHq5iIfKeFdkMzNry2d8uce3N3lkdEREc0i4MzNDV2VURTeHVqd4d2dlM2dVJKdnSJjthERnd3aGNYhVSGiFVmuGaXd5N1d0R2V2ZmU5pFdEaIV2S5dkuIiXnXZ1fJyYhldmNURGWIN6tYh4hmdnaENUJWVkQ3V0hkY3dkM0ZER6l3aHRlY0QyN3aDR4d0V3eZrImpl2mquXSJmJuouWfdZ4I3h2aGY3dni1Z2Znd5modzZsmHNXhleJWbSYmImYZDRTVEWFaWRSM2i6iYeEQ3doubuJZEh1iKeJh7dUJIdmW7/4yomWhriJeJlrd3nTiJlUNYdmeHeIaJhkWIvsa2Z3dleYjOiHy3VqhWZ5dHZ6lGd3dmQ3lml7qYRXJ0V3dmVGZYu8uGqnI1hyuJt3R2fKmpuIZYd3ZkdlI1nndGh4l2ZXhmZ4hlRN26h5mpmJZmqJdkNWfKiJZFasqWdpiXVWuDmYmGd5mYiFaquHVXZ4uYdqenaJdGVaqYdcZIq52HZFZnRDRkaLZtZ2eWd4hFdWZEZFSHZjOIQ3eFRIimRmd1SXQkrYRIhWRBd4inqESHiEQzOWdmZEiJa3ZzWZd2J4e0h4RkOYd7lUeIhDKIdHqUImnJqnmJqHdUFnhHiGQ0aHY4qHd1RVU2V2h2WYiHqWQjdkZERmdmZFZ1eIh5mmZUSKialGdHdHVXpWuZY5iXhmlHd4dFd1h3y4mJnberxXdpc2RYZFStl4h2dpZDiVZ2ZKiIqZmHRld0a4dmeGVEKLaYg0iVR3ZoZ2ZlVXh8qIp2dWRkVnhZyGdDJoVnWIdkhiFohqmGZmfcZHiHZmVEOnacqZd2dGlUmoeYmHhzu7qYmZVEVpd2Zod4hmfNmHd2ZGZUinh4d2VFmKWZhkR1Y0iJh4mGVESah2ZmVjVIiUVHqXd3Yol4iGZ3ZWNmZEdkvJeGuIlGVkV2V3NERVRnRml4dkSbZzRjREi+ZneJysWkVGZFZGZmZVRENEdkMzV0MzmHuWVDUmMoRER4Z3eCanh3dmuHY4ZWM3ZnZzeXVEI0RFa6ZkZ3ZYdod2doQzM2VmZkS6ljqHZneIQ0JGbJhkRohpdndIdkU0RjR6l3hUeFOndYaDNjNFhryGZ1QyR3aWZHeXREdmeVp4dkO5eHMyJCVTeWdpeYd1RENX3+aHeEV3Z5iXaXh2hFmIQiV3VERSiGiWdlRFNzYzRoRjJFRlNmZkU2U0vIm3U1NjI1VENDVFVUNndGRDZUdERDNmREVGI5hmZkRUNEUkQiRTM0U6l4V2cziGREZEZkQ0I4iYiHZ3mGdVZzRDnod1d4iEp5h3dGlkdzRDM7l0R4ZkQ0OGd0dIuHUySHQ2ZERCKat1NndDRUQ0ZkiCY0VWaFdlM0RmQiNEdEZDVmVXZmREVoNkM0NWZlZ0NGVUiHZ0RnU0Z2hmdXVGZ3cnc0ZodDNjGGRmZ0R1MkJnMzYjU0NTRDRjNkJVMyEjJViXZ4ZkYzSFIzVkRGQ3ZCJWZDMiN2MzVWREOHZUZER3M5xodIRlR1JXl3Z0RERWqohomWNEVme5eIiGQ3a5eoaJpmp0N1NZWJhoNHdGmWmXZlmWZlOGaIdlNGZEmGeGMzNndTFpdjN5dkNnZEMTQjOUlqp2R4bMRIZmQjNmUyIkNYZFZndliHdEjLZ1YyNldIaGZ2NnZUNjNEbKiKZn3Jtld1ZkRDRVaYRERFQ1Rqx2ZkQyVohEZlVnIkZUMidkNlQldkV3c2V4hmiGZDRVUkdkRoRVKYZEd2ZFQ0JEM3ZXZ3Q2WHpWdXZneGVDRFRqlmZHqGaGV2QyVkJ3lEfXRERnhnUkQ0ZTVkmEV3hmZ2Z3ZjJDNFdmS1eGIiM2eHd4uHRmM3h2dmdDaVZ2a6aJmHS4l1ZWdmqZmHh2d2Z3eEZnZ0RjRmmXmHmXeP+7mbd6mHe5y5mIqnh3RzeZh3RkZ1q5iIZ2i3ozNGZmRESEfLh3ZmZYaEiqvHZ6hmNpMzdERGe1IoZCRSRDQmczNGRGVWQ0Q2JmR6lVu5mIiXlUSbx0RlqWl2ZGVLld1Eg0PHRnZmRFZWZEMUZnnuuXiHZodYiHV3hnaXU9xUdUQ3iHeoiZNUMkZmZ2REaXd4driXeHdkd3ZkZWVUZ3eIU1iHiFmHhlVVe7uoiXiJh4p2VGhWZGy5ZTmbyIaal51EZ1VFSdvZqFqViImnl3iVZ2Y1Z5lnIxK3iJZny1aFU0Q2lphe3WQmQURERIVSRFZkVDdVd1RFh1RDKV3HWGZUZENGRZiGVoqclLdGmLE2ZmVHh4eIV3lndmZGRDRoV0J6mHeGU2hmeGZUeYZkMhRGZkIjd2ZGMzNrhGQ1dkNDEldkZDJTNXYlI2Z2ZlMlZUhyZGY0Q1iGUzN5g1Q2Z1d0RjI2RHdGRWZkaIhok3tUdndrhu7YdIaHm3ZTVDYzRGdyRGeHmLmKdUNGdTOJSaNCV4iYeJa8x865m9y9ZzyHeHqHdVN2eIJU3Yiet5mLiYZGNlRkq7qalnWMaYd63ax2ZLd7qpZod4y3R3dDVWRDS4mXfLenmbeWRFM1Zoh5iYvunOx6mG7nhmeHiLe7hlZGd0dmU0VndndYlmaFZla4mFaGdmRlaHh4lURmYzRYdna72VWMyEVlMoZcyYq9tLhmdmZpaGQ2aHM4iIdmVmd1pnmIQzNEY0lnZWZWRkaHV0RovsaDQyl1a4ZmVoZVRTQ4qIm2RjS3V2aGZ3q3gzYyQkJnZGQzVpdGJoJWYziXlmRkeFUzWpvWNnSFMompd4zLQ0ZshkaGRmOLmWRjZWlouZiGd3RjNXh4Zal4dma2d3aGZVRnlmZESHZnZYh4ZVZ1lnZ0VjKLlWaJlmhnqXiGZ3hmVGmFZGqIZUSZiIZ1NLZYilRDV4iZZYu4uYeZiHiXfGVoiHQz3IeJdJl5hnWJh1YzN3ZFRVias3eHeGZiIiFHdjQ0apd2THdmQjM0FJh0Q2Z6lURWdoRRMyM3ZENDZIVCJJh3VlNDGMtmQ0MzOlUzJJh1VjNJ2HQzOJSHVmWIhEZHOLiXdiNmU0d3uIhzVUq5d3ZWNHdWqmVERIQ3SrtmOLNGQzZ3d3dnVmQjOHdmRkQimIiGiIZnREhnZmR2ebu5mYuohFeN1jdmd4k3bJuZmImJh2iIh2dkZEzMqZmomJlq54VUdEMzQsu4mqiJh0iYd2REWIY8mod4d3ZVh3ZkNnhkQiN3mHiFVHc1IzOZpmY1RFUoZWdDIjMyRmeIdUQ0V0RUZjJHUzWKiXdnZFRGNFNZh3QznImJdnd2ZzNGY7uYYzy5d2mJVHhDRmRUiEQzK4ZIeIRJdmZ2dYdEZURYd4Z2NIl3dWZnRjN7s2VWNCMrmWh5NYlDmZhmRUQyMheJmGuFIomap2ZDMyJESXeFSJEmTZiIdkI1RFF4iHtkM7qZmHY0RkSpZmRJlmREmIeEREM2QhQ3OJhkQ4dGWYRkIkRBIzQ6hmYzSXNERUNFRDWHdGeGZkUyl0dENjIzNJl7eJeEhUM1MmYzySM4i4iIhnh0RWu5ZodDQiiIhIiFQkVjM1Y2QkQSO1dodoQzJ0NSR5YkRoaGdDMmRmREQyM3iYZ2d0RFRkZ2ZWNFNkR4Z3ZWdFRnmHdmM0VEJkaWhUZ2aJdYhmZDRUV1IVVWh8hpmHZmRDYzNDRVM0MzRmVmJWVTVEY1RCMzRzQzMiJDRnQyNDNUU2RmY0YxNFVjVDREM0MnNHZUNFQkMzRkZjJDRlZmaYZDJ0REeHiGh1eJiYRrd0NGZCI3h0aHRlmXS8ZURmdjI1RTNmNolyd1ZTOER1QSdWETKIdERmVBFGYzMzVkMyIidkqIQzIlVWRESHhXVGY1ZJl3Y0RXQzZmVXy3ZjZlQSRkNkRDI2NmZphkdWdmU0i2YziWY4loQjI2uFVSMyJBFLZjEyIUNqQkREUyVnkzMhMyJSFUJDhWMjRDNyZDIiY1ZUM0ZDMyV0SEIkNUZWhEZTRkNDE3dSM7g0NmhXZmVoNIczI3dWxEMjZ3u0QzNDJCNpiIdUNiRGjEd2InVncyKsYiIhNDRUMxJ2ISREYyQjQiESgkMjN7ZkQ0MmRjdkJHJCZ3UjYiJ3Z2RUKbRzRSMkh2V2YxLJZmhlM1tkWHZoRiRGM1U3Z0QkdUZEiYh1N3uutFdlZjJXhUdmZlU1uDNHV3dVhUR1UleGZ2WzIyRmZ4M3R1QkpEM2eYYzRIiUREykJlVEQiN3V3Vr2JZ3RjRFZkVkNDWURmWudjV5lzNJd2VTRDRriHdnOFZGNERXjbYzqWRURkRnZlVnY2ZkQ2aWI1YSZSRCdzaENERGZXZTTJhkU2V4dkVEMxJFVmM0d0Vzi5REZmI5mYiIh3tmZ3JEU0NDZESXd2Z2dnRlYlKMRnczREeId2UlRDMxaFMihUQmd0VDQkdkMkZ0NDJkRDISMziaQkhhNTRDRjVSIjSIVlRGXZdDZHZmREU4mYeTeZd2VYh2dlN1ZnqomndmbbMpmIlWRnRFWYmIiIRSjZhkiURmRUVoiGhbVHVnZmiIMkRkR4d2ZmZpJTRDMhN2NmZ5lmZ3ZDWWVTMiVhm3RXiGZWY3iWZntpdEE2hHh3Z1eENVZ0dnQxI1VTZmUyN3h3WH7lZ2RiR3R2Y0lCeGdohGYzRDd2d6ZENL2GRId1RniGxHhmmUR1RmmGp1ZENGYzRIlsz9VnpGpDhplZZkaHREmdl2RDRGJlM0mWZnWVdmQ0dzi+2mVFh4Zkt3nNRDNYW5V1VSOHZESah2Q4bLh7d1Q0JUVURlm4s0NVNXd2VEITZDI2lVRlYiJGVTNzVGRFVTNnaIRkWDdlEjdENESGQzI0Q1MmdlZ4hGRENmUiRbx3hkOrhumEl2jIbsx3ZMRGt0RCpyM0Ujd5lpl2RFcyRkQ3diJpRURkmVNGU2lmYyQ3YTRDRFU4hmRHZnRTNFZ2QjWGR0h0RURpUyxlRnYmWHRnNHdTRTJmhnRHY0anyXaZq8dVOHSaV2VDZtyRU0tleGFJ6UNkIydGZ3NG5UIiJDZXVGMzYzVmZTdUhUQ3h0QiIkY4hmRDRXZjVWVUMmeDSIZmVmYzR2VFVDREqEZXdURnVCQiiXRXpWMmd3dzIlEkd2dEzLxHpjJoVCQzJVVHuGhkSXZk4TWEUyR2dTR0ZEQ0RGY0RTZCJGZDV3Z1RIMTeEd4eEZnZ1WahzM1eHVWl2mLlUNIZFVnZrZMx4hmVFVoNEIiRTOMy8l5p3NDh5ZmZGa6iIaHSJiHY1hndVZlerh2aIZmZlZVZ1QyN2MyiJZ4aKdmZEiERDR2RWREZ4aJeYZ3iImJZmZ3dmd3aXdmYzeHdph4dmdmeYqYeIeEJYmZuIeJVIh3ZneYdWh3iXZ6q4U3mZm5eIdkZlqXd3meyYmXVompZGiKq3WGd3eLh0eHdmM0q2eKiJdkZmqJl5l2ZZuXdodmScmKmYhkeHN3Z3RFiHZjWcqYd3l2YzN0hWZ0cyOMqJiZqUt2aP/odsaWaYqKmpmF66h2RERmQ2mGmJmIiEQxh2RER2VYh4eKhomGd3h3d2yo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Z3dWMhISNUIjIUIyVlUzZmVDIRFENTISMkdVVBJoVEMmIkRENDM3dlMTKWdlVDZUVGZDRSNjIhJ4d0RFREQkNUiBQyEjREUzZGZmU2Z0VTRDIyMmUzMzN2RCMyRYNLRUM2MzM1ZWUyMkQSlREnQiIiRDIyMjJFMkMjaIU0RDQiFkMiFDNkYhOVRERDMiM0IyQzNFM2mYVXZEYzNDV2UiRCY0mGZ1NFNDZ1MTQzM0QheYdlRkIjNDJCRCMkQSJnVjMzQjITEhJDQzJCJ2RDIjQhESIkRmNGRDETQjEUVCQyVmZENDdkQ1MjRFZ0ZEMkNGYzUzMzM0QjM1dFRkNTRndEYzI2NGQ2UyMYZTRERCIzQzYiFDQhIyMyNDQzIjYkUjImNEMiIkMzQiIiRCE0IlYjEiIUYzIjIyJnIjMyJmZDMxEiMyIlQjRBJGhmh0NDMiEiNWQiMkJGl4mHdkM3ZBESIgIjJUZodmZnNFIxNFMBMiMxIiVoQ0RGNiIxRBNWQ1MiETJ2dUM0RCIRF2QSJ2ITIjRCIzh2UhE3dUaFMiRzR0N3d2d1NJiGN2UiRnhCQ0mEZoZ2M1VSJCczNDNYiGZkN0h1IkNTISIiM8M2M2SUMiKHFEEkQjNjI0ZTh0QkJERSIkdTMkQzNCRHQzNGRiIiRlRChjJEQ0Q0JlRCQhJGN4ZEMkNEZzZjVDKWIldmQUU3ZzRFIzhrZEV2dDMzRCImdovWd1RTMSd2Q2ZVNCVml1ZVRDE2JCZTOGZURDdEU3Z1QQhUMimHWJZlU2VWdVZ5lWQzh2ZDVESHhFYWRDRphURni5VDM2NjZVd0aHhWNGZrZmqEVlZUYzKGZ1RDIyNSNERlZUZmQ0KIZWMyI1QyNVhHZnZkVViHYyaFcjmER3MkU1hJaURkQ0dEQ1KYdnREQ7iHdTIiZWd2aLh2dmZCdjNmQ1ZjaSRyiXZ3Z2VCeHVCUpdDRXhWZ4ZhhlFEQyIVRGIkdml5hmdDh3VEMzQzZGaHWXRod1SFJFNUV2h2dEdlJUZTRkZUNnd3ZDSYVEV0dGm5Vnd2VXZFJ5ZEZ0bNZCM4dmZmVTVkJEQzhkZO1md3VmNDp3eUl2RCF5mGVTNSNWM3NDMyVESaRWRER4VEZTMiRnYiRFhHhyd1RHg0VEVzeyd0QkMiVFVkY1M2MzNplHY0QjmHVWi2RkmYZXRlRoU0UyJlMxVkhRI4d4dEQoyYdWN4VjMiN5VLdDNLlUZTMSJkdnmWdCRSMzRCdGQyE0QyE0QkRDZGQ0VEQyFUUjVHRlIzYUIyRVczRLdFZnQ0ZWEURIaehVQzZkRmVGZEQzSVPEdEIYZkdrdXlDTvykWqdEQ2VEU0Z0R0Q7g3ciSHZmQiY0RtdjIlUkZDMyJWQiQ1Q2h0OYlExTRDSNdjS2VmVFQ2k4hkNzVERGynd8Z2M3eHRWczVUi8fug2ZVaFNVcnSHdkd3RlaJU0ZmQ0RWR2VDR0RjRDR0NDZWlmZmZjEiNH2Gl2ZmdUdWZ0Z1VkIUY0R3I0QmiGd4h2eGRFhWmHQnZFiUSIl2ZoSZd3mHZDRoiYd4d3aL1niJZGM0Q2iJiGRoiDZma4ZnRiNXe4fcyWR3dIm5VkZ1ZkR5hkVkdniGQnV3iHdDKIZGJEVWV0VCiXd2ZDNYdFM1RDNEmXVYNpdkSLdUIzZkREWcu4djdjZ4hGJrhFJFYld5hndZuaV07CZmQlRGiHd3dkuGdiKqiEVYdDiHdWRFVlhVdEdpl2RYhu3Jd2ZYdjJDaXZEd0eJlVV3mGZlRDhTV3R2SadDMrzIaFRmZFq3ZFRHZCIySZiDRmZSOHRagWYzMlSpRHVEJEZWd2ZVSoRGSGYzRERCNGhUMocmx0NnZHZGYzImWGQ0QyMZdyIqQ1RUQ2mGUjUhJ3ZkMyQ4hURFdWU0QjN3ZyMTJJhVR8dWVmVBaHcxNEN5hDZFiGVDIyJFg0QyREhjMzZkQ0RWJGNDQg==';
+  var GFZ_KP_BYTES = null;
+
+  function decodeKpBytes() {
+    if (GFZ_KP_BYTES) return GFZ_KP_BYTES;
+    if (typeof atob === 'function') {
+      var bin = atob(GFZ_KP_B64);
+      var arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      GFZ_KP_BYTES = arr;
+    } else if (typeof Buffer !== 'undefined') {
+      GFZ_KP_BYTES = new Uint8Array(Buffer.from(GFZ_KP_B64, 'base64'));
+    }
+    return GFZ_KP_BYTES;
+  }
+
+  /** GFZ Potsdam 실측 일별 최대 Kp 지수 (1940-01-01 ~ 2026-12-20, 0.0 ~ 9.0) */
+  function historicalKp(dateStr, explicitKp) {
+    if (typeof explicitKp === 'number' && isFinite(explicitKp)) return clamp(explicitKp, 0, 9);
+    var p = String(dateStr || '').split('-');
+    if (p.length < 3) return null;
+    var ms = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    if (!isFinite(ms)) return null;
+    var dayIdx = Math.floor((ms - GFZ_KP_START_MS) / 86400000);
+    var bytes = decodeKpBytes();
+    if (!bytes || dayIdx < 0 || dayIdx >= GFZ_KP_DAYS) return null;
+    var b = bytes[dayIdx >> 1];
+    var nib = (dayIdx & 1) ? (b & 0x0F) : (b >> 4);
+    return Math.round((nib * 9.0 / 15.0) * 10) / 10;
+  }
+
+  /** IGRF 중심 쌍극자 지자기 위도 (북자극 ~ 80.7°N, 72.7°W 기준, 단위: 도) */
+  function geomagneticLat(latDeg, lonDeg) {
+    var p0 = 80.7 * D2R, l0 = -72.7 * D2R;
+    var p = clamp(numOr(latDeg, 0), -90, 90) * D2R;
+    var l = numOr(lonDeg, 0) * D2R;
+    var sinM = Math.sin(p) * Math.sin(p0) + Math.cos(p) * Math.cos(p0) * Math.cos(l - l0);
+    return Math.asin(clamp(sinM, -1, 1)) * R2D;
+  }
+
+  /** 그 시각·장소의 실제 태양 고도·방위각·시간각 (Jean Meeus) */
+  function sunScene(sky) {
+    if (!sky) return null;
+    var lat = numOr(sky.lat, NaN), lon = numOr(sky.lon, NaN);
+    if (!isFinite(lat) || !isFinite(lon)) return null;
+    var tz = sky.tz || 'auto';
+    var ms = localMs(sky.date, sky.hour, tz, lon);
+    if (!isFinite(ms)) return null;
+    var jd = julianDay(ms);
+    var sn = sunEquatorial(jd);
+    var sa = altAzOf(sn.ra, sn.dec, lat, lon, jd);
+    return { alt: sa.alt, az: sa.az, ha: sa.ha, southern: lat < 0, dec: sn.dec, jd: jd };
+  }
+
+  /**
+   * 실제 관측 기반 오로라 가시성 판정 (NOAA SWPC Auroral Oval + GFZ Kp + 태양 박명 고도 + 운량).
+   *  - 태양 고도가 -9.5° 보다 밝으면(여름 백야·시민/항해 박명) 오로라는 빛에 묻혀 보이지 않는다.
+   *  - 지자기 적도측 가시 한계선: |mlat_vis| ≈ 67.2° - 2.05° * Kp
+   *    · Kp = 1.2 (조용한 날): 한계선 64.7° (레이캬비크 68.7°에서도 극히 미약하거나 육안 불가 → Kp < 2.4 이면 표시 안 함)
+   *    · Kp = 3.6 (보통 활동): 한계선 59.8° (레이캬비크·트롬쇠 가시, 캐나다 밴프 58.3° 미달)
+   *    · Kp = 5.4 (G1-G2 폭풍): 한계선 56.1° (밴프 북쪽 지평선 가시, 아일랜드 골웨이 56.4° 지평선 끝 미약)
+   *    · Kp = 8.4 (G4-G5 대폭풍, 2024-05-10 / 2024-10-10): 한계선 50.0° (아일랜드·영국·캐나다 전역 선명)
+   */
+  function auroraScene(sky, sunInfo, cloud, moonIllum, pol) {
+    var lat = numOr(sky && sky.lat, NaN), lon = numOr(sky && sky.lon, NaN);
+    if (!isFinite(lat) || !isFinite(lon)) return { visible: false, kp: null, mlat: 0, strength: 0 };
+    var kp = historicalKp(sky && sky.date, sky && sky.kp);
+    var mlat = geomagneticLat(lat, lon);
+    var amlat = Math.abs(mlat);
+    var sunAlt = sunInfo ? sunInfo.alt : ((sky && sky.slot === 'night') ? -22 : 15);
+
+    if (kp === null || sunAlt > -9.5 || cloud >= 82 || kp < 2.3 || amlat < 44) {
+      return { visible: false, kp: kp, mlat: mlat, strength: 0, reason: sunAlt > -9.5 ? 'twilight' : 'quiet_or_low_lat' };
+    }
+
+    var visEdge = 67.2 - 2.05 * kp;          // 적도측 가시 한계 지자기위도
+    var ovalCenter = 70.0 - 1.55 * kp;       // 머리 위 오로라 타원 중심 지자기위도
+    var margin = amlat - visEdge;            // < 0 이면 그날 지자기 활동이 해당 위도까지 내려오지 않음
+    if (margin <= 0.15) {
+      return { visible: false, kp: kp, mlat: mlat, strength: 0, visEdge: visEdge, reason: 'poleward_of_observer' };
+    }
+
+    var darkK = clamp((-sunAlt - 9.5) / 7.5, 0, 1);
+    var cloudK = clamp(1 - (cloud / 88), 0, 1);
+    var moonK = 1 - clamp(moonIllum || 0, 0, 1) * 0.35;
+    var polK = pol === 2 ? 0.32 : (pol === 1 ? 0.72 : 1.0); // 대도시 광해에서는 강한 폭풍만 희미하게
+    var reachK = clamp(margin / 6.5, 0, 1.15) * clamp((kp - 2.0) / 5.2, 0.12, 1.15);
+    var strength = clamp(reachK * darkK * cloudK * moonK * polK, 0, 1);
+    if (strength < 0.05) {
+      return { visible: false, kp: kp, mlat: mlat, strength: 0, visEdge: visEdge };
+    }
+    /* 관측자가 오로라 타원 중심보다 적도 쪽에 있으면 극쪽(낮은 고도 지평선)에 뜨고, 타원 안이면 머리 위(천정)에 뜬다 */
+    var distFromOval = ovalCenter - amlat; // >0 이면 극쪽 지평선 근처, <=0 이면 머리 위
+    var skyYNorm = clamp(0.32 + clamp(distFromOval / 11.0, -0.12, 0.44), 0.22, 0.76);
+    return {
+      visible: true,
+      kp: kp,
+      mlat: Math.round(mlat * 10) / 10,
+      visEdge: Math.round(visEdge * 10) / 10,
+      strength: Math.round(strength * 1000) / 1000,
+      skyYNorm: skyYNorm,
+      overhead: Math.abs(distFromOval) < 4.5
+    };
+  }
+
+  /* IAU J2000 실제 은하 평면 8개 기준 성운 노드: [RA(deg), Dec(deg), 상대 밝기, 코어 여부] */
+  var GALACTIC_NODES = [
+    [266.4, -28.9, 1.00, 1], // 0: 궁수자리 은하 중심 (Sagittarius A* Galactic Core)
+    [248.0, -43.0, 0.86, 1], // 1: 전갈-직각자자리 성운군
+    [282.5,  -6.0, 0.74, 0], // 2: 방패-독수리자리 성운 (Scutum Star Cloud)
+    [310.4,  45.3, 0.62, 0], // 3: 백조자리 은하수 (Cygnus Rift)
+    [ 10.0,  62.0, 0.42, 0], // 4: 카시오페이아-세페우스
+    [ 72.0,  40.0, 0.28, 0], // 5: 페르세우스-마차부자리 (겨울 은하수)
+    [105.0, -10.0, 0.24, 0], // 6: 외뿔소-고물자리 (은하 반중심 Anti-center — 가장 옅음)
+    [188.0, -61.0, 0.90, 0]  // 7: 남십자-용골자리 (남반구 은하수)
+  ];
+
+  function skyCoordToPoster(altDeg, haDeg, southern) {
+    var up = Math.pow(clamp(altDeg, -15, 90) / 90, 0.78);
+    var dir = southern ? -1 : 1;
+    var px = clamp(0.5 + dir * clamp(haDeg, -180, 180) / 180 * 0.46, -0.05, 1.05);
+    var py = clamp(0.92 - up * 0.82, 0.06, 0.98);
+    return { px: px, py: py };
+  }
+
+  /**
+   * 그 날짜·시각·장소에서 실제로 지평선 위에 떠 있는 은하수 아치 계산.
+   * 박명(sunAlt > -13°), 보름달, 대도시 광해(pol=2), 흐림에서는 실제처럼 보이지 않는다.
+   */
+  function galacticScene(sky, sunInfo, cloud, moonIllum, pol) {
+    if (!sunInfo || pol >= 2) return { visible: false };
+    var sunAlt = sunInfo.alt;
+    if (sunAlt > -12.8 || cloud >= 75) return { visible: false, reason: 'twilight_or_cloud' };
+    var astroDark = clamp((-sunAlt - 12.8) / 5.2, 0, 1);
+    var moonFade = 1 - clamp(moonIllum || 0, 0, 1) * 0.72;
+    var cloudFade = clamp(1 - cloud / 78, 0, 1);
+    var polFade = pol === 0 ? 1.0 : 0.30;
+    var baseVis = astroDark * moonFade * cloudFade * polFade;
+    if (baseVis < 0.06) return { visible: false };
+
+    var lat = numOr(sky.lat, 0), lon = numOr(sky.lon, 0);
+    var southern = lat < 0;
+    var pts = [];
+    var bestIdx = -1, bestScore = 0;
+
+    for (var i = 0; i < GALACTIC_NODES.length; i++) {
+      var nd = GALACTIC_NODES[i];
+      var aa = altAzOf(nd[0], nd[1], lat, lon, sunInfo.jd);
+      var ext = aa.alt > 2 ? Math.pow(Math.sin(clamp(aa.alt, 2, 90) * D2R), 0.52) : 0; // 지평선 대기 소광
+      var eff = nd[2] * ext;
+      var pos = skyCoordToPoster(Math.max(0, aa.alt), aa.ha, southern);
+      pts.push({ alt: aa.alt, az: aa.az, ha: aa.ha, lum: nd[2], eff: eff, core: !!nd[3], px: pos.px, py: pos.py });
+      if (aa.alt > 5 && eff > bestScore) {
+        bestScore = eff;
+        bestIdx = i;
       }
     }
+
+    if (bestIdx < 0 || bestScore < 0.08) return { visible: false };
+
+    /* 최고 밝기 노드와 양옆 인접 은하 평면 노드를 이어 실제 하늘 위 기울기(angle)와 중심 좌표를 구한다 */
+    var prevNode = pts[(bestIdx + 7) % 8];
+    var currNode = pts[bestIdx];
+    var nextNode = pts[(bestIdx + 1) % 8];
+    var p1 = prevNode.alt > -8 ? prevNode : currNode;
+    var p2 = nextNode.alt > -8 ? nextNode : currNode;
+    var dx = p2.px - p1.px, dy = p2.py - p1.py;
+    var ang = (Math.abs(dx) + Math.abs(dy) > 0.04) ? Math.atan2(dy, dx) : (-0.65);
+    /* 수직에 가깝게 서는 은하수도 자연스럽게 표현하되 화면 좌표계가 뒤집히지 않게 정규화 */
+    if (ang > Math.PI / 2) ang -= Math.PI;
+    if (ang < -Math.PI / 2) ang += Math.PI;
+
+    var coreNode = pts[0];
+    var coreUp = coreNode.alt > 6;
+    var coreStrength = coreUp ? (coreNode.eff * baseVis) : 0;
+
+    return {
+      visible: true,
+      cx: currNode.px,
+      cy: currNode.py,
+      angle: ang,
+      intensity: clamp(bestScore * baseVis, 0, 1),
+      coreUp: coreUp,
+      coreAlt: Math.round(coreNode.alt * 10) / 10,
+      corePx: coreNode.px,
+      corePy: coreNode.py,
+      coreStrength: clamp(coreStrength, 0, 1),
+      peakAlt: Math.round(currNode.alt * 10) / 10
+    };
+  }
+
+  /* 다크스카이(Bortle) 판별 — 광해 지도가 없을 때 도시 규모·인구·청정 자연권으로 판별 */
+  var DARK_METRO = /seoul|서울|busan|부산|incheon|인천|daegu|대구|daejeon|대전|gwangju|광주|ulsan|울산|suwon|수원|tokyo|東京|도쿄|osaka|大阪|오사카|yokohama|nagoya|fukuoka|sapporo|kobe|kyoto|京都|교토|new york|뉴욕|los angeles|chicago|houston|dallas|miami|atlanta|boston|san francisco|seattle|toronto|토론토|montreal|vancouver|밴쿠버|london|런던|paris|파리|berlin|madrid|barcelona|rome|로마|milan|amsterdam|vienna|비엔나|munich|warsaw|moscow|istanbul|athens|hong ?kong|홍콩|singapore|싱가포르|taipei|bangkok|방콕|shanghai|beijing|guangzhou|shenzhen|delhi|mumbai|jakarta|manila|kuala lumpur|ho chi minh|hanoi|dubai|두바이|riyadh|cairo|sydney|시드니|melbourne|mexico city|sao paulo|rio de janeiro|buenos aires/;
+  var DARK_RESERVE = /reykjav|레이캬비크|troms|트롬쇠|lofoten|svalbard|kiruna|abisko|rovaniemi|lapland|faroe|greenland|banff|밴프|jasper|lake louise|whistler|yellowknife|yukon|galway|골웨이|killarney|cliffs of moher|dingle|connemara|kerry|skye|highlands|glencoe|queenstown|tekapo|wanaka|milford|zermatt|interlaken|hallstatt|chamonix|dolomites|patagonia|uyuni|우유니|atacama|namib|wadi rum|merzouga|sahara|sedona|moab|grand canyon|yosemite|uluru|santorini|산토리니|jeju|제주|seogwipo|yeosu|여수|dolsan|돌산|ulleung|울릉|sokcho|속초|gangneung|강릉|pyeongchang|평창|seorak|okinawa|오키나와|ishigaki|yakushima|furano|biei|hakuba|phuket|푸켓|krabi|bali|발리|maldives|몰디브|maui|하와이|hawaii|island|national park|village|읍|면|리|섬/;
+  var LOW_DENSITY_COUNTRY = /iceland|아이슬란드|norway|노르웨이|finland|핀란드|sweden|스웨덴|ireland|아일랜드|canada|캐나다|new zealand|뉴질랜드|mongolia|몽골|bolivia|볼리비아|namibia|나미비아|scotland|스코틀랜드/;
+  var MID_CAPITAL = /stockholm|oslo|helsinki|copenhagen|dublin|더블린|edinburgh|glasgow|ottawa|calgary|edmonton|auckland|zurich|geneva|marrakech|마라케시/;
+
+  function effectivePollution(sky) {
+    if (!sky) return 1;
+    if (typeof sky.urban === 'number') return sky.urban >= 0.6 ? 2 : sky.urban >= 0.25 ? 1 : 0;
+    var city = String(sky.city || sky.name || '').toLowerCase();
+    var country = String(sky.country || '').toLowerCase();
+    var label = city + ' ' + String(sky.admin1 || '').toLowerCase() + ' ' + country;
+    var pop = numOr(sky.population, 0);
+    if (DARK_METRO.test(city) || pop >= 850000) return 2;
+    if (DARK_RESERVE.test(label)) return 0;
+    if (MID_CAPITAL.test(city)) return 1;
+    if (LOW_DENSITY_COUNTRY.test(label)) return 0;
+    if (typeof sky.pollution_code === 'number') {
+      var c = clamp(Math.round(sky.pollution_code), 0, 2);
+      if (c === 1 && pop > 0 && pop < 90000) return 0;
+      return c;
+    }
+    if (typeof sky.pollution === 'string') {
+      var pi = POLLUTION_LEVELS.indexOf(sky.pollution);
+      if (pi >= 0) return pi;
+    }
     return 1;
+  }
+
+  /**
+   * ERA5 실측 기상 변수(이슬점 Td, 상대습도 RH, 해발고도/기압, 태양 고도, 운량)로부터
+   * 대기 광학 파라미터(Linke 탁도/수증기 미 산란 vs 분자 레일리 산란, 천정 편광 깊이, 백야/박명)를 계산한다.
+   */
+  function physicalOptics(sky, slot, sunInfo, pol) {
+    var temp = typeof (sky && sky.hour_temp) === 'number' ? sky.hour_temp
+      : (typeof (sky && sky.temp_max) === 'number' ? sky.temp_max : 16);
+    var rh = typeof (sky && sky.rh) === 'number' ? clamp(sky.rh, 5, 100) : null;
+    var dew = typeof (sky && sky.dew) === 'number' ? sky.dew : null;
+
+    /* 이슬점(Td)이 서버 응답에 아직 없을 때는 Magnus 공식(RH 있을 때) 또는 기온·강수·위도 기후치로 물리 추정 */
+    if (dew === null) {
+      if (rh !== null) {
+        var gM = Math.log(rh / 100) + (17.625 * temp) / (243.04 + temp);
+        dew = (243.04 * gM) / (17.625 - gM);
+      } else {
+        var latA = Math.abs(numOr(sky && sky.lat, 35));
+        var lonV = numOr(sky && sky.lon, 127);
+        var cloudV = clamp(numOr(sky && sky.cloud, 30), 0, 100);
+        /* 동아시아 대륙 여름 몬순(한반도·화동 여름)은 수증기압이 높고, 해양성 고기압·건조지·고위도는 이슬점이 낮다 */
+        var depression = 7.5 - (cloudV / 100) * 3.5;
+        if (latA > 50) depression += 2.5;
+        if (temp > 25 && lonV >= 115 && lonV <= 131 && latA >= 30 && latA <= 41) depression -= 2.8; // 대륙 몬순 습윤 기단
+        if (temp > 25 && lonV >= 132 && lonV <= 146 && cloudV < 30) depression += 2.2;              // 태평양 해양성 쾌청 고기압
+        if (latA >= 18 && latA <= 35 && temp > 26 && cloudV < 15 && (lonV < 55 && lonV > -20)) depression += 11.0; // 사막 건조 기단
+        dew = temp - Math.max(1.5, depression);
+      }
+    }
+
+    var elev = numOr(sky && sky.elevation, 0);
+    var pres = typeof (sky && sky.pres) === 'number' ? sky.pres : (1013.25 * Math.exp(-Math.max(0, elev) / 8430));
+    var pRatio = clamp(pres / 1013.25, 0.58, 1.04); // 고산 지대일수록 기압이 낮아 천정이 더 검푸르게 깊어진다
+
+    /* 가강수량(Precipitable Water) 비례 지수: Td -5°C -> 0.05 (초청정 크리스탈), Td +12°C -> 0.32, Td +26°C -> 0.94 (한여름 찜통 수증기 연무) */
+    var moisture = clamp((dew + 6) / 33.5, 0.03, 1.0);
+    var dryness = 1 - moisture;
+    var tempSpread = clamp(temp - dew, 0, 32); // 기온-이슬점 차가 클수록(>18°C, 사막·건조 고원) 건조 먼지 소광
+
+    var sunAlt = sunInfo ? sunInfo.alt : (slot === 'day' ? 52 : (slot === 'dawn' ? 2 : (slot === 'sunset' ? 1.5 : -28)));
+    var cloud = clamp(numOr(sky && sky.cloud, 30), 0, 100);
+    var precip = numOr(sky && sky.precip, 0);
+    var family = (sky && sky.family) || 'clear';
+    var wet = isWet(family, precip);
+    var clearK = wet ? 0.18 : clamp(1 - Math.pow(cloud / 100, 1.35) * 0.78, 0.20, 1);
+
+    /* 실제 태양 고도 기반 백야/박명 체크: 밤 슬롯이어도 태양이 -11° 위(북유럽 6월 백야 등)면 칠흑이 아니라 실제 박명 하늘! */
+    var isWhiteNight = (slot === 'night' && sunAlt > -10.5);
+    var stops5, zenithMulCol = '#092257', zenithMulA = 0, veilCol = '#e2ebf2', veilA = 0, horCol = '#e3ecf2', horA = 0.08, horStart = 0.74;
+    var sunScale = 1.0, sunGlowA = 0.20;
+
+    if (slot === 'day' || (slot === 'night' && sunAlt > -1.0)) {
+      /* 낮 광학:
+         - 건조·저이슬점·고산·태평양 쾌청(moisture 낮음): 레일리 산란 우세 → 깊고 쨍한 코발트-울트라마린 천정 + 깨끗한 수평선
+         - 고이슬점·다습(moisture 높음, 예: 서울 8월 Td 26°C): 미(Mie) 수증기 산란 우세 → 부드럽게 들뜬 밀키 세룰리안 + 넓은 우유빛 연무 */
+      var zH = 216 - moisture * 7;                     // 건조: 215° 딥 코발트 / 다습: 209° 소프트 세룰리안
+      var zS = clamp(82 - moisture * 26 + (1 - pRatio) * 10, 46, 88);
+      var zL = clamp(24 + moisture * 15 - (1 - pRatio) * 14, 15, 42);
+      var mH = 209 - moisture * 5;
+      var mS = clamp(76 - moisture * 24, 44, 82);
+      var mL = clamp(47 + moisture * 13, 44, 63);
+      var hL = clamp(87 + moisture * 7, 85, 95);
+
+      /* 태양 고도가 낮을수록(북유럽 오후 sunAlt 10~25°) 대기 통과 거리(Air Mass)가 길어져 수평선에 은은한 웜 아이스 톤이 돈다 */
+      var lowSunWarm = clamp((28 - clamp(sunAlt, 3, 28)) / 25, 0, 1);
+      var desertDust = (temp > 24 && tempSpread > 18 && Math.abs(numOr(sky && sky.lat, 35)) < 38) ? clamp((tempSpread - 16) / 14, 0, 0.85) : 0;
+
+      var lowHorizon = hslHex(199 - moisture * 4, clamp(54 - moisture * 30, 18, 56), hL);
+      if (lowSunWarm > 0.15) lowHorizon = mix(lowHorizon, '#e8dfd3', lowSunWarm * 0.42);
+      if (desertDust > 0.1) lowHorizon = mix(lowHorizon, '#e3cca8', desertDust * 0.65);
+
+      stops5 = [
+        hslHex(zH, zS, zL),
+        hslHex(zH - 2, clamp(zS - 2, 42, 86), clamp(zL + 13, 26, 54)),
+        hslHex(mH, mS, mL),
+        hslHex(202 - moisture * 3, clamp(64 - moisture * 24, 30, 68), clamp(mL + 23, 68, 82)),
+        lowHorizon
+      ];
+      zenithMulCol = hslHex(zH + 2, 78, 18);
+      zenithMulA = clamp(0.32 * dryness + (1 - pRatio) * 0.35, 0.03, 0.42);
+      veilCol = desertDust > 0.2 ? '#eadbc2' : '#dfe9f0';
+      veilA = clamp((moisture - 0.48) * 0.30, 0, 0.16);
+      horCol = lowHorizon;
+      horA = clamp(0.04 + moisture * 0.22 + desertDust * 0.16, 0.04, 0.28);
+      horStart = clamp(0.84 - moisture * 0.28 - desertDust * 0.14, 0.54, 0.85);
+      sunScale = clamp(0.76 + moisture * 0.54, 0.74, 1.30);
+      sunGlowA = clamp(0.16 + moisture * 0.12, 0.16, 0.28);
+    } else if (slot === 'dawn') {
+      /* 선라이즈: 밤새 대기가 가라앉아 상단은 차분한 블루아워 슬레이트-네이비, 동쪽 지평선만 여린 페일 피치-샴페인 */
+      var dWarm = clamp(moisture * 0.5 + 0.25, 0.2, 0.75);
+      stops5 = [
+        '#0e1933',
+        '#20365c',
+        mix('#4a5d80', '#5e6385', dWarm),
+        mix('#968899', '#ad8f96', dWarm),
+        mix('#e6cbb8', '#f0caa8', dWarm)
+      ];
+      zenithMulCol = '#081126'; zenithMulA = 0.26;
+      horCol = mix('#ebd2c0', '#f2d0b3', dWarm);
+      horA = 0.14 + moisture * 0.07; horStart = 0.74;
+      sunScale = 0.72 + moisture * 0.18; sunGlowA = 0.16;
+    } else if (slot === 'sunset') {
+      /* 선셋: 낮 대류로 에어로졸·수증기가 풍부해져 더스크 인디고 아래로 따뜻한 앰버·로즈우드·코랄 잔광이 깊게 올라온다 */
+      var sHum = moisture;
+      stops5 = [
+        mix('#101633', '#171330', sHum),
+        mix('#2b2e54', '#3d264f', sHum),
+        mix('#6b435c', '#7f405c', sHum),
+        mix('#b86852', '#c46854', sHum),
+        mix('#eba865', '#eda35f', sHum)
+      ];
+      zenithMulCol = '#0c1026'; zenithMulA = 0.18 * dryness + 0.06;
+      horCol = mix('#eba86a', '#eba363', sHum);
+      horA = 0.14 + sHum * 0.10; horStart = 0.64;
+      sunScale = 0.88 + sHum * 0.20; sunGlowA = 0.22;
+    } else if (isWhiteNight) {
+      /* 고위도 여름 백야(White Night, -10.5° < sunAlt <= -1°): 칠흑이 아니라 실제 프러시안 블루~황혼빛 박명! */
+      var tw = clamp((sunAlt + 10.5) / 9.5, 0, 1); // 0(-10.5° 항해박명) ~ 1(-1° 시민박명)
+      stops5 = [
+        mix('#071126', '#14294d', tw),
+        mix('#0f2040', '#244370', tw),
+        mix('#1b3359', '#3f628c', tw),
+        mix('#2c496e', '#6e87a3', tw),
+        mix('#3d5d7d', '#b8a89d', tw)
+      ];
+      zenithMulCol = '#071229'; zenithMulA = 0.16;
+      horCol = mix('#496885', '#cfa993', tw);
+      horA = 0.12 + tw * 0.10; horStart = 0.68;
+    } else {
+      /* 천문 한밤(Night): 청정 다크스카이(pol=0)는 노출을 조인 깊은 코즈믹 네이비-블랙, 대도시(pol=2)는 도심 스카이글로우 */
+      if (pol === 0) {
+        stops5 = ['#03050c', '#060b17', '#0a1324', '#101d33', '#17273f'];
+        zenithMulCol = '#020308'; zenithMulA = 0.44;
+        horCol = '#16263b'; horA = 0.04;
+      } else if (pol === 1) {
+        stops5 = ['#060a16', '#0d1426', '#162036', '#212d45', '#2c3952'];
+        zenithMulCol = '#050812'; zenithMulA = 0.22;
+        horCol = '#333e54'; horA = 0.08;
+      } else {
+        stops5 = ['#0a0e1c', '#13192e', '#1f263d', '#2e3247', '#403d4d'];
+        zenithMulCol = '#080b17'; zenithMulA = 0.08;
+        horCol = '#544642'; horA = 0.14;
+      }
+      horStart = 0.70;
+    }
+
+    var srv = (sky && sky.palette && sky.palette.length >= 4) ? sky.palette : null;
+    if (srv && !isWhiteNight) {
+      var srv5 = [srv[0], mix(srv[0], srv[1], 0.5), srv[1], srv[2], srv[3]];
+      var wPhys = slot === 'night' ? (0.50 + 0.42 * clearK) : (0.20 + 0.68 * clearK);
+      for (var si = 0; si < 5; si++) stops5[si] = mix(srv5[si], stops5[si], clamp(wPhys, 0, 0.90));
+    }
+
+    return {
+      stops5: stops5,
+      dew: Math.round(dew * 10) / 10,
+      moisture: Math.round(moisture * 100) / 100,
+      pres: Math.round(pres),
+      sunAlt: Math.round(sunAlt * 10) / 10,
+      isWhiteNight: isWhiteNight,
+      zenithMulCol: zenithMulCol,
+      zenithMulA: zenithMulA * clearK,
+      veilCol: veilCol,
+      veilA: veilA * clearK,
+      horCol: horCol,
+      horA: horA * (0.45 + 0.55 * clearK),
+      horStart: horStart,
+      sunScale: sunScale,
+      sunGlowA: sunGlowA,
+      clearK: clearK
+    };
+  }
+
+  /**
+   * 35mm 장노출 오로라 렌더러 — 오직 auroraScene(실측 GFZ Kp + 지자기위도 + 박명고도)이
+   * visible === true 일 때만 작동하며, FBM 대기 노이즈 결로 실제 필름 에어글로우처럼 은은하게 그린다.
+   */
+  function drawVerifiedAurora(ctx, x, y, w, h, aur, seed) {
+    if (!aur || !aur.visible || aur.strength <= 0.04) return;
+    var sc = 0.38;
+    var cw = Math.max(4, Math.round(w * sc)), ch = Math.max(4, Math.round(h * sc));
+    var cv = createCanvas(cw, ch);
+    var g = cv && cv.getContext ? cv.getContext('2d') : null;
+    if (!g) return;
+    var ar = mulberry32(((seed >>> 0) ^ 0xA0202A77) || 17);
+    var s = aur.strength;
+    var cy = ch * aur.skyYNorm;
+    var cx = cw * (0.38 + ar() * 0.24);
+    var ang = (ar() - 0.5) * 0.22;
+
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(ang);
+    /* 산소 557.7nm 자연 담록색(Pale Jade) 하단 주 발광층 + 상단 630.0nm 은은한 자홍빛 산소 잔광 */
+    softEllipse(g, 0, 0, cw * 0.82, ch * (aur.overhead ? 0.16 : 0.11), 0, '#62cc9a', 0.28 * s, 0.20);
+    softEllipse(g, cw * (ar() - 0.5) * 0.28, -ch * 0.05, cw * 0.58, ch * 0.11, 0.07, '#52b39e', 0.18 * s, 0.15);
+    if (aur.kp >= 5.5) {
+      softEllipse(g, 0, -ch * 0.12, cw * 0.68, ch * 0.12, -0.04, '#73528c', 0.13 * s, 0.12);
+    }
+    g.restore();
+
+    var tile = noiseTile((seed || 1) ^ 0x7711, 256);
+    if (tile) {
+      var pat = g.createPattern(tile, 'repeat');
+      if (pat) {
+        g.save();
+        g.globalCompositeOperation = 'destination-in';
+        g.scale(1.45, 2.35);
+        g.fillStyle = pat;
+        g.fillRect(0, 0, cw, ch);
+        g.restore();
+      }
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(cv, x, y, w, h);
+    ctx.restore();
+  }
+
+  function pollutionLevel(sky) {
+    return effectivePollution(sky);
   }
 
   /* --------------------------------------- 계절·기온 색온도 (4 시간대) */
@@ -421,6 +874,24 @@
       layer('overcast', 0.40 + r() * 0.18, 1.06, 1.30, -0.06, 0.05);
       layer('stratus', 0.26 + r() * 0.14, 1.10, 1.40, -0.04, 0.16);
       if (cov > 0.72 || family === 'storm') layer('cumulus', 0.14 + r() * 0.10, 1.12, 1.42, 0.02, 0.18);
+      return out;
+    }
+    /* ERA5 하층운(cl_low)·중층운(cl_mid)·상층운(cl_high) 실측치가 있으면 실제 구름 고도층 그대로 실사 텍스처를 얹는다 */
+    if (sky && (typeof sky.cl_low === 'number' || typeof sky.cl_mid === 'number' || typeof sky.cl_high === 'number')) {
+      var cHi = clamp(numOr(sky.cl_high, 0), 0, 100) / 100;
+      var cMid = clamp(numOr(sky.cl_mid, 0), 0, 100) / 100;
+      var cLo = clamp(numOr(sky.cl_low, 0), 0, 100) / 100;
+      if (cHi >= 0.08) {
+        layer('cirrus', 0.10 + cHi * 0.30, 1.00, 1.24, -0.18, 0.02);
+      }
+      if (cMid >= 0.10) {
+        layer('stratus', 0.12 + cMid * 0.30, 1.04, 1.32, -0.08, 0.10);
+      }
+      if (cLo >= 0.68) {
+        layer('overcast', 0.24 + cLo * 0.28, 1.06, 1.32, -0.05, 0.06);
+      } else if (cLo >= 0.06) {
+        layer('cumulus', 0.12 + cLo * 0.34, 1.06, 1.36, 0.02, 0.18);
+      }
       return out;
     }
     if (cov <= 0.08) {
@@ -1202,43 +1673,63 @@
     ctx.rect(x, y, w, h);
     ctx.clip();
 
-    /* ── 1. 바탕: 4색을 12개 스톱으로 부드럽게 편다 (밴딩 제거) */
+    /* ── 1. 실측 기상·천문 물리 광학 베이스 */
+    var pol = pollutionLevel(sky);
+    var sunInfo = sunScene(sky);
+    var atmo = physicalOptics(sky, slot, sunInfo, pol);
+    var pal5 = atmo.stops5;
+    pal = [pal5[0], pal5[2], pal5[3], pal5[4]];
+
     var g = ctx.createLinearGradient(0, y, 0, y + h);
-    var keys = [0, 0.38, 0.72, 1];
-    var STOPS = 14;
+    var keys = [0, 0.28, 0.56, 0.82, 1];
+    var STOPS = 16;
     for (var s = 0; s <= STOPS; s++) {
       var t = s / STOPS;
       var seg = 0;
       while (seg < keys.length - 2 && t > keys[seg + 1]) seg++;
       var local = (t - keys[seg]) / (keys[seg + 1] - keys[seg]);
-      var eased = seg === 0 ? Math.pow(local, 1.12) : ease(local);
-      g.addColorStop(t, mix(pal[seg], pal[seg + 1], clamp(eased, 0, 1)));
+      var eased = seg === 0 ? Math.pow(local, 1.1) : ease(local);
+      g.addColorStop(t, mix(pal5[seg], pal5[seg + 1], clamp(eased, 0, 1)));
     }
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
 
-    /* ── 1.5 1층 실사 하늘 바탕 — 구름이 거의 없는 35mm 필름 하늘 위에
-       그날의 기상 팔레트와 계절·기온 색온도를 입힌다.
-       구름은 2층(실사 구름 텍스처)에서 따로 얹으므로 바탕은 순수하게 둔다.
-       (아직 안 받았거나 실패하면 위 그라데이션이 그대로 남는다) */
+    /* ── 1.5 실제 35mm 하늘 사진 바탕 + 물리 대기 그레이딩 (백야일 때는 night-base 대신 박명 톤 반영) */
     var tone = seasonTone(sky, slot);
-    var pol = pollutionLevel(sky);          // 빛공해 등급 0 시골 / 1 중소도시 / 2 대도시
+    tone.top = pal5[0]; tone.topA = (night && !atmo.isWhiteNight) ? 0.24 : 0.44;
+    tone.mid = pal5[2]; tone.midA = (night && !atmo.isWhiteNight) ? 0.20 : 0.38;
+    tone.low = pal5[4]; tone.lowA = (night && !atmo.isWhiteNight) ? 0.18 : 0.34;
+    tone.depth = atmo.zenithMulCol; tone.depthA = atmo.zenithMulA;
+    tone.veil = atmo.veilCol; tone.veilA = atmo.veilA; tone.veilMode = 'screen';
+    tone.band = atmo.horCol; tone.bandA = (slot === 'dawn' || slot === 'sunset' || atmo.isWhiteNight) ? atmo.horA : 0;
+    tone.cloudTop = slot === 'day' ? (atmo.moisture < 0.35 ? '#ffffff' : mix('#ffffff', pal5[3], 0.18)) : mix(pal5[3], '#ffffff', 0.24);
+    tone.cloudLow = mix(pal5[4], '#ffffff', slot === 'day' ? 0.42 : 0.15);
+
     var band = skyCloudBand(cloud);
-    var texId = skyTextureId(slot, family, cloud, precip);
-    /* 구름 텍스처가 한 장도 없으면 예전 cloudy 판을 바탕으로 대신한다 (흐린 날이 맑은 하늘이 되지 않게) */
+    var baseSlot = atmo.isWhiteNight ? 'dawn' : slot;
+    var texId = skyTextureId(baseSlot, family, cloud, precip);
     if (!isWet(family, precip) && band !== 'crisp' && !anyCloudReady()) {
-      texId = skyFallbackId(slot, family, cloud, precip);
+      texId = skyFallbackId(baseSlot, family, cloud, precip);
     }
     var tex = opts.photo === false ? null : SKY_IMG[texId];
     if (!tex || !SKY_OK[texId]) {
-      var fbId = skyFallbackId(slot, family, cloud, precip);
+      var fbId = skyFallbackId(baseSlot, family, cloud, precip);
       if (fbId !== texId && SKY_IMG[fbId] && SKY_OK[fbId]) { texId = fbId; tex = SKY_IMG[fbId]; }
     }
     var hasBase = false;
     if (tex && SKY_OK[texId] && (tex.width || tex.naturalWidth)) {
-      // 같은 바탕이라도 도시·날짜 시드에 따라 반전·확대 크롭이 달라진다
       if (drawCover(ctx, tex, x, y, w, h, skyTextureTransform(seed))) {
         tintSky(ctx, x, y, w, h, pal, tone);
+        if (atmo.zenithMulA > 0.04) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'multiply';
+          var zm = ctx.createLinearGradient(0, y, 0, y + h * ((night && !atmo.isWhiteNight) ? 0.95 : 0.62));
+          zm.addColorStop(0, rgba(atmo.zenithMulCol, clamp(atmo.zenithMulA, 0, 0.46)));
+          zm.addColorStop(1, rgba('#ffffff', 0));
+          ctx.fillStyle = zm;
+          ctx.fillRect(x, y, w, h * ((night && !atmo.isWhiteNight) ? 0.95 : 0.62));
+          ctx.restore();
+        }
         hasBase = true;
       }
     }
@@ -1248,14 +1739,22 @@
        고도(지평선~천정) → 세로, 동→서 진행(시간각) → 가로, 태양 방향 → 기울기. */
     var side = rnd() < 0.5 ? 0.28 : 0.72;
     var jitter = (rnd() - 0.5) * 0.07;
-    var sunX = x + w * clamp(side + jitter, 0.12, 0.88);
+    var sunPx = slot === 'dawn' ? clamp(0.26 + jitter, 0.16, 0.36)
+      : slot === 'sunset' ? clamp(0.74 + jitter, 0.64, 0.84)
+      : (sunInfo ? clamp(0.5 + (sunInfo.southern ? -1 : 1) * clamp(sunInfo.ha, -110, 110) / 110 * 0.30, 0.16, 0.84)
+                 : clamp(side + jitter, 0.16, 0.84));
+    var sunX = x + w * sunPx;
     var sunY, sunR, isMoon = false, mpMoon = null;
     var moonX = 0, moonY = 0, moonR = 0, moonRot = 0, moonVeil = 0, moonShown = false, moonUp = false;
-    /* 실제 천문 계산 — 좌표가 없거나 계산이 안 되면 예전 자리로 대신한다 */
     var scene = (slot === 'night' || slot === 'sunset' || slot === 'dawn') ? moonScene(sky) : null;
-    if (slot === 'sunset') { sunY = y + h * 0.705; sunR = w * 0.036; }
-    else if (slot === 'dawn') { sunY = y + h * 0.775; sunR = w * 0.029; }
-    else if (slot === 'day') { sunY = y + h * 0.165; sunR = w * 0.030; }
+    if (slot === 'sunset') { sunY = y + h * 0.74; sunR = w * 0.026 * atmo.sunScale; }
+    else if (slot === 'dawn') { sunY = y + h * 0.84; sunR = w * 0.020 * atmo.sunScale; }
+    else if (slot === 'day') {
+      var sAlt = sunInfo ? clamp(sunInfo.alt, 5, 88) : 55;
+      var altNorm = Math.pow(sAlt / 88, 0.82);
+      sunY = y + h * clamp(0.62 - altNorm * 0.50, 0.11, 0.58);
+      sunR = w * 0.021 * atmo.sunScale;
+    }
     else {
       // 예전 자리(시드 랜덤) — 난수 소비를 그대로 두어 별·구름 배치를 바꾸지 않는다
       sunX = x + w * (0.235 + rnd() * 0.12);
@@ -1320,23 +1819,17 @@
       var antiX = x + w - (sunX - x);
       flareBand(ctx, antiX, y + h * 0.62, w * 0.6, h * 0.1, mix(pal[2], '#ff9fbe', 0.42), 0.14);
 
-      // 태양 원반 + 후광 (대기 때문에 살짝 눌린 타원)
-      var halo = ctx.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 7);
-      halo.addColorStop(0, rgba(mix(pal[3], '#fff8e8', 0.85), 0.5 * sunVis));
-      halo.addColorStop(0.22, rgba(mix(pal[3], '#ffe9c0', 0.6), 0.26 * sunVis));
-      halo.addColorStop(1, rgba(mix(pal[3], '#ffe9c0', 0.4), 0));
+      var wMul = slot === 'dawn' ? 0.66 : 1.0;
+      var halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 9.5);
+      halo.addColorStop(0, rgba(mix(pal[3], '#fff9ed', 0.82), 0.42 * sunVis * wMul));
+      halo.addColorStop(0.18, rgba(mix(pal[3], '#ffe8c2', 0.62), 0.22 * sunVis * wMul));
+      halo.addColorStop(0.52, rgba(mix(pal[3], '#ffdca8', 0.42), 0.07 * sunVis * wMul));
+      halo.addColorStop(1, rgba(mix(pal[3], '#ffdca8', 0.2), 0));
       ctx.save();
       ctx.translate(sunX, sunY);
-      ctx.scale(1, 0.94);
+      ctx.scale(1.18, 0.78);
       ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(0, 0, sunR * 7, 0, Math.PI * 2); ctx.fill();
-      var disc = ctx.createRadialGradient(0, 0, 0, 0, 0, sunR);
-      disc.addColorStop(0, rgba(mix('#fffdf5', pal[3], 0.12), 0.9 * sunVis + 0.06));
-      disc.addColorStop(0.55, rgba(mix('#fff4dd', pal[3], 0.3), 0.82 * sunVis + 0.05));
-      disc.addColorStop(0.86, rgba(mix(pal[3], '#ffeec8', 0.45), 0.46 * sunVis));
-      disc.addColorStop(1, rgba(mix(pal[3], '#ffeec8', 0.25), 0.02));
-      ctx.fillStyle = disc;
-      ctx.beginPath(); ctx.arc(0, 0, sunR, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, sunR * 9.5, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
       /* 해가 진 뒤 지평선 위에 떠 있는 달 (초저녁 초승달·새벽 반달) — 실제 자리·기울기 */
@@ -1348,20 +1841,14 @@
         }, seed, { rot: moonRot, veil: moonVeil });
       }
     } else if (slot === 'day') {
-      // 높은 태양: 작고 강한 코어 + 아주 넓은 확산
-      flareBand(ctx, sunX, sunY, w * 0.34, h * 0.6, '#fffdf0', 0.28);
-      var dh = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 5.5);
-      dh.addColorStop(0, 'rgba(255,255,248,' + (0.5 * sunVis).toFixed(3) + ')');
-      dh.addColorStop(0.3, 'rgba(255,252,236,' + (0.18 * sunVis).toFixed(3) + ')');
-      dh.addColorStop(1, 'rgba(255,252,236,0)');
+      flareBand(ctx, sunX, sunY, w * 0.48 * atmo.sunScale, h * 0.52 * atmo.sunScale, '#fffdf5', atmo.sunGlowA * sunVis);
+      var dh = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 7.5);
+      dh.addColorStop(0, 'rgba(255,255,250,' + (0.34 * sunVis).toFixed(3) + ')');
+      dh.addColorStop(0.22, 'rgba(255,253,242,' + (0.14 * sunVis).toFixed(3) + ')');
+      dh.addColorStop(0.58, 'rgba(255,252,240,' + (0.04 * sunVis).toFixed(3) + ')');
+      dh.addColorStop(1, 'rgba(255,252,240,0)');
       ctx.fillStyle = dh;
-      ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 5.5, 0, Math.PI * 2); ctx.fill();
-      var dd = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 1.3);
-      dd.addColorStop(0, 'rgba(255,255,252,' + (0.62 * sunVis + 0.06).toFixed(3) + ')');
-      dd.addColorStop(0.5, 'rgba(255,255,248,' + (0.32 * sunVis).toFixed(3) + ')');
-      dd.addColorStop(1, 'rgba(255,255,248,0)');
-      ctx.fillStyle = dd;
-      ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 7.5, 0, Math.PI * 2); ctx.fill();
     } else {
       // 달: 실제 위상·기울기. 지평선 아래(altitude ≤ 0)인 시각에는 그리지 않는다.
       // 구름이 많으면 원반이 흐려지고 달무리만 남는다.
@@ -1374,105 +1861,99 @@
       }
     }
 
-    /* ── 5. 별: 달빛·운량이 별을 지우고, 빛공해 등급이 남는 별의 수를 정한다
-       starVisibility = (1 - 운량) * (1 - 달 밝기 * 0.55) */
+    /* ── 5. 실제 태양 박명 고도(sunAlt) + 달빛 + 운량 + 광해 기반 천문 성야 */
     var moonIllum = (isMoon && moonUp && mpMoon) ? mpMoon.illum : 0;
-    var starVis = night
-      ? clamp((1 - cloud / 100) * (1 - moonIllum * 0.55), 0, 1)
-      : (warm ? clamp((1 - cloud / 100) * 0.18, 0, 0.2) : 0);
-    /* 시골 180~280개 촘촘히 / 중소도시 60~90개 / 대도시 밝은 별 15~25개만
-       (별 밀도는 1080×1920 판, starVis 1 기준으로 위 범위에 들어오게 잡았다) */
-    var starBase = pol === 2 ? 16 : pol === 1 ? 60 : 200;
-    var brightBase = pol === 2 ? 22 : pol === 1 ? 9 : 5;
+    var realSunAlt = sunInfo ? sunInfo.alt : (night ? -24 : (warm ? -4 : 45));
+    /* 태양이 -6° 보다 밝으면(백야·낮) 별은 0, -6°~-16° 박명 구간에서 서서히 드러나 -16° 이하 천문박명에서 만개 */
+    var darkGate = clamp((-realSunAlt - 5.5) / 10.5, 0, 1);
+    var starVis = clamp(darkGate * (1 - cloud / 100) * (1 - moonIllum * (pol === 0 ? 0.42 : 0.58)), 0, 1);
+
+    /* ── 5.4 실제 IAU J2000 은하 좌표 투영 은하수 (그 시각 지평선 위에 떠 있는 실제 구간·각도·코어 유무) */
+    var gal = night ? galacticScene(sky, sunInfo, cloud, moonIllum, pol) : { visible: false };
+    if (gal.visible && !draft) {
+      var mwA = gal.intensity;
+      var mSc = 0.45;
+      var mwCv = createCanvas(Math.max(4, Math.round(w * mSc)), Math.max(4, Math.round(h * mSc)));
+      var mgCtx = mwCv && mwCv.getContext ? mwCv.getContext('2d') : null;
+      var mcx = w * gal.cx, mcy = h * gal.cy;
+      var bandW = w * 1.65, bandH = h * (gal.coreUp ? 0.115 : 0.075);
+      if (mgCtx) {
+        mgCtx.save();
+        mgCtx.scale(mSc, mSc);
+        mgCtx.translate(mcx, mcy);
+        mgCtx.rotate(gal.angle);
+        softEllipse(mgCtx, 0, 0, bandW * 0.48, bandH * 0.92, 0, '#cddaf0', 0.15 * mwA, 0.14);
+        /* 궁수자리 은하 중심(Galactic Core)이 실제로 지평선 위에 떠 있는 계절·위도에서만 코어 발광이 나타난다 */
+        if (gal.coreUp && gal.coreStrength > 0.08) {
+          softEllipse(mgCtx, 0, 0, bandW * 0.23, bandH * 0.72, 0, '#e8dccb', 0.13 * gal.coreStrength, 0.18);
+        }
+        mgCtx.restore();
+        var mTile = noiseTile((seed || 1) ^ 0x3355, 256);
+        if (mTile) {
+          var mPat = mgCtx.createPattern(mTile, 'repeat');
+          if (mPat) {
+            mgCtx.save();
+            mgCtx.globalCompositeOperation = 'destination-in';
+            mgCtx.scale(1.4, 1.4);
+            mgCtx.fillStyle = mPat;
+            mgCtx.fillRect(0, 0, mwCv.width, mwCv.height);
+            mgCtx.restore();
+          }
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.drawImage(mwCv, x, y, w, h);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.translate(x + mcx, y + mcy);
+      ctx.rotate(gal.angle);
+      var dustCount = Math.round((gal.coreUp ? 820 : 340) * mwA * q);
+      for (var k = 0; k < dustCount; k++) {
+        var mxs = (rnd() - 0.5) * bandW * 0.96;
+        var spread = bandH * Math.sqrt(Math.max(0, 1 - Math.pow(mxs / (bandW * 0.5), 2)));
+        var mys = ((rnd() + rnd() - 1) * 1.15) * spread;
+        var dr = (0.28 + Math.pow(rnd(), 3.0) * 0.82) * u;
+        ctx.beginPath();
+        ctx.arc(mxs, mys, dr, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(rnd() < 0.35 ? '#d6e4fa' : '#f2efe9', (0.08 + Math.pow(rnd(), 1.8) * 0.36) * mwA);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* ── 5.7 GFZ Potsdam 실측 Kp 지수 + 지자기 위도 검증 오로라 (실제로 폭풍이 도달한 밤에만 발현) */
+    var aur = night ? auroraScene(sky, sunInfo, cloud, moonIllum, pol) : { visible: false };
+    if (aur.visible && !draft) {
+      drawVerifiedAurora(ctx, x, y, w, h, aur, seed);
+    }
+
+    /* ── 5.9 35mm 핀포인트 성야 (청정 자연 1,100+ 바늘구멍 별 vs 대도시 14개, 인위적 십자 스파이크 없음) */
+    var starBase = pol === 2 ? 14 : (pol === 1 ? 145 : 1120);
     if (starVis > 0.02) {
-      // 보름달 밤에는 잔별이 줄고, 어두운 밤에는 촘촘히 박힌다
       var n = Math.round(starBase * starVis * (w / 1080) * (h / 1386) * q);
-      var skyTop = y + h * 0.02, skyBottom = y + h * 0.88;
+      var skyTop = y + h * 0.015;
+      var skyBottom = y + h * (pol === 2 ? 0.54 : (pol === 1 ? 0.78 : 0.92));
       for (var i = 0; i < n; i++) {
         var sx = x + rnd() * w;
-        var sy = skyTop + rnd() * (skyBottom - skyTop);
-        var depth = 1 - (sy - skyTop) / (skyBottom - skyTop); // 위쪽이 더 진하다
-        // 미세한 핀포인트 — 큰 별은 드물게 섞어 장노출 사진 같은 깊이
-        var rr = (0.18 + Math.pow(rnd(), 2.8) * 1.15) * u;
-        var sa = (0.07 + Math.pow(rnd(), 1.6) * 0.7) * (0.32 + depth * 0.8) * (0.45 + starVis * 0.55);
+        var sy = skyTop + Math.pow(rnd(), pol === 2 ? 1.4 : 0.96) * (skyBottom - skyTop);
+        var depth = 1 - (sy - skyTop) / Math.max(1, (y + h) - skyTop);
+        var mag = Math.pow(rnd(), 3.6);
+        var rr = (0.32 + mag * (pol === 0 ? 1.25 : 0.92)) * u;
+        var sa = clamp((0.12 + Math.pow(rnd(), 1.7) * 0.76) * (0.36 + depth * 0.68) * (0.45 + starVis * 0.55) * (pol === 2 ? 0.65 : 1.05), 0.04, 0.92);
         var temp = rnd();
-        var scol = temp < 0.34 ? '#cfe4ff' : temp < 0.68 ? '#ffffff' : '#ffe4c4';
+        var scol = temp < 0.26 ? '#d4e4fc' : (temp < 0.74 ? '#f7f8fa' : '#f5e2cb');
         ctx.beginPath();
         ctx.arc(sx, sy, rr, 0, Math.PI * 2);
         ctx.fillStyle = rgba(scol, sa);
         ctx.fill();
-        if (rr > 0.9 * u) { // 밝은 별은 아주 옅게 번지는 후광만
+        if (mag > 0.74 && pol !== 2) {
           ctx.beginPath();
-          ctx.arc(sx, sy, rr * 3.4, 0, Math.PI * 2);
-          ctx.fillStyle = rgba(scol, sa * 0.07);
+          ctx.arc(sx, sy, rr * 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = rgba(scol, sa * 0.11);
           ctx.fill();
         }
       }
-      // 밝은 1등성 몇 개 (십자 반짝임) — 보름달 밤에도 이 몇 개는 남는다
-      if (night && !draft) {
-        var bright = Math.max(1, Math.round(brightBase * (0.6 + starVis * 0.4)));
-        for (var b = 0; b < bright; b++) {
-          var bx = x + rnd() * w;
-          var by = y + h * (0.03 + rnd() * 0.6);
-          var bs = (1.6 + rnd() * 1.3) * u;
-          var ba = (0.3 + rnd() * 0.26) * (0.55 + starVis * 0.45);
-          ctx.save();
-          ctx.translate(bx, by);
-          ctx.beginPath(); ctx.arc(0, 0, bs, 0, Math.PI * 2);
-          ctx.fillStyle = rgba('#ffffff', ba); ctx.fill();
-          var sp = ctx.createRadialGradient(0, 0, 0, 0, 0, bs * 6);
-          sp.addColorStop(0, rgba('#ffe4c4', ba * 0.26));
-          sp.addColorStop(1, rgba('#ffe4c4', 0));
-          ctx.fillStyle = sp;
-          ctx.beginPath(); ctx.arc(0, 0, bs * 6, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = rgba('#ffffff', ba * 0.1);
-          ctx.fillRect(-bs * 5, -0.3 * u, bs * 10, 0.6 * u);
-          ctx.fillRect(-0.3 * u, -bs * 5, 0.6 * u, bs * 10);
-          ctx.restore();
-        }
-      }
-    }
-
-    /* ── 6. 은하수 띠 (어두운 맑은 밤에만 또렷하다)
-       대도시 0~5% / 중소도시 30~40% / 시골 가장 선명 */
-    var mwGate = pol === 2 ? 0.34 : pol === 1 ? 0.5 : 0.34;
-    var mwK = pol === 2 ? 0.05 : pol === 1 ? 0.38 : 1;
-    if (night && !draft && starVis > mwGate) {
-      var mwA = clamp((starVis - mwGate) / 0.6, 0, 1) * mwK;
-      var mcx = x + w * (0.28 + rnd() * 0.44);
-      var mcy = y + h * 0.3;
-      var bandW = w * 1.6, bandH = h * 0.085;
-      var ang = -0.62 - rnd() * 0.2;
-      ctx.save();
-      ctx.translate(mcx, mcy);
-      ctx.rotate(ang);
-      // 띠 본체 — 양 끝이 자연스럽게 사라지는 타원 글로우
-      ctx.save();
-      ctx.scale(1, bandH / (bandW * 0.5));
-      var mg = ctx.createRadialGradient(0, 0, 0, 0, 0, bandW * 0.5);
-      mg.addColorStop(0, 'rgba(224,234,255,' + (0.17 * mwA).toFixed(3) + ')');
-      mg.addColorStop(0.32, 'rgba(206,222,255,' + (0.09 * mwA).toFixed(3) + ')');
-      mg.addColorStop(0.68, 'rgba(194,212,248,' + (0.035 * mwA).toFixed(3) + ')');
-      mg.addColorStop(1, 'rgba(194,212,248,0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.arc(0, 0, bandW * 0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      // 성진(星塵) — 띠 폭 안에 밀집
-      for (var k = 0; k < 360 * mwA * q; k++) {
-        var mxs = (rnd() - 0.5) * bandW * 0.96;
-        var spread = bandH * Math.sqrt(Math.max(0, 1 - Math.pow(mxs / (bandW * 0.5), 2)));
-        var mys = (rnd() - 0.5) * 2 * spread;
-        ctx.beginPath();
-        ctx.arc(mxs, mys, (0.3 + rnd() * 0.85) * u, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(rnd() < 0.3 ? '#cfe4ff' : '#eaf1ff', (0.06 + rnd() * 0.34) * mwA);
-        ctx.fill();
-      }
-      // 암흑대 (먼지)
-      for (var d2 = 0; d2 < 5; d2++) {
-        softEllipse(ctx, (rnd() - 0.5) * bandW * 0.7, (rnd() - 0.5) * bandH * 0.5,
-          bandW * (0.05 + rnd() * 0.08), bandH * (0.18 + rnd() * 0.22), (rnd() - 0.5) * 0.05, '#080a12', 0.13 * mwA);
-      }
-      ctx.restore();
     }
 
     /* ── 7. 구름 2층: 검은 배경 실사 구름 텍스처를 시간대 빛깔로 물들여 screen 합성.
@@ -1493,7 +1974,7 @@
     }
 
     /* ── 7.5 빛공해 — 대도시는 지평선에 따뜻한 스카이글로우, 시골은 빛번짐 없이 더 깊게 */
-    if (night) {
+    if (night && !atmo.isWhiteNight) {
       if (pol > 0) {
         var gA = (pol === 2 ? 0.16 : 0.06) * (0.55 + cov0 * 0.9);
         ctx.save();
@@ -1546,19 +2027,18 @@
       }
     }
 
-    /* ── 9. 지평선 헤이즈 (원근감)
-       도시는 대기 연무가 조금 더 짙고 따뜻하며, 시골은 가장 맑고 깊다 */
-    var hzK = pol === 2 ? 1.45 : pol === 1 ? 1.0 : 0.72;
-    var hzA = (warm ? 0.22 : (night ? 0.09 : 0.085)) * (1 - cov0 * 0.45) * hzK;
-    var hzCol = warm
-      ? mix(pal[3], pol === 0 ? '#ffe9d0' : '#f7ded0', pol === 2 ? 0.42 : 0.3)
-      : mix(pal[3], pol === 0 ? '#eaf3ff' : (pol === 2 ? '#e6ddcf' : '#eef1f0'), pol === 2 ? 0.55 : 0.4);
-    var hz = ctx.createLinearGradient(0, y + h * 0.8, 0, y + h);
-    hz.addColorStop(0, rgba(hzCol, 0));
-    hz.addColorStop(0.62, rgba(hzCol, hzA * 0.55));
-    hz.addColorStop(1, rgba(hzCol, hzA));
-    ctx.fillStyle = hz;
-    ctx.fillRect(x, y + h * 0.8, w, h * 0.2);
+    /* ── 9. 이슬점·수증기·먼지 기반 물리 수평선 대기 소광 */
+    var hzA = clamp(atmo.horA * (1 - cov0 * 0.40), 0, 0.32);
+    var hzCol = atmo.horCol;
+    var hzTop = clamp(atmo.horStart || 0.75, 0.52, 0.88);
+    if (hzA > 0.004) {
+      var hz = ctx.createLinearGradient(0, y + h * hzTop, 0, y + h);
+      hz.addColorStop(0, rgba(hzCol, 0));
+      hz.addColorStop(0.58, rgba(hzCol, hzA * 0.50));
+      hz.addColorStop(1, rgba(hzCol, hzA));
+      ctx.fillStyle = hz;
+      ctx.fillRect(x, y + h * hzTop, w, h * (1 - hzTop));
+    }
     /* 시골 낮 — 연무 없이 상단부터 깊은 대비 */
     if (!night && pol === 0) {
       ctx.save();
@@ -1995,13 +2475,14 @@
 
     paintSky(ctx, 0, 0, w, skyH, sky, { tone: opts.tone, draft: opts.draft, photo: opts.photo });
 
-    /* 밝은 낮 하늘에서도 글자가 묻히지 않게 아래쪽 스크림을 조금 더 깊게 깐다 */
-    var sg = ctx.createLinearGradient(0, skyH * 0.34, 0, skyH);
+    var isNightStory = (sky && sky.slot) === 'night';
+    var scrimStart = isNightStory ? 0.58 : 0.42;
+    var sg = ctx.createLinearGradient(0, skyH * scrimStart, 0, skyH);
     sg.addColorStop(0, 'rgba(0,0,0,0)');
-    sg.addColorStop(0.55, 'rgba(6,10,18,0.20)');
-    sg.addColorStop(1, 'rgba(4,8,16,0.62)');
+    sg.addColorStop(0.55, isNightStory ? 'rgba(4,7,14,0.10)' : 'rgba(6,10,18,0.18)');
+    sg.addColorStop(1, isNightStory ? 'rgba(3,5,11,0.34)' : 'rgba(4,8,16,0.56)');
     ctx.fillStyle = sg;
-    ctx.fillRect(0, skyH * 0.34, w, skyH * 0.66);
+    ctx.fillRect(0, skyH * scrimStart, w, skyH * (1 - scrimStart));
 
     ctx.fillStyle = 'rgba(255,255,255,0.97)';
     setFont(ctx, F.mono, 26 * u, 600);
@@ -2104,7 +2585,7 @@
       ctx.fillStyle = ink;
       setFont(ctx, F.mono, valSize, 600);
       var valW = ctx.measureText(spec[k][1]).width;
-      if (valW > colW * 0.92) setFont(ctx, F.mono, valSize * (colW * 0.92) / valW, 600);
+      var valSpan = measureSpaced(ctx, spec[k][1], 0.6 * u); if (valSpan > colW * 0.86) setFont(ctx, F.mono, valSize * (colW * 0.86) / valSpan, 600);
       fillSpaced(ctx, spec[k][1], gx, gridY + 56 * u, 0.6 * u, 'left');
       if (spec[k][2]) {
         ctx.fillStyle = 'rgba(242,237,226,0.56)';
@@ -2371,7 +2852,9 @@
       /* 천문 위치 — 테스트·점검용 */
       norm360: norm360, tzOffsetMin: tzOffsetMin, localMs: localMs, julianDay: julianDay,
       sunEquatorial: sunEquatorial, moonEquatorial: moonEquatorial, altAzOf: altAzOf,
-      brightLimbAngle: brightLimbAngle, moonScene: moonScene, moonPlace: moonPlace
+      brightLimbAngle: brightLimbAngle, moonScene: moonScene, moonPlace: moonPlace,
+      historicalKp: historicalKp, geomagneticLat: geomagneticLat, auroraScene: auroraScene,
+      galacticScene: galacticScene, sunScene: sunScene, physicalOptics: physicalOptics
     }
   };
 

@@ -210,8 +210,10 @@ test('렌더러가 실제 위상을 쓰고, 예전 겹친 공 버그가 없다',
 
 test('별·은하수가 달 밝기와 운량을 따진다', () => {
   const src = fs.readFileSync(path.join(__dirname, '../public/assets/render.js'), 'utf8');
-  assert.ok(src.indexOf('(1 - cloud / 100) * (1 - moonIllum * 0.55)') >= 0, 'starVisibility 공식이 없다');
-  ['#cfe4ff', '#ffffff', '#ffe4c4'].forEach((c) => {
+  // v3: 실제 태양 박명 고도(darkGate) × 운량 × 달 밝기 × 광해 등급
+  assert.ok(src.indexOf('(1 - cloud / 100) * (1 - moonIllum * (pol === 0 ? 0.42 : 0.58))') >= 0, 'starVisibility 공식이 없다');
+  assert.ok(src.indexOf('var darkGate = clamp((-realSunAlt - 5.5) / 10.5, 0, 1);') >= 0, '박명 게이트가 없다');
+  ['#d4e4fc', '#f7f8fa', '#f5e2cb'].forEach((c) => {
     assert.ok(src.indexOf(c) >= 0, '별 색온도 ' + c + ' 가 없다');
   });
 });

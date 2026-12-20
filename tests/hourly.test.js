@@ -20,6 +20,12 @@ function fixture() {
   const precipitation = [];
   const temperature_2m = [];
   const wind_speed_10m = [];
+  const relative_humidity_2m = [];
+  const dew_point_2m = [];
+  const surface_pressure = [];
+  const cloud_cover_low = [];
+  const cloud_cover_mid = [];
+  const cloud_cover_high = [];
   for (let h = 0; h < 24; h++) {
     time.push(iso(DATE, h));
     weather_code.push(h < 10 ? 3 : h === 14 ? 0 : 71);
@@ -27,13 +33,25 @@ function fixture() {
     precipitation.push(h === 14 ? 0 : 0.4);
     temperature_2m.push(h === 14 ? 2 : -1.2);
     wind_speed_10m.push(h === 14 ? 22.9 : 6.5);
+    relative_humidity_2m.push(h === 14 ? 38 : 91);
+    dew_point_2m.push(h === 14 ? -11.2 : -2.5);
+    surface_pressure.push(h === 14 ? 1018.4 : 1012.1);
+    cloud_cover_low.push(h === 14 ? 4 : 72);
+    cloud_cover_mid.push(h === 14 ? 8 : 44);
+    cloud_cover_high.push(h === 14 ? 11 : 90);
   }
-  return { time, weather_code, cloud_cover, precipitation, temperature_2m, wind_speed_10m };
+  return {
+    time, weather_code, cloud_cover, precipitation, temperature_2m, wind_speed_10m,
+    relative_humidity_2m, dew_point_2m, surface_pressure,
+    cloud_cover_low, cloud_cover_mid, cloud_cover_high
+  };
 }
 
-test('HOURLY_VARS: 요청하는 변수 5개가 약속과 같다', () => {
+test('HOURLY_VARS: 요청하는 변수 11개가 약속과 같다', () => {
   assert.strictEqual(om.HOURLY_VARS,
-    'weather_code,cloud_cover,precipitation,temperature_2m,wind_speed_10m');
+    'weather_code,cloud_cover,precipitation,temperature_2m,wind_speed_10m,' +
+    'relative_humidity_2m,dew_point_2m,surface_pressure,' +
+    'cloud_cover_low,cloud_cover_mid,cloud_cover_high');
   assert.ok(om.DAILY_VARS.indexOf('sunrise') >= 0);
 });
 
@@ -47,12 +65,41 @@ test('mapHourly: 24칸(00시~23시)으로 펴고 값 타입을 숫자로 맞춘�
     assert.ok(typeof it.precip === 'number');
     assert.ok(typeof it.temp === 'number');
     assert.ok(typeof it.wind === 'number');
+    assert.ok(typeof it.dew === 'number');
+    assert.ok(typeof it.rh === 'number');
+    assert.ok(typeof it.pres === 'number');
+    assert.ok(typeof it.cl_low === 'number');
+    assert.ok(typeof it.cl_mid === 'number');
+    assert.ok(typeof it.cl_high === 'number');
   });
   assert.strictEqual(out[14].code, 0);
   assert.strictEqual(out[14].cloud, 10);
   assert.strictEqual(out[14].temp, 2);
   assert.strictEqual(out[21].code, 71);
   assert.strictEqual(out[21].precip, 0.4);
+  assert.strictEqual(out[14].dew, -11.2);
+  assert.strictEqual(out[14].rh, 38);
+  assert.strictEqual(out[14].pres, 1018.4);
+  assert.strictEqual(out[14].cl_low, 4);
+  assert.strictEqual(out[14].cl_mid, 8);
+  assert.strictEqual(out[21].cl_high, 90);
+});
+
+test('mapHourly: 새 대기 변수가 없으면 null 로 둔다', () => {
+  const raw = fixture();
+  delete raw.dew_point_2m;
+  delete raw.relative_humidity_2m;
+  delete raw.surface_pressure;
+  delete raw.cloud_cover_low;
+  delete raw.cloud_cover_mid;
+  delete raw.cloud_cover_high;
+  const out = om.mapHourly(raw, DATE);
+  assert.strictEqual(out[14].dew, null);
+  assert.strictEqual(out[14].rh, null);
+  assert.strictEqual(out[14].pres, null);
+  assert.strictEqual(out[14].cl_low, null);
+  assert.strictEqual(out[14].cl_mid, null);
+  assert.strictEqual(out[14].cl_high, null);
 });
 
 test('mapHourly: 다른 날짜 줄은 버리고, 없는 시각은 null 로 둔다', () => {
@@ -64,6 +111,12 @@ test('mapHourly: 다른 날짜 줄은 버리고, 없는 시각은 null 로 둔�
   raw.precipitation.unshift(1.1);
   raw.temperature_2m.unshift(5);
   raw.wind_speed_10m.unshift(9);
+  raw.dew_point_2m.unshift(9);
+  raw.relative_humidity_2m.unshift(9);
+  raw.surface_pressure.unshift(9);
+  raw.cloud_cover_low.unshift(9);
+  raw.cloud_cover_mid.unshift(9);
+  raw.cloud_cover_high.unshift(9);
   // 22시, 23시가 빠진 응답
   raw.time = raw.time.filter((t) => t !== iso(DATE, 22) && t !== iso(DATE, 23));
   const out = om.mapHourly(raw, DATE);
@@ -105,5 +158,8 @@ test('실제 Open-Meteo: archive·forecast 둘 다 hourly 를 준다 (선택)', 
     assert.ok(filled.length >= 20, r.label + ' hourly 채워진 시각 ' + filled.length);
     assert.ok(typeof r.row.temperature_2m_max === 'number', r.label);
     assert.ok(typeof r.row.sunrise === 'string' && r.row.sunrise.indexOf('T') > 0, r.label);
+    assert.ok(typeof r.row.elevation === 'number', r.label + ' elevation=' + r.row.elevation);
+    const filledAtmo = hours.filter((h) => h && typeof h.dew === 'number' && typeof h.rh === 'number' && typeof h.cl_low === 'number');
+    assert.ok(filledAtmo.length >= 20, r.label + ' 대기 변수 채워진 시각 ' + filledAtmo.length);
   });
 });

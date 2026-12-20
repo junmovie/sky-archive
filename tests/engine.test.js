@@ -187,10 +187,13 @@ test('slotAtHour / pickSound 경계', () => {
 function hourlyRow() {
   const hours = [];
   for (let h = 0; h < 24; h++) {
-    hours.push({ h: h, code: 3, cloud: 70, precip: 0, temp: 10, wind: 8 });
+    hours.push({ h: h, code: 3, cloud: 70, precip: 0, temp: 10, wind: 8,
+      dew: 2.5, rh: 78, pres: 1012.1, cl_low: 72, cl_mid: 44, cl_high: 90 });
   }
-  hours[14] = { h: 14, code: 0, cloud: 10, precip: 0, temp: 24, wind: 5.5 };
-  hours[21] = { h: 21, code: 61, cloud: 95, precip: 6, temp: 9, wind: 22 };
+  hours[14] = { h: 14, code: 0, cloud: 10, precip: 0, temp: 24, wind: 5.5,
+    dew: 14.2, rh: 38, pres: 1018.4, cl_low: 4, cl_mid: 8, cl_high: 11 };
+  hours[21] = { h: 21, code: 61, cloud: 95, precip: 6, temp: 9, wind: 22,
+    dew: 8.4, rh: 92, pres: 1008.6, cl_low: 88, cl_mid: 70, cl_high: 45 };
   return Object.assign({}, ROW, { hourly: hours });
 }
 
@@ -243,6 +246,43 @@ test('buildSky: hourly 24개를 시간별 팔레트와 함께 내려준다', asy
   assert.strictEqual(sky.timeline.length, 13);
   [0, 2, 4, 6, 8, 10, 12].forEach((h) => {
     assert.deepStrictEqual(sky.timeline[h / 2].pal, sky.hourly[h].pal);
+  });
+});
+
+test('buildSky: 이슬점·습도·기압·층별 운량·해발고도를 hourly와 최상단에 내려준다', async () => {
+  engine.cacheClear();
+  const row = Object.assign({}, hourlyRow(), { elevation: 38 });
+  const sky = await engine.buildSky(Object.assign({ hour: 14, ttl: 0 }, SEOUL), stub(row));
+  assert.strictEqual(sky.elevation, 38);
+  assert.strictEqual(sky.dew, 14.2);
+  assert.strictEqual(sky.rh, 38);
+  assert.strictEqual(sky.pres, 1018.4);
+  assert.strictEqual(sky.cl_low, 4);
+  assert.strictEqual(sky.cl_mid, 8);
+  assert.strictEqual(sky.cl_high, 11);
+  const h14 = sky.hourly[14];
+  assert.strictEqual(h14.dew, 14.2);
+  assert.strictEqual(h14.rh, 38);
+  assert.strictEqual(h14.pres, 1018.4);
+  assert.strictEqual(h14.cl_low, 4);
+  assert.strictEqual(h14.cl_mid, 8);
+  assert.strictEqual(h14.cl_high, 11);
+  assert.strictEqual(sky.hourly[21].cl_low, 88);
+  // 소수 시각은 두 시간 사이를 보간한다
+  engine.cacheClear();
+  const mid = await engine.buildSky(Object.assign({ hour: 14.5, ttl: 0 }, SEOUL), stub(row));
+  assert.ok(mid.dew > 2.5 && mid.dew < 14.2);
+  assert.ok(mid.rh > 38 && mid.rh < 78);
+  assert.strictEqual(mid.elevation, 38);
+});
+
+test('buildSky: 대기 변수·해발고도가 없으면 null 로 둔다', async () => {
+  engine.cacheClear();
+  const sky = await engine.buildSky(Object.assign({ hour: 14, ttl: 0 }, SEOUL), stub());
+  assert.strictEqual(sky.elevation, null);
+  ['dew', 'rh', 'pres', 'cl_low', 'cl_mid', 'cl_high'].forEach((k) => {
+    assert.strictEqual(sky[k], null, k);
+    assert.strictEqual(sky.hourly[14][k], null, 'hourly[14].' + k);
   });
 });
 

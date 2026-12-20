@@ -226,6 +226,12 @@
       precip: mix('precip', 1),
       temp: mix('temp', 1),
       wind: mix('wind', 1),
+      dew: a.dew != null && b.dew != null ? mix('dew', 1) : null,
+      rh: a.rh != null && b.rh != null ? mix('rh', 0) : null,
+      pres: a.pres != null && b.pres != null ? mix('pres', 1) : null,
+      cl_low: a.cl_low != null && b.cl_low != null ? mix('cl_low', 0) : null,
+      cl_mid: a.cl_mid != null && b.cl_mid != null ? mix('cl_mid', 0) : null,
+      cl_high: a.cl_high != null && b.cl_high != null ? mix('cl_high', 0) : null,
       pal: pal
     };
   }
@@ -287,6 +293,12 @@
       out.precip = now.precip;
       out.wind = now.wind;
       out.hour_temp = now.temp;
+      if (now.dew != null) out.dew = now.dew;
+      if (now.rh != null) out.rh = now.rh;
+      if (now.pres != null) out.pres = now.pres;
+      if (now.cl_low != null) out.cl_low = now.cl_low;
+      if (now.cl_mid != null) out.cl_mid = now.cl_mid;
+      if (now.cl_high != null) out.cl_high = now.cl_high;
     } else {
       out.hour_temp = null;
     }
@@ -297,6 +309,8 @@
     out.credit = t('prov.credit');
     out.city = cityLabel(st.city) || sky.city || '';
     out.country = countryLabel(st.city) || sky.country || '';
+    out.admin1 = (st.city && st.city.admin1) || sky.admin1 || '';
+    out.population = (st.city && st.city.population) || sky.population || 0;
     /* 천문 계산(달 출몰·위치·기울기)에 쓰는 관측자 좌표·타임존은
        서버 응답·로컬 상태·hero 어느 쪽이 와도 빠지지 않게 여기서 보장한다 */
     var clat = (st.city && st.city.lat != null) ? Number(st.city.lat) : NaN;
@@ -474,10 +488,11 @@
   function sunsetHour(sky) { var m = parseHHMM(sky.sunset); return m == null ? 18 : m / 60; }
   function slotHour(sky, id) {
     var sr = sunriseHour(sky), ss = sunsetHour(sky);
-    if (id === 'dawn') return Math.max(0.1, sr + 0.25);
-    if (id === 'day') return (sr + ss) / 2;
-    if (id === 'sunset') return Math.max(0.1, ss - 0.4);
-    return Math.min(23.9, ss + 2.5);
+    if (id === 'dawn') return Math.max(0.1, sr + 0.18);
+    if (id === 'day') return clamp(sr + (ss - sr) * 0.62, 12.2, 16.5);
+    if (id === 'sunset') return Math.max(0.1, ss - 0.22);
+    var anti = ((ss + 24 + sr) / 2) % 24;
+    return (anti >= 0 && anti <= 4.2) ? Math.max(0.25, anti) : 23.65;
   }
 
   function buildSlots(which) {

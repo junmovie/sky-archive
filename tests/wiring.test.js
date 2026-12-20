@@ -789,17 +789,18 @@ test('render 는 등급별로 별·은하수·도시 글로우를 바꾼다', ()
   assert.strictEqual(pol({ city: 'Uyuni' }), 0);
   assert.strictEqual(pol({}), 1);
 
-  // 별 밀도: 시골 > 중소도시 > 대도시
-  assert.match(render, /var starBase = pol === 2 \? 16 : pol === 1 \? 60 : 200;/, '등급별 별 밀도가 없다');
-  assert.match(render, /var brightBase = pol === 2 \? 22 : pol === 1 \? 9 : 5;/, '등급별 밝은 별 수가 없다');
-  // 은하수: 대도시 5% / 중소도시 38% / 시골 100%
-  assert.match(render, /var mwK = pol === 2 \? 0\.05 : pol === 1 \? 0\.38 : 1;/, '등급별 은하수 세기가 없다');
+  // 별 밀도: 시골 > 중소도시 > 대도시 (v3 35mm 핀포인트 성야)
+  assert.match(render, /var starBase = pol === 2 \? 14 : \(pol === 1 \? 145 : 1120\);/, '등급별 별 밀도가 없다');
+  // 은하수는 실제 은하 좌표 투영, 오로라는 GFZ Kp 지수 검증으로 그린다
+  assert.ok(render.indexOf('function galacticScene') >= 0, '은하수 좌표 투영이 없다');
+  assert.ok(render.indexOf('function auroraScene') >= 0, '오로라 판별이 없다');
+  assert.ok(render.indexOf('var gal = night ? galacticScene(') >= 0, '은하수 레이어가 없다');
   // 도시 스카이글로우 + 시골 깊은 어둠
   assert.ok(render.indexOf('/* ── 7.5 빛공해') > 0, '빛공해 레이어가 없다');
   assert.ok(render.indexOf("gband.addColorStop(1, rgba(pol === 2 ? '#8a6642' : '#4a4356', gA));") > 0,
     '도시 스카이글로우 색이 없다');
-  // 낮·노을 연무도 등급을 따른다
-  assert.match(render, /var hzK = pol === 2 \? 1\.45 : pol === 1 \? 1\.0 : 0\.72;/, '등급별 지평선 연무가 없다');
+  // 낮·노을 연무는 이슬점·기압 기반 물리 광학(atmo.horA)을 따른다
+  assert.ok(render.indexOf('var hzA = clamp(atmo.horA * (1 - cov0 * 0.40), 0, 0.32);') > 0, '물리 수평선 연무가 없다');
 });
 
 test('공유 링크는 빛공해 등급(au/bu)을 보존하고, 2분할이 아니면 bu 는 쓰지 않는다', () => {

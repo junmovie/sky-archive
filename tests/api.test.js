@@ -15,7 +15,8 @@ const ROW = {
   cloud_cover_mean: 58,
   wind_speed_10m_max: 13.7,
   sunrise: '1974-03-21T06:47',
-  sunset: '1974-03-21T18:52'
+  sunset: '1974-03-21T18:52',
+  elevation: 38
 };
 
 let failNext = false;
@@ -59,6 +60,7 @@ test('GET /api/sky — 1974-03-21 서울 노을 200', async () => {
   assert.strictEqual(r.json.city, 'Seoul');
   assert.strictEqual(r.json.palette.length, 4);
   assert.strictEqual(r.json.timeline.length, 13);
+  assert.strictEqual(r.json.elevation, 38);
   assert.match(r.headers['cache-control'], /s-maxage/);
   assert.strictEqual(r.headers['content-type'], 'application/json; charset=utf-8');
 });
@@ -73,6 +75,7 @@ test('GET /api/sky — 시간별 배열·관측 스냅샷·출처 메타를 함�
     assert.strictEqual(h.pal.length, 4);
     assert.ok(typeof h.cloud === 'number');
     assert.ok(typeof h.temp === 'number');
+    ['dew', 'rh', 'pres', 'cl_low', 'cl_mid', 'cl_high'].forEach((k) => assert.ok(k in h, 'hourly 항목에 ' + k + ' 없음'));
   });
   // 스냅샷 6종
   ['hour_weather_code', 'hour_family', 'hour_temp', 'hour_cloud', 'hour_precip', 'hour_wind'].forEach((k) => {
@@ -83,6 +86,7 @@ test('GET /api/sky — 시간별 배열·관측 스냅샷·출처 메타를 함�
   assert.strictEqual(r.json.data_source, 'ECMWF ERA5');
   assert.strictEqual(r.json.data_source_id, 'era5');
   assert.strictEqual(r.json.hourly_source, 'derived'); // 스텁은 hourly 없이 하루값만 준다
+  ['dew', 'rh', 'pres', 'cl_low', 'cl_mid', 'cl_high'].forEach((k) => assert.strictEqual(r.json[k], null, k));
 });
 
 test('GET /api/sky — hour 를 주면 그 시각', async () => {
