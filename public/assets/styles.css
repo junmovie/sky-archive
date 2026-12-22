@@ -266,16 +266,23 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
   .diff{margin-top:3px;gap:4px}
   .diff span{font-size:8.5px;padding:3px 7px}
 
-  /* 포스터 바로 아래 얇은 한 줄 — 저장·공유·소리 */
-  .tools{display:flex;flex-direction:row;gap:5px;margin:0}
-  .ratio-row{display:flex;align-items:center;gap:6px;margin:2px 0 0}
+  /* 포스터 바로 아래 한 줄 — 저장(메인)·공유·소리.
+     손가락으로 한 번에 누르도록 터치 영역 44px 이상, 저장 버튼은 더 넓고 진하게 둔다 */
+  .tools{display:grid;grid-template-columns:1.3fr 1fr 0.9fr;gap:7px;margin:0}
+  .ratio-row{display:flex;align-items:center;gap:6px;margin:1px 0 0}
   .ratio-lab{display:none}
   .ratio-segs{margin-left:0;padding:1px}
   .ratio-seg{padding:3px 8px;font-size:9px;letter-spacing:.04em}
-  .tool{flex:1 1 0;min-width:0;min-height:32px;padding:5px 6px;font-size:11px;flex-direction:row;gap:4px;border-radius:4px;white-space:nowrap}
-  .tool svg{width:14px;height:14px;flex:0 0 auto}
-  .tool .t-label{font-size:11px;white-space:nowrap}
+  .tool{min-width:0;min-height:44px;padding:8px 6px;font-size:12px;flex-direction:row;justify-content:center;gap:5px;border-radius:8px;white-space:nowrap;font-weight:500}
+  .tool svg{width:16px;height:16px;flex:0 0 auto}
+  .tool .t-label{font-size:12px;white-space:nowrap;font-weight:500}
   .tool .t-sub{display:none}
+  .tool.is-primary{font-weight:600;box-shadow:0 10px 22px -12px rgba(21,20,15,.55)}
+  .tool.is-primary .t-label{font-weight:600}
+  @media (prefers-color-scheme: dark){ .tool.is-primary{box-shadow:0 10px 24px -14px rgba(0,0,0,.8)} }
+  /* 하늘 소리는 보조 버튼 — 테두리·대비를 낮춰 저장·공유가 먼저 읽히게 */
+  .tool-sound{background:transparent;color:var(--mute)}
+  .tool-sound.is-on{color:var(--ink)}
 
   /* ③ 하단 컨트롤 시트 — 찌그러짐 없이 자연스럽게 펼쳐지고, 3탭으로 길이를 줄인다 */
   .panel{

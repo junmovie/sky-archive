@@ -56,6 +56,7 @@
         onToast: 'That day’s sky ambience — on', offToast: 'That day’s sky ambience — off'
       },
       save: { sub: '9:16 · 1080px', subDuo: 'Two skies · 1080px', subFeed: '4:5 · 1080px', subFeedDuo: 'Two skies · 4:5 1080px', done: 'Saved. Check your downloads.', fail: 'Could not build the image. Try again in a moment.', hold: 'Long-press the image to Save to Photos' },
+      notrack: { on: 'Analytics off for this browser', off: 'Analytics back on for this browser' },
       share: {
         title: 'Share this sky', kicker: 'For X / Instagram',
         tpl: 'The sky over {city} on {date}, {hour} — {weather}. {high} / {low}.',
@@ -197,6 +198,7 @@
         onToast: '그날 날씨 분위기 사운드 켜짐', offToast: '그날 날씨 분위기 사운드 꺼짐'
       },
       save: { sub: '9:16 · 1080', subDuo: '두 하늘 · 1080', subFeed: '4:5 · 1080', subFeedDuo: '두 하늘 · 4:5 1080', done: '이미지를 저장했어요.', fail: '이미지를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.', hold: '📱 이미지를 1초간 길게 눌러 \'사진 앱에 저장\'을 눌러주세요' },
+      notrack: { on: '이 브라우저는 방문 통계에서 제외됩니다', off: '이 브라우저가 다시 통계에 포함됩니다' },
       share: {
         title: '이 하늘 공유하기', kicker: 'X / 인스타그램용',
         tpl: '{date} {hour}, {city}의 하늘 — {weather}. {high} / {low}.',
@@ -335,6 +337,7 @@
         onToast: 'あの日の空のサウンド オン', offToast: 'あの日の空のサウンド オフ'
       },
       save: { sub: '9:16 · 1080', subDuo: '二つの空 · 1080', subFeed: '4:5 · 1080', subFeedDuo: '二つの空 · 4:5 1080', done: '画像を保存しました。', fail: '画像を作れませんでした。少し後でもう一度お試しください。', hold: '📱 画像を長押しして「写真に保存」を選んでください' },
+      notrack: { on: 'このブラウザは計測から除外されました', off: 'このブラウザの計測を再開しました' },
       share: {
         title: 'この空を共有', kicker: 'X / Instagram 用',
         tpl: '{date} {hour}、{city}の空 — {weather}。{high} / {low}。',

@@ -9,6 +9,21 @@
   var I18 = window.SkyI18n;
   var CFG = window.SkyConfig || {};
 
+  /* 본인 테스트 트래픽 제외 — ?notrack=1 로 저장된 sa_notrack 또는 자동화 브라우저(navigator.webdriver) */
+  var NOTRACK = (function () {
+    try {
+      if (window.__saNotrack === true) return true;
+      if (navigator.webdriver === true) return true;
+      return localStorage.getItem('sa_notrack') === '1';
+    } catch (e) { return false; }
+  })();
+  var NOTRACK_SOURCE = (function () {
+    if (window.__saNotrackSource) return window.__saNotrackSource;
+    try { if (navigator.webdriver === true) return 'webdriver'; } catch (e) { /* noop */ }
+    try { if (localStorage.getItem('sa_notrack') === '1') return 'flag'; } catch (e) { /* noop */ }
+    return '';
+  })();
+
   var LANG_KEY = 'sa.lang2';
   var TODAY = (function () {
     var d = new Date();
@@ -74,8 +89,10 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function t(key, vars) { return I18.t(state.lang, key, vars); }
   function logErr(e) { if (window.console && console.warn) console.warn('[sky]', e); }
-  /** Microsoft Clarity 커스텀 이벤트 — 스크립트가 없거나(광고차단·미니앱) 실패해도 조용히 넘어간다 */
+  /** Microsoft Clarity 커스텀 이벤트 — 스크립트가 없거나(광고차단·미니앱) 실패해도 조용히 넘어간다.
+   *  NOTRACK(본인 테스트 트래픽 제외)이면 이벤트를 보내지 않는다. */
   function trackEvent(name) {
+    if (NOTRACK) return;
     try {
       if (typeof window.clarity === 'function') window.clarity('event', name);
     } catch (e) { /* noop */ }
@@ -175,6 +192,24 @@
     el.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.hidden = true; }, 3000);
+  }
+
+  /** 추적 제외 상태 확인 — 콘솔에는 현재 상태를 한 번만 남기고,
+   *  ?notrack=1 / ?notrack=0 으로 상태가 바뀐 그 순간에만 작은 토스트를 띄운다. */
+  function logNotrackState() {
+    var notice = window.__saNotrackNotice;
+    try {
+      if (NOTRACK) {
+        var why = NOTRACK_SOURCE === 'webdriver'
+          ? 'automation (navigator.webdriver)'
+          : 'sa_notrack=1';
+        if (window.console && console.info) console.info('[sky] notrack: analytics disabled for this browser — ' + why);
+        if (notice === 'on') toast(t('notrack.on'));
+      } else if (notice === 'off') {
+        if (window.console && console.info) console.info('[sky] notrack: analytics re-enabled for this browser');
+        toast(t('notrack.off'));
+      }
+    } catch (e) { /* noop */ }
   }
 
   /* --------------------------------------------------- 하늘 → 화면 모델 */
@@ -1851,6 +1886,7 @@
     document.documentElement.lang = lang;
     document.title = t('meta.title');
     I18.apply(document, lang);
+    logNotrackState();
     var desc = document.querySelector('meta[name="description"]');
     if (desc) desc.setAttribute('content', t('meta.desc'));
 
