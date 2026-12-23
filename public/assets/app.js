@@ -107,6 +107,18 @@
   function afterPaint(fn) {
     rafFn(function () { setTimeout(fn, 0); });
   }
+  /* 청크 렌더 조각을 다음 태스크로 넘긴다 — 한 태스크를 짧게 유지해 입력 지연(INP)을 막는다 */
+  function nextSlice(fn) { setTimeout(fn, 0); }
+  function nextIdleSlice(fn) {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(function () { fn(); }, { timeout: 16 });
+    } else {
+      setTimeout(fn, 0);
+    }
+  }
+  function nowMs() {
+    return (window.performance && window.performance.now) ? window.performance.now() : Date.now();
+  }
   function normQuery(s) {
     return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase();
   }
@@ -392,8 +404,8 @@
       ctx0.clearRect(0, 0, cvs.width, cvs.height);
       return;
     }
-    // 초안(드래그 중)은 절반 해상도, 떼면 최소 2배 슈퍼샘플링으로(PC dpr=1 에서도 2분할 글씨가 또렷하게)
-    var dpr = full ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5) : 0.6;
+    // 초안(드래그 중)은 더 낮은 해상도, 떼면 최소 2배 슈퍼샘플링으로(PC dpr=1 에서도 2분할 글씨가 또렷하게)
+    var dpr = full ? Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5) : 0.45;
     var spec = ratioSpec();
     var cssW = Math.round(cvs.clientWidth || 0);
     var cssH = Math.round(cvs.clientHeight || 0);
@@ -405,6 +417,8 @@
     // 이 시점부터 render.js 는 논리 좌표 1080×(1920|1350) 으로 그린다
     ctx.setTransform(W / 1080, 0, 0, H / spec.h, 0, 0);
     if (SR.prepareCtx) SR.prepareCtx(ctx);
+    /* 드래그 초안은 저해상도·저스무딩 — 풀 품질(q>=1)은 기존대로 high */
+    if (!full) { try { ctx.imageSmoothingQuality = 'low'; } catch (e) { /* noop */ } }
     var st = which === 'A' ? state.A : state.B;
     var opts = {
       note: st.note, watermark: true, tone: state.tone, draft: !full,
@@ -414,7 +428,16 @@
     if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
     SR.drawStory(ctx, 1080, spec.h, sky, opts);
     preloadSkyImage(which);
-    if (which === 'A' && full) scheduleExportBuild();
+  }
+
+  /** 화면 미리보기 캔버스를 재사용할 스테이징 캔버스 — 청크 풀렌더가 완성되면 한 번에 복사한다 */
+  var stageCanvas = {};
+  function getStageCanvas(which, W, H) {
+    var c = stageCanvas[which];
+    if (!c) { c = document.createElement('canvas'); stageCanvas[which] = c; }
+    /* width/height 대입은 픽셀을 비우고 컨텍스트 상태(저장 스택·클립)까지 초기화한다 */
+    c.width = W; c.height = H;
+    return c;
   }
 
   /** 지금 하늘에 필요한 실사 사진만 먼저 받는다 (슬롯·날씨가 바뀌면 그 장도) */
@@ -447,26 +470,108 @@
   }
 
   var pendingDone = { A: null, B: null };
+  var fullRun = { A: null, B: null };
+  /**
+   * 풀 품질 미리보기를 단계(청크)별로 그린다 — 스테이징 캔버스에 그린 뒤 완성되면 화면 캔버스로 복사한다.
+   * 한 태스크가 짧아(≈9ms 예산) 메인 스레드를 오래 붙잡지 않는다. 완성 전에 새 렌더가 요청되면 중간에 멈춘다.
+   */
+  function startFullRender(which, token) {
+    var cvs = $(which === 'A' ? 'plateA' : 'plateB');
+    if (!cvs) { finishFullRender(which); return; }
+    var sky = resolvedSky(which);
+    var ctx0 = cvs.getContext('2d');
+    if (!sky) {
+      ctx0.setTransform(1, 0, 0, 1, 0, 0);
+      ctx0.clearRect(0, 0, cvs.width, cvs.height);
+      finishFullRender(which);
+      return;
+    }
+    var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
+    var spec = ratioSpec();
+    var cssW = Math.round(cvs.clientWidth || 0);
+    var cssH = Math.round(cvs.clientHeight || 0);
+    if (!cssW || !cssH) { cssW = 360; cssH = Math.round(360 * spec.h / spec.w); }
+    var W = Math.max(1, Math.round(cssW * dpr));
+    var H = Math.max(1, Math.round(cssH * dpr));
+    var stage = getStageCanvas(which, W, H);
+    var sctx = stage.getContext('2d');
+    if (SR.prepareCtx) SR.prepareCtx(sctx);
+    sctx.setTransform(W / 1080, 0, 0, H / spec.h, 0, 0);
+    var st = which === 'A' ? state.A : state.B;
+    var opts = {
+      note: st.note, watermark: true, tone: state.tone, draft: false,
+      layout: state.ratio === 'feed' ? 'feed' : 'story',
+      L: specLabels()
+    };
+    if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
+    preloadSkyImage(which);
+    var steps = SR.buildStorySteps(sctx, 1080, spec.h, sky, opts);
+    fullRun[which] = SR.runStepsChunked(steps, nextSlice, function () {
+      if (token !== renderSeq[which]) return;
+      if (cvs.width !== W || cvs.height !== H) { cvs.width = W; cvs.height = H; }
+      var dctx = cvs.getContext('2d');
+      dctx.setTransform(1, 0, 0, 1, 0, 0);
+      dctx.globalCompositeOperation = 'source-over';
+      dctx.globalAlpha = 1;
+      dctx.clearRect(0, 0, W, H);
+      dctx.drawImage(stage, 0, 0);
+      finishFullRender(which);
+    }, function () { return token !== renderSeq[which]; }, 9);
+  }
+  function finishFullRender(which) {
+    var cb = pendingDone[which];
+    pendingDone[which] = null;
+    if (cb) cb();
+  }
   /** 무거운 캔버스 그리기를 다음 페인트 뒤로 미룬다 — 같은 판에 겹쳐 부르면 마지막 것만 그린다.
+   *  · 풀 품질(1 이상): 단계별 청크 렌더(startFullRender) — 긴 태스크 없이 그린다
+   *  · 초안(<1): 가벼운 저해상도 초안을 한 번에 그린다 (슬라이더 드래그 중)
    *  뒤에 예약된 그리기가 앞의 콜백(로딩 해제 등)을 잃지 않도록 pendingDone 에 모아 둔다. */
   function scheduleRender(which, quality, done) {
     if (done) pendingDone[which] = done;
     var id = ++renderSeq[which];
-    afterPaint(function () {
-      if (id !== renderSeq[which]) return;
-      try {
-        renderPlate(which, quality);
-      } finally {
-        var cb = pendingDone[which];
-        pendingDone[which] = null;
-        if (cb) cb();
-      }
-    });
+    var full = !quality || quality >= 1;
+    if (full) {
+      afterPaint(function () {
+        if (id !== renderSeq[which]) return;
+        try {
+          startFullRender(which, id);
+        } catch (e) {
+          logErr(e);
+          finishFullRender(which);
+        }
+      });
+    } else {
+      /* 드래그 중 초안은 ~60ms 간격으로 합쳐서 그린다 — 손가락을 따라오는 반응은 유지하면서 프레임 작업을 줄인다 */
+      var dm = draftMeta[which];
+      if (dm.timer) { clearTimeout(dm.timer); dm.timer = null; }
+      var waitDraft = Math.max(0, 60 - (nowMs() - dm.last));
+      var runDraft = function () {
+        dm.timer = null;
+        if (id !== renderSeq[which]) return;
+        dm.last = nowMs();
+        afterPaint(function () {
+          if (id !== renderSeq[which]) return;
+          try {
+            renderPlate(which, quality);
+          } catch (e) {
+            logErr(e);
+          } finally {
+            finishFullRender(which);
+          }
+        });
+      };
+      if (waitDraft > 0) dm.timer = setTimeout(runDraft, waitDraft);
+      else runDraft();
+    }
     return id;
   }
+  var draftMeta = { A: { last: 0, timer: null }, B: { last: 0, timer: null } };
 
   /* ------------------------------------------------------------ 하루 바 */
 
+  /* 하늘·언어가 그대로면 그라데이션·일출일몰 눈금 DOM 을 다시 만들지 않는다 (슬라이더 드래그 중 DOM 비용 제거) */
+  var barCache = { A: {}, B: {} };
   function updateBar(which) {
     var sky = which === 'A' ? state.skyA : state.skyB;
     var st = which === 'A' ? state.A : state.B;
@@ -477,44 +582,50 @@
     var range = $(which === 'A' ? 'hourA' : 'hourB');
     var lab = $(which === 'A' ? 'hourLabelA' : 'hourLabelB');
     if (!fill || !sky) return;
+    var cache = barCache[which] || (barCache[which] = {});
 
-    if (sky.timeline && sky.timeline.length > 1) {
-      var stops = [];
-      for (var i = 0; i < sky.timeline.length; i++) {
-        stops.push(sky.timeline[i].pal[2] + ' ' + Math.round(i / (sky.timeline.length - 1) * 100) + '%');
+    if (cache.sky !== sky || cache.lang !== state.lang) {
+      if (sky.timeline && sky.timeline.length > 1) {
+        var stops = [];
+        for (var i = 0; i < sky.timeline.length; i++) {
+          stops.push(sky.timeline[i].pal[2] + ' ' + Math.round(i / (sky.timeline.length - 1) * 100) + '%');
+        }
+        fill.style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
       }
-      fill.style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
+      var sr = parseHHMM(sky.sunrise), ss = parseHHMM(sky.sunset);
+      var html = '';
+      if (sr != null && ss != null) {
+        html += '<b style="left:' + (sr / 1440 * 100) + '%"></b><span style="left:' + (sr / 1440 * 100) + '%">' + t('sun.rise') + '</span>';
+        html += '<b style="left:' + (ss / 1440 * 100) + '%"></b><span style="left:' + (ss / 1440 * 100) + '%">' + t('sun.set') + '</span>';
+        if (sun) {
+          var txt = t('sun.rise') + ' ' + sky.sunrise + ' · ' + t('sun.set') + ' ' + sky.sunset;
+          if (sky.sunrise_min != null && sky.sunset_min != null) {
+            var mins = sky.sunset_min - sky.sunrise_min;
+            if (mins > 0) {
+              var hh = Math.floor(mins / 60), mm = mins % 60;
+              txt += ' · ' + t('sun.day') + ' ' +
+                (state.lang === 'en' ? (hh + t('sun.h') + (mm ? ' ' + mm + t('sun.m') : ''))
+                                     : (hh + t('sun.h') + ' ' + pad2(mm) + t('sun.m')));
+            }
+          }
+          sun.textContent = txt;
+        }
+      } else if (sun) sun.textContent = '';
+      if (ticks) ticks.innerHTML = html;
+      cache.sky = sky; cache.lang = state.lang;
     }
+
     var hour = (st.hour == null) ? (sky.hour || 12) : st.hour;
     var pct = clamp(hour / 24 * 100, 0, 100);
-    if (now) now.style.left = pct + '%';
-    if (lab) lab.textContent = hhmm(hour);
-    if (range) range.value = String(Math.round(hour * 60));
-
-    var sr = parseHHMM(sky.sunrise), ss = parseHHMM(sky.sunset);
-    var html = '';
-    if (sr != null && ss != null) {
-      html += '<b style="left:' + (sr / 1440 * 100) + '%"></b><span style="left:' + (sr / 1440 * 100) + '%">' + t('sun.rise') + '</span>';
-      html += '<b style="left:' + (ss / 1440 * 100) + '%"></b><span style="left:' + (ss / 1440 * 100) + '%">' + t('sun.set') + '</span>';
-      if (sun) {
-        var txt = t('sun.rise') + ' ' + sky.sunrise + ' · ' + t('sun.set') + ' ' + sky.sunset;
-        if (sky.sunrise_min != null && sky.sunset_min != null) {
-          var mins = sky.sunset_min - sky.sunrise_min;
-          if (mins > 0) {
-            var hh = Math.floor(mins / 60), mm = mins % 60;
-            txt += ' · ' + t('sun.day') + ' ' +
-              (state.lang === 'en' ? (hh + t('sun.h') + (mm ? ' ' + mm + t('sun.m') : ''))
-                                   : (hh + t('sun.h') + ' ' + pad2(mm) + t('sun.m')));
-          }
-        }
-        sun.textContent = txt;
-      }
-    } else if (sun) sun.textContent = '';
-    if (ticks) ticks.innerHTML = html;
+    if (cache.pct !== pct) { if (now) now.style.left = pct + '%'; cache.pct = pct; }
+    var labTxt = hhmm(hour);
+    if (lab && cache.lab !== labTxt) { lab.textContent = labTxt; cache.lab = labTxt; }
+    var rangeVal = String(Math.round(hour * 60));
+    if (range && cache.rangeVal !== rangeVal) { range.value = rangeVal; cache.rangeVal = rangeVal; }
 
     var bar = $(which === 'A' ? 'skybarA' : 'skybarB');
-    if (bar) bar.style.opacity = (which === 'A' && state.photo) ? '0.4' : '1';
-
+    var opa = (which === 'A' && state.photo) ? '0.4' : '1';
+    if (bar && cache.opa !== opa) { bar.style.opacity = opa; cache.opa = opa; }
   }
 
   /* ------------------------------------------------------------ 시간대 */
@@ -564,7 +675,8 @@
     var kids = host.children;
     for (var i = 0; i < kids.length; i++) {
       var on = kids[i].getAttribute('data-slot') === active;
-      kids[i].className = 'seg' + (on ? ' is-on' : '');
+      var cls = 'seg' + (on ? ' is-on' : '');
+      if (kids[i].className !== cls) kids[i].className = cls;
     }
   }
 
@@ -908,7 +1020,11 @@
   function updateDiff() {
     var box = $('diff');
     if (!box) return;
-    if (state.mode !== 'two' || !state.skyA || !state.skyB) { box.hidden = true; box.innerHTML = ''; return; }
+    if (state.mode !== 'two' || !state.skyA || !state.skyB) {
+      if (!box.hidden) box.hidden = true;
+      if (box.innerHTML) box.innerHTML = '';
+      return;
+    }
     var a = resolvedSky('A'), b = resolvedSky('B');
     var parts = [];
     parts.push('<span><i style="background:' + a.palette[2] + '"></i>' + a.city + ' ' + fmtTemp(a.temp_max) + '</span>');
@@ -1029,7 +1145,10 @@
     if (state.skyB) updateBar('B');
     updateDiff();
     updateSoundState();
-    if (rerender !== false) renderAll(1);
+    if (rerender !== false) {
+      scheduleRender('A', 1);
+      if (state.mode === 'two') scheduleRender('B', 1);
+    }
     syncUrl();
   }
 
@@ -1282,30 +1401,54 @@
       (state.mode === 'two' ? '_duo' : '') + (state.tone !== 'natural' ? '_' + state.tone : '') + '.png';
   }
 
-  var buildTimer = null;
-  function scheduleExportBuild() {
-    clearTimeout(buildTimer);
-    buildTimer = setTimeout(function () {
-      /* 1080×1920 저장용 캔버스 생성 — 입력·페인트가 끝난 유휴 시간에 돌린다 */
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(function () { buildExport(); }, { timeout: 1500 });
-      } else {
-        buildExport();
-      }
-    }, 350);
+  /** 저장용 1080×H 캔버스의 단계 목록 — 청크 저장과 동기 exportCanvas 가 같은 그림을 쓴다 */
+  function exportSteps(c, q) {
+    var a = resolvedSky('A');
+    if (!a) return null;
+    var s = q || 1;
+    var spec = ratioSpec();
+    var W = Math.round(spec.w * s), H = Math.round(spec.h * s);
+    var ctx = c.getContext('2d');
+    var L = specLabels();
+    if (SR.prepareCtx) SR.prepareCtx(ctx);
+    if (state.mode === 'two' && state.skyB && SR.buildDuoSteps) {
+      var b = resolvedSky('B');
+      return SR.buildDuoSteps(ctx, W, H, a, b,
+        { note: state.A.note, tone: state.tone, layout: state.ratio === 'feed' ? 'feed' : 'story' },
+        { note: state.B.note, tone: state.tone }, L);
+    }
+    if (!SR.buildStorySteps) return null;
+    var opts = {
+      note: state.A.note, watermark: true, tone: state.tone,
+      layout: state.ratio === 'feed' ? 'feed' : 'story', L: L
+    };
+    if (state.photo) opts.tag = t('stage.fromPhoto');
+    return SR.buildStorySteps(ctx, W, H, a, opts);
   }
-  function buildExport() {
-    if (!state.skyA) return;
-    // 저장은 언제나 1080×1920 오프스크린 캔버스 — 화면 미리보기 해상도와 무관하다
+
+  /**
+   * 저장용 1080×H 캔버스를 단계(청크)로 그린다 — 유휴/다음 태스크마다 조금씩 그려 한 태스크가 짧다.
+   * 완성되면 done(canvas, key) 를 부른다. (단계 목록을 못 만들 때만 동기 exportCanvas 폴백)
+   */
+  function buildExport(done, isCancelled) {
+    if (!state.skyA) { if (done) done(null, ''); return null; }
+    var key = posterKey();
+    if (SR.buildStorySteps && SR.runStepsChunked) {
+      var spec = ratioSpec();
+      var c = document.createElement('canvas');
+      c.width = spec.w; c.height = spec.h;
+      var steps = exportSteps(c, 1);
+      if (steps && steps.length) {
+        return SR.runStepsChunked(steps, nextIdleSlice, function () {
+          if (isCancelled && isCancelled()) return;
+          if (done) done(c, key);
+        }, isCancelled, 8);
+      }
+    }
+    // 폴백: 단계 목록을 못 만들었을 때만 예전 동기 경로
     var target = exportCanvas(1);
-    if (!target || !target.toBlob) return;
-    try {
-      target.toBlob(function (blob) {
-        if (!blob) return;
-        if (state.ready && state.ready.url && window.URL && URL.revokeObjectURL) URL.revokeObjectURL(state.ready.url);
-        state.ready = (blob && window.URL) ? { blob: blob, url: URL.createObjectURL(blob), key: posterKey() } : null;
-      }, 'image/png');
-    } catch (e) { logErr(e); }
+    if (done) done(target, key);
+    return null;
   }
   function posterKey() {
     var a = resolvedSky('A');
@@ -1328,6 +1471,14 @@
     var box = $('saveModal'), img = $('savePreviewImg');
     if (!box || !img || !srcUrl) return false;
     if (!fromSave) trackEvent('save_image');   // 저장 버튼을 거치지 않고 모달이 열린 경우(공유 이미지 폴백 등)
+    /* 이미지가 로드되기 전에 표시 상자를 먼저 잡아 둔다 — 늦게 뜨는 모달에서도 레이아웃 이동(CLS) 없음 */
+    try {
+      var rs = ratioSpec(), ar = rs.w / rs.h;
+      var mw = window.innerWidth * 0.90, mh = window.innerHeight * 0.76;
+      var sw = Math.min(mw, mh * ar), sh = sw / ar;
+      img.style.width = Math.round(sw) + 'px';
+      img.style.height = Math.round(sh) + 'px';
+    } catch (e) { /* noop */ }
     img.src = srcUrl;
     box.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -1342,60 +1493,102 @@
     document.body.style.overflow = '';
   }
 
-  function saveImage() {
-    if (!state.skyA) { toast(t('err.bad_coords')); return; }
-    trackEvent('save_image');
-    var name = posterName();
-    var ready = (state.ready && state.ready.key === posterKey()) ? state.ready : null;
+  var saveSeq = 0;
+  var saving = false;
+  /** 저장 중 피드백 — 버튼 모양·높이(44px)·글자 배치는 그대로 두고 상태 클래스만 토글한다 (레이아웃 이동 없음) */
+  function setSavingUI(on) {
+    var btn = $('btnSave');
+    if (!btn) return;
+    btn.setAttribute('aria-busy', on ? 'true' : 'false');
+    if (on) btn.classList.add('is-saving'); else btn.classList.remove('is-saving');
+  }
+  function finishSaving() {
+    saving = false;
+    setSavingUI(false);
+  }
+  /** 모바일 파일 공유 — 성공하면 true (클릭 제스처 안에서 동기 호출) */
+  function tryShareBlob(blob, name) {
+    if (!blob || typeof File === 'undefined' || !navigator.share || !navigator.canShare) return false;
+    try {
+      var file = new File([blob], name || posterName(), { type: 'image/png' });
+      if (!navigator.canShare({ files: [file] })) return false;
+      navigator.share({ files: [file], title: 'SkyArchive' }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        var r = (state.ready && state.ready.url) ? state.ready : null;
+        if (r) openSaveModal(r.url, true);
+        else finishSaving();
+      });
+      finishSaving();
+      return true;
+    } catch (e) { logErr(e); return false; }
+  }
+  function deliverBlob(canvas, blob, key, name) {
+    finishSaving();
+    if (!blob) { toast(t('save.fail')); return; }
+    var url = (window.URL && URL.createObjectURL) ? URL.createObjectURL(blob) : null;
+    if (state.ready && state.ready.url && window.URL && URL.revokeObjectURL) URL.revokeObjectURL(state.ready.url);
+    state.ready = url ? { blob: blob, url: url, key: key } : null;
 
     // 1) 인앱 브라우저(인스타·카톡 등) — 다운로드가 막히므로 길게 눌러 사진첩에 저장하는 실제 <img> 모달
     if (isInAppBrowser()) {
-      var src = ready && ready.url ? ready.url : null;
-      if (!src) {
-        var cIn = exportCanvas(1);
-        if (!cIn) return;
-        src = cIn.toDataURL('image/png');
-      }
-      openSaveModal(src, true);
+      if (url) openSaveModal(url, true); else toast(t('save.fail'));
       return;
     }
-
-    // 2) 일반 모바일 브라우저(iOS Safari / Android Chrome) — 클릭 동기 컨텍스트에서 바로 navigator.share(files)
+    // 2) 모바일 브라우저(iOS Safari / Android Chrome) — 파일 공유(가능하면) 아니면 길게 눌러 저장 모달
     if (isTouchMobile()) {
-      if (ready && ready.blob && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
-        try {
-          var file = new File([ready.blob], name, { type: 'image/png' });
-          if (navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: 'SkyArchive' }).catch(function (err) {
-              if (err && err.name === 'AbortError') return;
-              if (ready.url) openSaveModal(ready.url, true);
-            });
-            return;
-          }
-        } catch (e) { logErr(e); }
-      }
-      // 사전 캐시가 아직 없거나 파일 공유 미지원 모바일 — 길게 눌러 저장 모달로 폴백
-      var srcMob = ready && ready.url ? ready.url : null;
-      if (!srcMob) {
-        var cMob = exportCanvas(1);
-        if (!cMob) return;
-        srcMob = cMob.toDataURL('image/png');
-      }
-      openSaveModal(srcMob, true);
+      if (blob && tryShareBlob(blob, name)) return;
+      if (url) openSaveModal(url, true); else toast(t('save.fail'));
       return;
+    }
+    // 3) PC 데스크톱 — 파일 내려받기
+    if (url) tapDownload(url, name, false);
+    else tapDownload(canvas.toDataURL('image/png'), name, false);
+    toast(t('save.done'));
+  }
+
+  function saveImage() {
+    if (!state.skyA) { toast(t('err.bad_coords')); return; }
+    if (saving) return;
+    trackEvent('save_image');
+    var name = posterName();
+    var key = posterKey();
+    var ready = (state.ready && state.ready.key === key) ? state.ready : null;
+
+    // 이미 만들어 둔 파일이 있으면 그대로 — 무거운 연산 없는 빠른 경로
+    if (ready) {
+      if (isTouchMobile() && !isInAppBrowser() && ready.blob && tryShareBlob(ready.blob, name)) return;
+      if (isInAppBrowser() || isTouchMobile()) {
+        if (ready.url) { openSaveModal(ready.url, true); return; }
+      } else if (ready.url) {
+        tapDownload(ready.url, name, false);
+        toast(t('save.done'));
+        return;
+      }
     }
 
-    // 3) PC 데스크톱 — 즉시 파일 다운로드
-    if (ready && ready.url) {
-      tapDownload(ready.url, name, false);
-      state.ready = null;
-      toast(t('save.done'));
-      scheduleExportBuild();
-      return;
-    }
-    var c = exportCanvas(1);
-    if (!c) return;
-    download(c, name);
+    // 캐시가 없으면: 클릭 즉시 저장 중 피드백을 먼저 페인트하고, 실제 그리기·인코딩은 다음 태스크로 분리한다
+    saving = true;
+    setSavingUI(true);
+    var token = ++saveSeq;
+    afterPaint(function () {
+      if (token !== saveSeq) return;
+      try {
+        buildExport(function (canvas, keyNow) {
+          if (token !== saveSeq) return;
+          if (!canvas) { finishSaving(); return; }
+          try {
+            if (canvas.toBlob) {
+              canvas.toBlob(function (blob) {
+                if (token !== saveSeq) return;
+                deliverBlob(canvas, blob, keyNow, name);
+              }, 'image/png');
+            } else {
+              deliverBlob(canvas, null, keyNow, name);
+            }
+          } catch (e) { logErr(e); finishSaving(); toast(t('save.fail')); }
+        }, function () { return token !== saveSeq; });
+      } catch (e) { logErr(e); finishSaving(); toast(t('save.fail')); }
+    });
   }
 
   /* ------------------------------------------------------------- 공유 */
@@ -1521,13 +1714,28 @@
         }
       } catch (e) { logErr(e); }
     }
-    var src = ready && ready.url ? ready.url : null;
-    if (!src) {
-      var c = exportCanvas(1);
-      if (!c) return;
-      src = c.toDataURL('image/png');
-    }
-    openSaveModal(src);
+    if (ready && ready.url) { openSaveModal(ready.url); return; }
+    // 캐시 없음 — 청크로 만든 뒤 모달 (클릭 핸들러를 막지 않는다)
+    var token = ++saveSeq;
+    afterPaint(function () {
+      if (token !== saveSeq) return;
+      buildExport(function (canvas, keyNow) {
+        if (token !== saveSeq || !canvas) return;
+        try {
+          if (canvas.toBlob) {
+            canvas.toBlob(function (blob) {
+              if (token !== saveSeq || !blob) return;
+              var url = (window.URL && URL.createObjectURL) ? URL.createObjectURL(blob) : null;
+              if (url) {
+                if (state.ready && state.ready.url && window.URL && URL.revokeObjectURL) URL.revokeObjectURL(state.ready.url);
+                state.ready = { blob: blob, url: url, key: keyNow };
+                openSaveModal(url);
+              }
+            }, 'image/png');
+          } else openSaveModal(canvas.toDataURL('image/png'));
+        } catch (e) { logErr(e); openSaveModal(canvas.toDataURL('image/png')); }
+      }, function () { return token !== saveSeq; });
+    });
   }
 
   function closeSheets() {
@@ -1562,7 +1770,6 @@
     store('sa.ratio', id);
     scheduleRender('A', 1);
     if (state.mode === 'two') scheduleRender('B', 1);
-    scheduleExportBuild();
   }
 
   /* ------------------------------------------- 포스터 전체화면 확대 */
@@ -1570,12 +1777,11 @@
   function openLightbox() {
     var box = $('lightbox'), cvs = $('lightboxCanvas');
     if (!box || !cvs || !state.skyA) return;
-    var src = exportCanvas(1);
-    if (!src) return;
     var pad = 28;
     var maxW = Math.max(200, window.innerWidth - pad);
     var maxH = Math.max(200, window.innerHeight - pad);
-    var ar = src.width / src.height;
+    var spec = ratioSpec();
+    var ar = spec.w / spec.h;
     var cssW = Math.min(maxW, maxH * ar);
     var cssH = cssW / ar;
     var dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
@@ -1585,7 +1791,20 @@
     cvs.style.height = Math.round(cssH) + 'px';
     var ctx = cvs.getContext('2d');
     ctx.clearRect(0, 0, cvs.width, cvs.height);
-    try { ctx.drawImage(src, 0, 0, cvs.width, cvs.height); } catch (e) { logErr(e); return; }
+    try {
+      if (state.mode === 'two' && state.skyB) {
+        var pa = $('plateA'), pb = $('plateB');
+        if (!pa || !pb || !pa.width || !pb.width) return;
+        var mid = cvs.width / 2;
+        ctx.drawImage(pa, 0, 0, pa.width, pa.height, 0, 0, mid, cvs.height);
+        ctx.drawImage(pb, 0, 0, pb.width, pb.height, mid, 0, cvs.width - mid, cvs.height);
+      } else {
+        /* 화면 미리보기 캔버스는 이미 표시 크기×DPR(≥2배) — 라이트박스 크기와 거의 같아 다시 그리지 않고 바로 보여 준다 */
+        var src = $('plateA');
+        if (!src || !src.width || !src.height) return;
+        ctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, cvs.width, cvs.height);
+      }
+    } catch (e) { logErr(e); return; }
     box.hidden = false;
     document.body.style.overflow = 'hidden';
   }

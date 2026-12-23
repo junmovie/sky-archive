@@ -92,6 +92,34 @@
     return skyTextureId(sky.slot, sky.family, sky.cloud, sky.precip);
   }
 
+  /** 이미지가 도착하면 디코딩·GPU 업로드를 유휴 시간에 미리 마쳐 둔다 — 슬라이더 드래그 중 첫 사용이 느려지지 않게 */
+  var WARM_Q = [], WARM_TIMER = null;
+  function warmLater(img) {
+    if (typeof document === 'undefined' || !img) return;
+    try { if (img.decode) img.decode().catch(function () { /* noop */ }); } catch (e) { /* noop */ }
+    WARM_Q.push(img);
+    if (WARM_TIMER) return;
+    WARM_TIMER = setTimeout(function () {
+      WARM_TIMER = null;
+      var run = function () {
+        var list = WARM_Q.splice(0, 3);
+        for (var i = 0; i < list.length; i++) {
+          try {
+            var c = createCanvas(16, 16);
+            var g = c && c.getContext && c.getContext('2d');
+            if (g) { g.drawImage(list[i], 0, 0, 16, 16); }
+          } catch (e) { /* noop */ }
+        }
+        if (WARM_Q.length) {
+          if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 400 });
+          else setTimeout(run, 80);
+        }
+      };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 400 });
+      else setTimeout(run, 80);
+    }, 60);
+  }
+
   function fireSkyReady() {
     for (var i = 0; i < SKY_FNS.length; i++) {
       try { SKY_FNS[i](); } catch (e) { /* noop */ }
@@ -109,7 +137,7 @@
       (function (id) {
         if (!id || SKY_IMG[id]) return;
         var img = new Image();
-        img.onload = function () { SKY_OK[id] = true; fireSkyReady(); };
+        img.onload = function () { SKY_OK[id] = true; warmLater(img); fireSkyReady(); };
         img.onerror = function () { SKY_OK[id] = false; };
         SKY_IMG[id] = img;
         img.src = SKY_BASE + id + '.jpg';
@@ -125,7 +153,7 @@
       (function (id) {
         if (!id || CLOUD_IMG[id]) return;
         var img = new Image();
-        img.onload = function () { CLOUD_OK[id] = true; fireSkyReady(); };
+        img.onload = function () { CLOUD_OK[id] = true; warmLater(img); fireSkyReady(); };
         img.onerror = function () { CLOUD_OK[id] = false; };
         CLOUD_IMG[id] = img;
         img.src = CLOUD_BASE + id + '.jpg';
@@ -1051,129 +1079,226 @@
     if (!plan || !plan.length) return 0;
     var drawn = 0;
     for (var i = 0; i < plan.length; i++) {
-      var L = plan[i];
-      var img = CLOUD_IMG[L.id];
-      if (!img || !CLOUD_OK[L.id]) continue;
-      var iw = img.naturalWidth || img.width || 0;
-      var ih = img.naturalHeight || img.height || 0;
-      if (!iw || !ih) continue;
-      var sc = q < 1 ? 0.5 : 0.8;
-      var cw = Math.max(2, Math.round(w * sc)), chh = Math.max(2, Math.round(h * sc));
-      var cv = createCanvas(cw, chh);
-      var g = cv && cv.getContext ? cv.getContext('2d') : null;
-      if (!g) continue;
-      prepareCtx(g);
-      var s = Math.max(cw / iw, chh / ih) * (L.scale || 1.1);
-      var dw = iw * s, dh = ih * s;
-      /* 구름 판은 스스로 검정 여백을 가진 사진이라 판 밖으로 나가도 빈 틈이 생기지 않는다 */
-      var dx = (cw - dw) / 2 + clamp(L.ox || 0, -0.5, 0.5) * cw;
-      var dy = (chh - dh) / 2 + clamp(L.oy || 0, -0.5, 0.5) * chh;
-      if (L.flip) {
-        g.save();
-        g.translate(cw / 2, 0);
-        g.scale(-1, 1);
-        g.drawImage(img, cw / 2 - dx - dw, dy, dw, dh);
-        g.restore();
-      } else {
-        g.drawImage(img, dx, dy, dw, dh);
-      }
-      /* 검정 배경은 검정으로 남기고 구름만 시간대 빛깔로 (multiply) */
-      g.globalCompositeOperation = 'multiply';
-      g.fillStyle = L.light || '#ffffff';
-      g.fillRect(dx, dy, dw, dh);
-      g.globalCompositeOperation = 'source-over';
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = clamp(L.alpha, 0, 1);
-      ctx.imageSmoothingEnabled = true;
-      if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(cv, x, y, w, h);
-      ctx.restore();
-      drawn++;
+      if (drawCloudLayer(ctx, x, y, w, h, plan[i], q)) drawn++;
     }
     return drawn;
   }
 
+  /** 구름 텍스처 한 겹을 그릴 수 있는 상태인가 (이미지 로드 완료) */
+  function cloudLayerDrawable(L) {
+    if (!L) return false;
+    var img = CLOUD_IMG[L.id];
+    if (!img || !CLOUD_OK[L.id]) return false;
+    var iw = img.naturalWidth || img.width || 0;
+    var ih = img.naturalHeight || img.height || 0;
+    return !!(iw && ih);
+  }
+
+  /** 실사 구름 텍스처 한 겹 — 청크 렌더에서는 이 한 겹이 한 단계가 된다 */
+  function drawCloudLayer(ctx, x, y, w, h, L, q) {
+    if (!L) return false;
+    var img = CLOUD_IMG[L.id];
+    if (!img || !CLOUD_OK[L.id]) return false;
+    var iw = img.naturalWidth || img.width || 0;
+    var ih = img.naturalHeight || img.height || 0;
+    if (!iw || !ih) return false;
+    /* 드래그 중 초안은 더 작은 해상도·캐시된 저해상도 텍스처로 — 한 프레임을 짧게 (전체 품질 q=1 은 그대로 0.8) */
+    var sc = q < 0.6 ? 0.18 : (q < 1 ? 0.5 : 0.8);
+    var cw = Math.max(2, Math.round(w * sc)), chh = Math.max(2, Math.round(h * sc));
+    var cv = q < 1 ? scratchCanvas('cloud:' + cw + 'x' + chh, cw, chh) : createCanvas(cw, chh);
+    var g = cv && cv.getContext ? cv.getContext('2d') : null;
+    if (!g) return false;
+    prepareCtx(g);
+    if (q < 1) { try { g.imageSmoothingQuality = 'low'; } catch (e) { /* noop */ } }
+    var simg = img;
+    var s = Math.max(cw / iw, chh / ih) * (L.scale || 1.1);
+    var dw = iw * s, dh = ih * s;
+    /* 구름 판은 스스로 검정 여백을 가진 사진이라 판 밖으로 나가도 빈 틈이 생기지 않는다 */
+    var dx = (cw - dw) / 2 + clamp(L.ox || 0, -0.5, 0.5) * cw;
+    var dy = (chh - dh) / 2 + clamp(L.oy || 0, -0.5, 0.5) * chh;
+    if (L.flip) {
+      g.save();
+      g.translate(cw / 2, 0);
+      g.scale(-1, 1);
+      g.drawImage(simg, cw / 2 - dx - dw, dy, dw, dh);
+      g.restore();
+    } else {
+      g.drawImage(simg, dx, dy, dw, dh);
+    }
+    /* 검정 배경은 검정으로 남기고 구름만 시간대 빛깔로 (multiply) */
+    g.globalCompositeOperation = 'multiply';
+    g.fillStyle = L.light || '#ffffff';
+    g.fillRect(dx, dy, dw, dh);
+    g.globalCompositeOperation = 'source-over';
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = clamp(L.alpha, 0, 1);
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = q < 1 ? 'low' : 'high';
+    ctx.drawImage(cv, x, y, w, h);
+    ctx.restore();
+    return true;
+  }
+
+  /**
+   * 청크 렌더용 — 구름 한 겹을 3단계로 나눈다:
+   *  1) 오프스크린에 텍스처 그리기  2) 시간대 빛깔로 multiply 물들이기  3) main 에 screen 합성
+   * 세 단계가 같은 그림을 만들고, 한 단계가 길어지지 않는다.
+   */
+  function cloudLayerSteps(ctx, x, y, w, h, L, q) {
+    if (!L) return null;
+    var img = CLOUD_IMG[L.id];
+    if (!img || !CLOUD_OK[L.id]) return null;
+    var iw = img.naturalWidth || img.width || 0;
+    var ih = img.naturalHeight || img.height || 0;
+    if (!iw || !ih) return null;
+    var sc = q < 0.6 ? 0.18 : (q < 1 ? 0.5 : 0.8);
+    var cw = Math.max(2, Math.round(w * sc)), chh = Math.max(2, Math.round(h * sc));
+    var cv = null, g = null, dw = 0, dh = 0, dx = 0, dy = 0;
+    return [
+      function () {
+        cv = q < 1 ? scratchCanvas('cloud:' + cw + 'x' + chh, cw, chh) : createCanvas(cw, chh);
+        g = cv && cv.getContext ? cv.getContext('2d') : null;
+        if (!g) return;
+        prepareCtx(g);
+        if (q < 1) { try { g.imageSmoothingQuality = 'low'; } catch (e) { /* noop */ } }
+        var simg = img;
+        var s = Math.max(cw / iw, chh / ih) * (L.scale || 1.1);
+        dw = iw * s; dh = ih * s;
+        dx = (cw - dw) / 2 + clamp(L.ox || 0, -0.5, 0.5) * cw;
+        dy = (chh - dh) / 2 + clamp(L.oy || 0, -0.5, 0.5) * chh;
+        if (L.flip) {
+          g.save();
+          g.translate(cw / 2, 0);
+          g.scale(-1, 1);
+          g.drawImage(simg, cw / 2 - dx - dw, dy, dw, dh);
+          g.restore();
+        } else {
+          g.drawImage(simg, dx, dy, dw, dh);
+        }
+      },
+      function () {
+        if (!g) return;
+        /* 검정 배경은 검정으로 남기고 구름만 시간대 빛깔로 (multiply) */
+        g.globalCompositeOperation = 'multiply';
+        g.fillStyle = L.light || '#ffffff';
+        g.fillRect(dx, dy, dw, dh);
+        g.globalCompositeOperation = 'source-over';
+      },
+      function () {
+        if (!cv || !g) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = clamp(L.alpha, 0, 1);
+        ctx.imageSmoothingEnabled = true;
+        if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = q < 1 ? 'low' : 'high';
+        ctx.drawImage(cv, x, y, w, h);
+        ctx.restore();
+      }
+    ];
+  }
   /** 실사 사진 위에 그날의 기상 팔레트와 계절·기온 색온도를 얇게 입힌다 */
   function tintSky(ctx, x, y, w, h, pal, tone) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.globalCompositeOperation = 'soft-light';
-    var g = ctx.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, rgba(pal[0], 0.42));
-    g.addColorStop(0.34, rgba(pal[1], 0.36));
-    g.addColorStop(0.68, rgba(pal[2], 0.32));
-    g.addColorStop(1, rgba(pal[3], 0.26));
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, w, h);
-    /* 지평선 쪽 색을 한 번 더 — 사진 아래쪽이 팔레트와 따로 놀지 않게 */
-    var g2 = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
-    g2.addColorStop(0, rgba(pal[2], 0));
-    g2.addColorStop(1, rgba(pal[3], 0.34));
-    ctx.fillStyle = g2;
-    ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
+    var steps = [];
+    tintSkySteps(ctx, x, y, w, h, pal, tone, steps);
+    runSteps(steps);
+  }
 
-    /* 계절·기온 색온도 — 사진의 명암은 그대로 두고 색만 옮긴다 (color) */
-    if (tone) {
-      ctx.globalCompositeOperation = 'color';
-      var sg = ctx.createLinearGradient(0, y, 0, y + h);
-      sg.addColorStop(0, rgba(tone.top, clamp(tone.topA, 0, 0.6)));
-      sg.addColorStop(0.55, rgba(tone.mid, clamp(tone.midA, 0, 0.6)));
-      sg.addColorStop(1, rgba(tone.low, clamp(tone.lowA, 0, 0.6)));
-      ctx.fillStyle = sg;
+  /** tintSky 단계 목록 — 합성 한 번이 한 단계 (청크 렌더에서 한 태스크가 길어지지 않게) */
+  function tintSkySteps(ctx, x, y, w, h, pal, tone, steps) {
+    /* 1) 팔레트 소프트라이트 + 지평선 쪽 색 */
+    steps.push(function () {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.globalCompositeOperation = 'soft-light';
+      var g = ctx.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, rgba(pal[0], 0.42));
+      g.addColorStop(0.34, rgba(pal[1], 0.36));
+      g.addColorStop(0.68, rgba(pal[2], 0.32));
+      g.addColorStop(1, rgba(pal[3], 0.26));
+      ctx.fillStyle = g;
       ctx.fillRect(x, y, w, h);
-      /* 하층운 차광 — 반투명 색 합성 한 번으로는 사진 바탕의 푸른 기가 남아,
-         차분한 회보라 색 덮개를 한 번 더 씌워 확실히 뺀다 */
-      if (tone.shadeA > 0.004 && tone.shade) {
+      /* 지평선 쪽 색을 한 번 더 — 사진 아래쪽이 팔레트와 따로 놀지 않게 */
+      var g2 = ctx.createLinearGradient(0, y + h * 0.55, 0, y + h);
+      g2.addColorStop(0, rgba(pal[2], 0));
+      g2.addColorStop(1, rgba(pal[3], 0.34));
+      ctx.fillStyle = g2;
+      ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
+    });
+
+    if (tone) {
+      /* 2) 계절·기온 색온도 — 사진의 명암은 그대로 두고 색만 옮긴다 (color) */
+      steps.push(function () {
         ctx.globalCompositeOperation = 'color';
-        var sc2 = ctx.createLinearGradient(0, y, 0, y + h);
-        var layA = clamp(tone.shadeA * 1.5, 0, 0.86);
-        sc2.addColorStop(0, rgba(tone.shade, layA));
-        sc2.addColorStop(0.55, rgba(tone.shade, layA * 0.92));
-        sc2.addColorStop(1, rgba(tone.shade, layA * 0.78));
-        ctx.fillStyle = sc2;
+        var sg = ctx.createLinearGradient(0, y, 0, y + h);
+        sg.addColorStop(0, rgba(tone.top, clamp(tone.topA, 0, 0.6)));
+        sg.addColorStop(0.55, rgba(tone.mid, clamp(tone.midA, 0, 0.6)));
+        sg.addColorStop(1, rgba(tone.low, clamp(tone.lowA, 0, 0.6)));
+        ctx.fillStyle = sg;
         ctx.fillRect(x, y, w, h);
-      }
-      /* 상단 깊이 — 바탕이 얕게 보이지 않게 위쪽을 가라앉힌다 */
-      if (tone.depthA > 0.004 && tone.depth) {
-        ctx.globalCompositeOperation = 'multiply';
-        var dp = ctx.createLinearGradient(0, y, 0, y + h);
-        dp.addColorStop(0, rgba(tone.depth, clamp(tone.depthA, 0, 0.5)));
-        dp.addColorStop(0.45, rgba(tone.depth, clamp(tone.depthA * 0.3, 0, 0.4)));
-        dp.addColorStop(1, rgba('#ffffff', 0));
-        ctx.fillStyle = dp;
-        ctx.fillRect(x, y, w, h);
-      }
-      /* 하층운 우세 차광 — 사진 바탕의 명도까지 잿빛·회보라 쪽으로 가라앉힌다 */
+      });
+      /* 3) 하층운 차광 — 반투명 색 합성 한 번으로는 사진 바탕의 푸른 기가 남아,
+            차분한 회보라 색 덮개를 한 번 더 씌워 확실히 뺀다 */
       if (tone.shadeA > 0.004 && tone.shade) {
-        ctx.globalCompositeOperation = 'multiply';
-        var lg = ctx.createLinearGradient(0, y, 0, y + h);
-        lg.addColorStop(0, rgba(tone.shade, clamp(tone.shadeA, 0, 0.6)));
-        lg.addColorStop(0.6, rgba(tone.shade, clamp(tone.shadeA * 0.78, 0, 0.6)));
-        lg.addColorStop(1, rgba(tone.shade, clamp(tone.shadeA * 0.50, 0, 0.6)));
-        ctx.fillStyle = lg;
-        ctx.fillRect(x, y, w, h);
+        steps.push(function () {
+          ctx.globalCompositeOperation = 'color';
+          var sc2 = ctx.createLinearGradient(0, y, 0, y + h);
+          var layA = clamp(tone.shadeA * 1.5, 0, 0.86);
+          sc2.addColorStop(0, rgba(tone.shade, layA));
+          sc2.addColorStop(0.55, rgba(tone.shade, layA * 0.92));
+          sc2.addColorStop(1, rgba(tone.shade, layA * 0.78));
+          ctx.fillStyle = sc2;
+          ctx.fillRect(x, y, w, h);
+        });
       }
-      /* 겨울은 뿌옇게, 여름은 짙게 — 밝기 쪽 보정 */
+      /* 4) 상단 깊이 — 바탕이 얕게 보이지 않게 위쪽을 가라앉힌다 */
+      if (tone.depthA > 0.004 && tone.depth) {
+        steps.push(function () {
+          ctx.globalCompositeOperation = 'multiply';
+          var dp = ctx.createLinearGradient(0, y, 0, y + h);
+          dp.addColorStop(0, rgba(tone.depth, clamp(tone.depthA, 0, 0.5)));
+          dp.addColorStop(0.45, rgba(tone.depth, clamp(tone.depthA * 0.3, 0, 0.4)));
+          dp.addColorStop(1, rgba('#ffffff', 0));
+          ctx.fillStyle = dp;
+          ctx.fillRect(x, y, w, h);
+        });
+      }
+      /* 5) 하층운 우세 차광 — 사진 바탕의 명도까지 잿빛·회보라 쪽으로 가라앉힌다 */
+      if (tone.shadeA > 0.004 && tone.shade) {
+        steps.push(function () {
+          ctx.globalCompositeOperation = 'multiply';
+          var lg = ctx.createLinearGradient(0, y, 0, y + h);
+          lg.addColorStop(0, rgba(tone.shade, clamp(tone.shadeA, 0, 0.6)));
+          lg.addColorStop(0.6, rgba(tone.shade, clamp(tone.shadeA * 0.78, 0, 0.6)));
+          lg.addColorStop(1, rgba(tone.shade, clamp(tone.shadeA * 0.50, 0, 0.6)));
+          ctx.fillStyle = lg;
+          ctx.fillRect(x, y, w, h);
+        });
+      }
+      /* 6) 겨울은 뿌옇게, 여름은 짙게 — 밝기 쪽 보정 */
       if (tone.veilA > 0.004) {
-        ctx.globalCompositeOperation = tone.veilMode || 'screen';
-        ctx.fillStyle = rgba(tone.veil, clamp(tone.veilA, 0, 0.5));
-        ctx.fillRect(x, y, w, h);
+        steps.push(function () {
+          ctx.globalCompositeOperation = tone.veilMode || 'screen';
+          ctx.fillStyle = rgba(tone.veil, clamp(tone.veilA, 0, 0.5));
+          ctx.fillRect(x, y, w, h);
+        });
       }
-      /* 새벽·노을의 지평선 빛 띠 */
+      /* 7) 새벽·노을의 지평선 빛 띠 */
       if (tone.bandA > 0.004) {
-        ctx.globalCompositeOperation = 'screen';
-        var bg = ctx.createLinearGradient(0, y + h * 0.52, 0, y + h);
-        bg.addColorStop(0, rgba(tone.band, 0));
-        bg.addColorStop(0.72, rgba(tone.band, clamp(tone.bandA * 0.55, 0, 0.5)));
-        bg.addColorStop(1, rgba(tone.band, clamp(tone.bandA, 0, 0.5)));
-        ctx.fillStyle = bg;
-        ctx.fillRect(x, y + h * 0.52, w, h * 0.48);
+        steps.push(function () {
+          ctx.globalCompositeOperation = 'screen';
+          var bg = ctx.createLinearGradient(0, y + h * 0.52, 0, y + h);
+          bg.addColorStop(0, rgba(tone.band, 0));
+          bg.addColorStop(0.72, rgba(tone.band, clamp(tone.bandA * 0.55, 0, 0.5)));
+          bg.addColorStop(1, rgba(tone.band, clamp(tone.bandA, 0, 0.5)));
+          ctx.fillStyle = bg;
+          ctx.fillRect(x, y + h * 0.52, w, h * 0.48);
+        });
       }
     }
-    ctx.restore();
+    steps.push(function () { ctx.restore(); });
   }
 
   /* ------------------------------------------------------------ 기본 유틸 */
@@ -1235,6 +1360,38 @@
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
   }
+  /* ------------------------------------------------------- 단계 실행(청크) */
+
+  function nowMs() {
+    return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  }
+  /** 단계 목록을 한 번에 실행 (동기 렌더) */
+  function runSteps(steps) {
+    for (var i = 0; i < steps.length; i++) steps[i]();
+  }
+  /**
+   * 단계 목록을 시간 예산(budget ms)마다 끊어 비동기로 실행한다 — 한 태스크가 길어지지 않게.
+   *  · schedule(fn): 다음 조각을 예약하는 함수 (rAF · setTimeout(0) · requestIdleCallback 등)
+   *  · isCancelled(): true 가 되면 다음 조각부터 중단
+   */
+  function runStepsChunked(steps, schedule, onDone, isCancelled, budget) {
+    var i = 0, stopped = false;
+    var maxSlice = budget || 8;
+    function slice() {
+      if (stopped || (isCancelled && isCancelled())) return;
+      var t0 = nowMs();
+      while (i < steps.length) {
+        steps[i++]();
+        if (nowMs() - t0 >= maxSlice) break;
+      }
+      if (stopped || (isCancelled && isCancelled())) return;
+      if (i < steps.length) { schedule(slice); return; }
+      if (onDone) onDone(true);
+    }
+    schedule(slice);
+    return { stop: function () { stopped = true; } };
+  }
+
   /** 캔버스를 화면 크기로 줄여 그릴 때 글자·선이 뭉개지지 않게 — 스무딩을 항상 켠다.
    *  (Windows PC 는 imageSmoothingQuality 기본값이 low 라서 작은 글씨가 더 지저분해진다) */
   function prepareCtx(ctx) {
@@ -1299,6 +1456,24 @@
     }
     if (typeof globalThis !== 'undefined' && typeof globalThis.__createCanvas === 'function') return globalThis.__createCanvas(w, h);
     return null;
+  }
+
+  /* 초안용 오프스크린 스크래치 캔버스 재사용 — 레이어마다 새 캔버스를 만들지 않는다 */
+  var SCRATCH = {};
+  function scratchCanvas(key, w, h) {
+    var c = SCRATCH[key];
+    if (!c) { c = createCanvas(w, h); SCRATCH[key] = c; return c; }
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    else {
+      var g = c.getContext('2d');
+      if (g) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+        g.clearRect(0, 0, w, h);
+      }
+    }
+    return c;
   }
 
   /* --------------------------------------------------------- 필름 그레인 */
@@ -1778,7 +1953,18 @@
    * @param {object} sky  서버 페이로드 (palette, slot, cloud, precip, family, seed …)
    * @param {object} opts { flat:boolean, draft:boolean, tone:string }
    */
+  /** 동기 렌더 — 단계 목록을 한 번에 실행한다 (테스트·Node·내보내기·초안) */
   function paintSky(ctx, x, y, w, h, sky, opts) {
+    var steps = [];
+    paintSkySteps(ctx, x, y, w, h, sky, opts, steps, false);
+    runSteps(steps);
+  }
+
+  /**
+   * paintSky 단계 목록 — 무거운 캔버스 연산을 단계(step)로 나눠
+   * 동기 렌더(paintSky)와 청크 비동기 렌더(runStepsChunked)가 같은 그림을 그린다.
+   */
+  function paintSkySteps(ctx, x, y, w, h, sky, opts, steps, chunked) {
     opts = opts || {};
     var u = w / 1080;
     var pal = (sky.palette && sky.palette.length >= 4) ? sky.palette
@@ -1818,8 +2004,10 @@
       var eased = seg === 0 ? Math.pow(local, 1.1) : ease(local);
       g.addColorStop(t, mix(pal5[seg], pal5[seg + 1], clamp(eased, 0, 1)));
     }
-    ctx.fillStyle = g;
-    ctx.fillRect(x, y, w, h);
+    steps.push(function () {
+        ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+    });
 
     /* ── 1.5 실제 35mm 하늘 사진 바탕 + 물리 대기 그레이딩 (백야일 때는 night-base 대신 박명 톤 반영) */
     var tone = seasonTone(sky, slot);
@@ -1865,21 +2053,43 @@
       if (fbId !== texId && SKY_IMG[fbId] && SKY_OK[fbId]) { texId = fbId; tex = SKY_IMG[fbId]; }
     }
     var hasBase = false;
-    if (tex && SKY_OK[texId] && (tex.width || tex.naturalWidth)) {
-      if (drawCover(ctx, tex, x, y, w, h, skyTextureTransform(seed))) {
-        tintSky(ctx, x, y, w, h, pal, tone);
-        if (atmo.zenithMulA > 0.04) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'multiply';
-          var zm = ctx.createLinearGradient(0, y, 0, y + h * ((night && !atmo.isWhiteNight) ? 0.95 : 0.62));
-          zm.addColorStop(0, rgba(atmo.zenithMulCol, clamp(atmo.zenithMulA, 0, 0.46)));
-          zm.addColorStop(1, rgba('#ffffff', 0));
-          ctx.fillStyle = zm;
-          ctx.fillRect(x, y, w, h * ((night && !atmo.isWhiteNight) ? 0.95 : 0.62));
-          ctx.restore();
-        }
-        hasBase = true;
+    var baseCover = function () {
+      if (tex && SKY_OK[texId] && (tex.width || tex.naturalWidth)) {
+        if (drawCover(ctx, tex, x, y, w, h, skyTextureTransform(seed))) hasBase = true;
       }
+    };
+    var baseTint = function () {
+      if (!hasBase) return;
+      tintSky(ctx, x, y, w, h, pal, tone);
+    };
+    var baseZenith = function () {
+      if (!hasBase || !(atmo.zenithMulA > 0.04)) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      var zm = ctx.createLinearGradient(0, y, 0, y + h * ((night && !atmo.isWhiteNight) ? 0.95 : 0.62));
+      zm.addColorStop(0, rgba(atmo.zenithMulCol, clamp(atmo.zenithMulA, 0, 0.46)));
+      zm.addColorStop(1, rgba('#ffffff', 0));
+      ctx.fillStyle = zm;
+      ctx.fillRect(x, y, w, h * ((night && !atmo.isWhiteNight) ? 0.95 : 0.62));
+      ctx.restore();
+    };
+    if (chunked) {
+      /* 청크 렌더: 바탕 사진 → 틴트 합성(한 번씩) → 천정 다크닝을 각각 단계로 나눈다 */
+      steps.push(baseCover);
+      var tintSteps = [];
+      tintSkySteps(ctx, x, y, w, h, pal, tone, tintSteps);
+      for (var ti = 0; ti < tintSteps.length; ti++) {
+        (function (fn) {
+          steps.push(function () { if (hasBase) fn(); });
+        })(tintSteps[ti]);
+      }
+      steps.push(baseZenith);
+    } else {
+      steps.push(function () {
+        baseCover();
+        baseTint();
+        baseZenith();
+      });
     }
 
     /* ── 2. 태양/달의 자리
@@ -1950,64 +2160,75 @@
       ctx.fillStyle = rgba(mix(pal[1], '#9aa2ac', 0.55), ((cloud - 60) / 40) * 0.24);
       ctx.fillRect(x, y, w, h);
     }
-
-    /* ── 3. 대기 산란: 태양 쪽 하늘이 밝아지는 넓은 빛 번짐 */
     var bloomA = (night ? 0.05 : (cloud > 70 ? 0.055 : 0.1)) * layerDim;
     // 구름이 많을수록 태양 원반은 흐려진다 (하층운 두꺼우면 차광으로 더 눌림, 상층운 권운 노을은 보강)
     var sunVis = clamp(1 - cloud / 118, 0.1, 1) * layerDim * warmLift;
-    flareBand(ctx, sunX, sunY, w * 1.35, h * (warm ? 0.55 : 0.86), glowColor, bloomA);
+    steps.push(function () {
+        if (cloud > 60) {
+          ctx.fillStyle = rgba(mix(pal[1], '#9aa2ac', 0.55), ((cloud - 60) / 40) * 0.24);
+          ctx.fillRect(x, y, w, h);
+        }
+        /* ── 3. 대기 산란: 태양 쪽 하늘이 밝아지는 넓은 빛 번짐 */
+        var bloomA = (night ? 0.05 : (cloud > 70 ? 0.055 : 0.1)) * layerDim;
+        // 구름이 많을수록 태양 원반은 흐려진다 (하층운 두꺼우면 차광으로 더 눌림, 상층운 권운 노을은 보강)
+        var sunVis = clamp(1 - cloud / 118, 0.1, 1) * layerDim * warmLift;
+        flareBand(ctx, sunX, sunY, w * 1.35, h * (warm ? 0.55 : 0.86), glowColor, bloomA);
+    });
 
     /* ── 4. 시간대별 광원 */
-    if (warm) {
-      // 지평선 위로 여러 겹으로 깔리는 난색 글로우
-      flareBand(ctx, sunX, y + h * 0.9, w * 0.92, h * 0.16, mix(pal[3], '#ffd9a0', 0.55), 0.42 * layerDim * warmLift);
-      flareBand(ctx, sunX, sunY + h * 0.06, w * 0.5, h * 0.11, mix(pal[3], '#fff1d2', 0.7), 0.4 * layerDim * warmLift);
-      flareBand(ctx, sunX, y + h * 0.84, w * 1.25, h * 0.045, mix(pal[3], '#fff6e6', 0.8), 0.26 * layerDim * warmLift);
-      // 반대편 하늘의 옅은 분홍 띠 (지구 그림자 경계)
-      var antiX = x + w - (sunX - x);
-      flareBand(ctx, antiX, y + h * 0.62, w * 0.6, h * 0.1, mix(pal[2], '#ff9fbe', 0.42), 0.14 * layerDim * warmLift);
+    steps.push(function () {
+        /* ── 4. 시간대별 광원 */
+        if (warm) {
+          // 지평선 위로 여러 겹으로 깔리는 난색 글로우
+          flareBand(ctx, sunX, y + h * 0.9, w * 0.92, h * 0.16, mix(pal[3], '#ffd9a0', 0.55), 0.42 * layerDim * warmLift);
+          flareBand(ctx, sunX, sunY + h * 0.06, w * 0.5, h * 0.11, mix(pal[3], '#fff1d2', 0.7), 0.4 * layerDim * warmLift);
+          flareBand(ctx, sunX, y + h * 0.84, w * 1.25, h * 0.045, mix(pal[3], '#fff6e6', 0.8), 0.26 * layerDim * warmLift);
+          // 반대편 하늘의 옅은 분홍 띠 (지구 그림자 경계)
+          var antiX = x + w - (sunX - x);
+          flareBand(ctx, antiX, y + h * 0.62, w * 0.6, h * 0.1, mix(pal[2], '#ff9fbe', 0.42), 0.14 * layerDim * warmLift);
 
-      var wMul = slot === 'dawn' ? 0.66 : 1.0;
-      var halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 9.5);
-      halo.addColorStop(0, rgba(mix(pal[3], '#fff9ed', 0.82), clamp(0.42 * sunVis * wMul, 0, 1)));
-      halo.addColorStop(0.18, rgba(mix(pal[3], '#ffe8c2', 0.62), clamp(0.22 * sunVis * wMul, 0, 1)));
-      halo.addColorStop(0.52, rgba(mix(pal[3], '#ffdca8', 0.42), clamp(0.07 * sunVis * wMul, 0, 1)));
-      halo.addColorStop(1, rgba(mix(pal[3], '#ffdca8', 0.2), 0));
-      ctx.save();
-      ctx.translate(sunX, sunY);
-      ctx.scale(1.18, 0.78);
-      ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(0, 0, sunR * 9.5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+          var wMul = slot === 'dawn' ? 0.66 : 1.0;
+          var halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 9.5);
+          halo.addColorStop(0, rgba(mix(pal[3], '#fff9ed', 0.82), clamp(0.42 * sunVis * wMul, 0, 1)));
+          halo.addColorStop(0.18, rgba(mix(pal[3], '#ffe8c2', 0.62), clamp(0.22 * sunVis * wMul, 0, 1)));
+          halo.addColorStop(0.52, rgba(mix(pal[3], '#ffdca8', 0.42), clamp(0.07 * sunVis * wMul, 0, 1)));
+          halo.addColorStop(1, rgba(mix(pal[3], '#ffdca8', 0.2), 0));
+          ctx.save();
+          ctx.translate(sunX, sunY);
+          ctx.scale(1.18, 0.78);
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(0, 0, sunR * 9.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
 
-      /* 해가 진 뒤 지평선 위에 떠 있는 달 (초저녁 초승달·새벽 반달) — 실제 자리·기울기 */
-      if (moonShown) {
-        drawMoon(ctx, moonX, moonY, moonR, mpMoon, {
-          lit: mix('#fff4e0', pal[3], 0.30),
-          shadow: mix(pal[0], '#2a2030', 0.42),
-          maria: mix(pal[2], '#b9a7a0', 0.5)
-        }, seed, { rot: moonRot, veil: moonVeil });
-      }
-    } else if (slot === 'day') {
-      flareBand(ctx, sunX, sunY, w * 0.48 * atmo.sunScale, h * 0.52 * atmo.sunScale, '#fffdf5', atmo.sunGlowA * sunVis);
-      var dh = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 7.5);
-      dh.addColorStop(0, 'rgba(255,255,250,' + clamp(0.34 * sunVis, 0, 1).toFixed(3) + ')');
-      dh.addColorStop(0.22, 'rgba(255,253,242,' + clamp(0.14 * sunVis, 0, 1).toFixed(3) + ')');
-      dh.addColorStop(0.58, 'rgba(255,252,240,' + clamp(0.04 * sunVis, 0, 1).toFixed(3) + ')');
-      dh.addColorStop(1, 'rgba(255,252,240,0)');
-      ctx.fillStyle = dh;
-      ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 7.5, 0, Math.PI * 2); ctx.fill();
-    } else {
-      // 달: 실제 위상·기울기. 지평선 아래(altitude ≤ 0)인 시각에는 그리지 않는다.
-      // 구름이 많으면 원반이 흐려지고 달무리만 남는다.
-      if (isMoon && moonShown && mpMoon) {
-        drawMoon(ctx, moonX, moonY, moonR, mpMoon, {
-          lit: mix(pal[2], '#dfe8ff', 0.62),
-          shadow: mix(pal[0], '#0a0e1a', 0.35),
-          maria: mix(pal[2], '#98a6c4', 0.5)
-        }, seed, { rot: moonRot, veil: moonVeil });
-      }
-    }
+          /* 해가 진 뒤 지평선 위에 떠 있는 달 (초저녁 초승달·새벽 반달) — 실제 자리·기울기 */
+          if (moonShown) {
+            drawMoon(ctx, moonX, moonY, moonR, mpMoon, {
+              lit: mix('#fff4e0', pal[3], 0.30),
+              shadow: mix(pal[0], '#2a2030', 0.42),
+              maria: mix(pal[2], '#b9a7a0', 0.5)
+            }, seed, { rot: moonRot, veil: moonVeil });
+          }
+        } else if (slot === 'day') {
+          flareBand(ctx, sunX, sunY, w * 0.48 * atmo.sunScale, h * 0.52 * atmo.sunScale, '#fffdf5', atmo.sunGlowA * sunVis);
+          var dh = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 7.5);
+          dh.addColorStop(0, 'rgba(255,255,250,' + clamp(0.34 * sunVis, 0, 1).toFixed(3) + ')');
+          dh.addColorStop(0.22, 'rgba(255,253,242,' + clamp(0.14 * sunVis, 0, 1).toFixed(3) + ')');
+          dh.addColorStop(0.58, 'rgba(255,252,240,' + clamp(0.04 * sunVis, 0, 1).toFixed(3) + ')');
+          dh.addColorStop(1, 'rgba(255,252,240,0)');
+          ctx.fillStyle = dh;
+          ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 7.5, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // 달: 실제 위상·기울기. 지평선 아래(altitude ≤ 0)인 시각에는 그리지 않는다.
+          // 구름이 많으면 원반이 흐려지고 달무리만 남는다.
+          if (isMoon && moonShown && mpMoon) {
+            drawMoon(ctx, moonX, moonY, moonR, mpMoon, {
+              lit: mix(pal[2], '#dfe8ff', 0.62),
+              shadow: mix(pal[0], '#0a0e1a', 0.35),
+              maria: mix(pal[2], '#98a6c4', 0.5)
+            }, seed, { rot: moonRot, veil: moonVeil });
+          }
+        }
+    });
 
     /* ── 5. 실제 태양 박명 고도(sunAlt) + 달빛 + 운량 + 광해 기반 천문 성야 */
     var moonIllum = (isMoon && moonUp && mpMoon) ? mpMoon.illum : 0;
@@ -2019,201 +2240,243 @@
     /* ── 5.4 실제 IAU J2000 은하 좌표 투영 은하수 (그 시각 지평선 위에 떠 있는 실제 구간·각도·코어 유무) */
     var gal = night ? galacticScene(sky, sunInfo, cloud, moonIllum, pol) : { visible: false };
     if (gal.visible && !draft) {
-      var mwA = gal.intensity;
-      var mSc = 0.45;
-      var mwCv = createCanvas(Math.max(4, Math.round(w * mSc)), Math.max(4, Math.round(h * mSc)));
-      var mgCtx = mwCv && mwCv.getContext ? mwCv.getContext('2d') : null;
-      var mcx = w * gal.cx, mcy = h * gal.cy;
-      var bandW = w * 1.65, bandH = h * (gal.coreUp ? 0.115 : 0.075);
-      if (mgCtx) {
-        mgCtx.save();
-        mgCtx.scale(mSc, mSc);
-        mgCtx.translate(mcx, mcy);
-        mgCtx.rotate(gal.angle);
-        softEllipse(mgCtx, 0, 0, bandW * 0.48, bandH * 0.92, 0, '#cddaf0', 0.15 * mwA, 0.14);
-        /* 궁수자리 은하 중심(Galactic Core)이 실제로 지평선 위에 떠 있는 계절·위도에서만 코어 발광이 나타난다 */
-        if (gal.coreUp && gal.coreStrength > 0.08) {
-          softEllipse(mgCtx, 0, 0, bandW * 0.23, bandH * 0.72, 0, '#e8dccb', 0.13 * gal.coreStrength, 0.18);
-        }
-        mgCtx.restore();
-        var mTile = noiseTile((seed || 1) ^ 0x3355, 256);
-        if (mTile) {
-          var mPat = mgCtx.createPattern(mTile, 'repeat');
-          if (mPat) {
+      steps.push(function () {
+        if (gal.visible && !draft) {
+          var mwA = gal.intensity;
+          var mSc = 0.45;
+          var mwCv = createCanvas(Math.max(4, Math.round(w * mSc)), Math.max(4, Math.round(h * mSc)));
+          var mgCtx = mwCv && mwCv.getContext ? mwCv.getContext('2d') : null;
+          var mcx = w * gal.cx, mcy = h * gal.cy;
+          var bandW = w * 1.65, bandH = h * (gal.coreUp ? 0.115 : 0.075);
+          if (mgCtx) {
             mgCtx.save();
-            mgCtx.globalCompositeOperation = 'destination-in';
-            mgCtx.scale(1.4, 1.4);
-            mgCtx.fillStyle = mPat;
-            mgCtx.fillRect(0, 0, mwCv.width, mwCv.height);
+            mgCtx.scale(mSc, mSc);
+            mgCtx.translate(mcx, mcy);
+            mgCtx.rotate(gal.angle);
+            softEllipse(mgCtx, 0, 0, bandW * 0.48, bandH * 0.92, 0, '#cddaf0', 0.15 * mwA, 0.14);
+            /* 궁수자리 은하 중심(Galactic Core)이 실제로 지평선 위에 떠 있는 계절·위도에서만 코어 발광이 나타난다 */
+            if (gal.coreUp && gal.coreStrength > 0.08) {
+              softEllipse(mgCtx, 0, 0, bandW * 0.23, bandH * 0.72, 0, '#e8dccb', 0.13 * gal.coreStrength, 0.18);
+            }
             mgCtx.restore();
+            var mTile = noiseTile((seed || 1) ^ 0x3355, 256);
+            if (mTile) {
+              var mPat = mgCtx.createPattern(mTile, 'repeat');
+              if (mPat) {
+                mgCtx.save();
+                mgCtx.globalCompositeOperation = 'destination-in';
+                mgCtx.scale(1.4, 1.4);
+                mgCtx.fillStyle = mPat;
+                mgCtx.fillRect(0, 0, mwCv.width, mwCv.height);
+                mgCtx.restore();
+              }
+            }
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.drawImage(mwCv, x, y, w, h);
+            ctx.restore();
           }
+          ctx.save();
+          ctx.translate(x + mcx, y + mcy);
+          ctx.rotate(gal.angle);
+          var dustCount = Math.round((gal.coreUp ? 820 : 340) * mwA * q);
+          for (var k = 0; k < dustCount; k++) {
+            var mxs = (rnd() - 0.5) * bandW * 0.96;
+            var spread = bandH * Math.sqrt(Math.max(0, 1 - Math.pow(mxs / (bandW * 0.5), 2)));
+            var mys = ((rnd() + rnd() - 1) * 1.15) * spread;
+            var dr = (0.28 + Math.pow(rnd(), 3.0) * 0.82) * u;
+            ctx.beginPath();
+            ctx.arc(mxs, mys, dr, 0, Math.PI * 2);
+            ctx.fillStyle = rgba(rnd() < 0.35 ? '#d6e4fa' : '#f2efe9', (0.08 + Math.pow(rnd(), 1.8) * 0.36) * mwA);
+            ctx.fill();
+          }
+          ctx.restore();
         }
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        ctx.drawImage(mwCv, x, y, w, h);
-        ctx.restore();
-      }
-      ctx.save();
-      ctx.translate(x + mcx, y + mcy);
-      ctx.rotate(gal.angle);
-      var dustCount = Math.round((gal.coreUp ? 820 : 340) * mwA * q);
-      for (var k = 0; k < dustCount; k++) {
-        var mxs = (rnd() - 0.5) * bandW * 0.96;
-        var spread = bandH * Math.sqrt(Math.max(0, 1 - Math.pow(mxs / (bandW * 0.5), 2)));
-        var mys = ((rnd() + rnd() - 1) * 1.15) * spread;
-        var dr = (0.28 + Math.pow(rnd(), 3.0) * 0.82) * u;
-        ctx.beginPath();
-        ctx.arc(mxs, mys, dr, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(rnd() < 0.35 ? '#d6e4fa' : '#f2efe9', (0.08 + Math.pow(rnd(), 1.8) * 0.36) * mwA);
-        ctx.fill();
-      }
-      ctx.restore();
+      });
     }
 
     /* ── 5.7 GFZ Potsdam 실측 Kp 지수 + 지자기 위도 검증 오로라 (실제로 폭풍이 도달한 밤에만 발현) */
     var aur = night ? auroraScene(sky, sunInfo, cloud, moonIllum, pol) : { visible: false };
     if (aur.visible && !draft) {
-      drawVerifiedAurora(ctx, x, y, w, h, aur, seed);
+      steps.push(function () { drawVerifiedAurora(ctx, x, y, w, h, aur, seed); });
     }
 
     /* ── 5.9 35mm 핀포인트 성야 (청정 자연 1,100+ 바늘구멍 별 vs 대도시 14개, 인위적 십자 스파이크 없음) */
     var starBase = pol === 2 ? 14 : (pol === 1 ? 145 : 1120);
     if (starVis > 0.02) {
-      var n = Math.round(starBase * starVis * (w / 1080) * (h / 1386) * q);
-      var skyTop = y + h * 0.015;
-      var skyBottom = y + h * (pol === 2 ? 0.54 : (pol === 1 ? 0.78 : 0.92));
-      for (var i = 0; i < n; i++) {
-        var sx = x + rnd() * w;
-        var sy = skyTop + Math.pow(rnd(), pol === 2 ? 1.4 : 0.96) * (skyBottom - skyTop);
-        var depth = 1 - (sy - skyTop) / Math.max(1, (y + h) - skyTop);
-        var mag = Math.pow(rnd(), 3.6);
-        var rr = (0.32 + mag * (pol === 0 ? 1.25 : 0.92)) * u;
-        var sa = clamp((0.12 + Math.pow(rnd(), 1.7) * 0.76) * (0.36 + depth * 0.68) * (0.45 + starVis * 0.55) * (pol === 2 ? 0.65 : 1.05), 0.04, 0.92);
-        var temp = rnd();
-        var scol = temp < 0.26 ? '#d4e4fc' : (temp < 0.74 ? '#f7f8fa' : '#f5e2cb');
-        ctx.beginPath();
-        ctx.arc(sx, sy, rr, 0, Math.PI * 2);
-        ctx.fillStyle = rgba(scol, sa);
-        ctx.fill();
-        if (mag > 0.74 && pol !== 2) {
-          ctx.beginPath();
-          ctx.arc(sx, sy, rr * 2.2, 0, Math.PI * 2);
-          ctx.fillStyle = rgba(scol, sa * 0.11);
-          ctx.fill();
-        }
-      }
+      steps.push(function () {
+          var n = Math.round(starBase * starVis * (w / 1080) * (h / 1386) * q);
+          var skyTop = y + h * 0.015;
+          var skyBottom = y + h * (pol === 2 ? 0.54 : (pol === 1 ? 0.78 : 0.92));
+          for (var i = 0; i < n; i++) {
+            var sx = x + rnd() * w;
+            var sy = skyTop + Math.pow(rnd(), pol === 2 ? 1.4 : 0.96) * (skyBottom - skyTop);
+            var depth = 1 - (sy - skyTop) / Math.max(1, (y + h) - skyTop);
+            var mag = Math.pow(rnd(), 3.6);
+            var rr = (0.32 + mag * (pol === 0 ? 1.25 : 0.92)) * u;
+            var sa = clamp((0.12 + Math.pow(rnd(), 1.7) * 0.76) * (0.36 + depth * 0.68) * (0.45 + starVis * 0.55) * (pol === 2 ? 0.65 : 1.05), 0.04, 0.92);
+            var temp = rnd();
+            var scol = temp < 0.26 ? '#d4e4fc' : (temp < 0.74 ? '#f7f8fa' : '#f5e2cb');
+            ctx.beginPath();
+            ctx.arc(sx, sy, rr, 0, Math.PI * 2);
+            ctx.fillStyle = rgba(scol, sa);
+            ctx.fill();
+            if (mag > 0.74 && pol !== 2) {
+              ctx.beginPath();
+              ctx.arc(sx, sy, rr * 2.2, 0, Math.PI * 2);
+              ctx.fillStyle = rgba(scol, sa * 0.11);
+              ctx.fill();
+            }
+          }
+      });
     }
 
     /* ── 7. 구름 2층: 검은 배경 실사 구름 텍스처를 시간대 빛깔로 물들여 screen 합성.
        도형 구름은 그리지 않는다 — 텍스처도 바탕도 없을 때만 예전 띠로 대신한다. */
     var plan = opts.photo === false ? [] : cloudPlan(sky, tone, { moonIllum: moonIllum, lowShade: lowShade });
-    var drew = plan.length ? drawCloudLayers(ctx, x, y, w, h, plan, q) : 0;
-    if (!drew && (opts.photo === false || !hasBase)) {
-      drawSoftClouds(ctx, x, y, w, h, {
-        pal: pal, slot: slot, cloud: cloud, family: family, rnd: rnd, seed: seed,
-        sunX: sunX, sunY: sunY, litColor: litColor, shadowColor: shadowColor,
-        warm: warm, night: night, q: q, u: u, draft: draft
-      });
+    var drew = 0;
+    if (plan.length) {
+      if (chunked) {
+        /* 청크 렌더: 구름 한 겹을 텍스처·빛깔·합성 3단계로 나눠 한 단계가 길어지지 않게 */
+        for (var ci = 0; ci < plan.length; ci++) {
+          var csteps = cloudLayerSteps(ctx, x, y, w, h, plan[ci], q);
+          if (!csteps) continue;
+          drew++;
+          for (var cj = 0; cj < csteps.length; cj++) steps.push(csteps[cj]);
+        }
+      } else {
+        steps.push(function () {
+          drew = drawCloudLayers(ctx, x, y, w, h, plan, q);
+        });
+      }
     }
+    steps.push(function () {
+      if (!drew && (opts.photo === false || !hasBase)) {
+        drawSoftClouds(ctx, x, y, w, h, {
+          pal: pal, slot: slot, cloud: cloud, family: family, rnd: rnd, seed: seed,
+          sunX: sunX, sunY: sunY, litColor: litColor, shadowColor: shadowColor,
+          warm: warm, night: night, q: q, u: u, draft: draft
+        });
+      }
+    });
 
     if (family === 'rain' || family === 'storm') {
-      ctx.fillStyle = rgba(mix(pal[0], pal[1], 0.5), family === 'storm' ? 0.14 : 0.08);
-      ctx.fillRect(x, y, w, h);
+      steps.push(function () {
+          ctx.fillStyle = rgba(mix(pal[0], pal[1], 0.5), family === 'storm' ? 0.14 : 0.08);
+          ctx.fillRect(x, y, w, h);
+      });
     }
 
     /* ── 7.5 빛공해 — 대도시는 지평선에 따뜻한 스카이글로우, 시골은 빛번짐 없이 더 깊게 */
     if (night && !atmo.isWhiteNight) {
-      if (pol > 0) {
-        var gA = (pol === 2 ? 0.16 : 0.06) * (0.55 + cov0 * 0.9);
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
-        var gband = ctx.createLinearGradient(0, y + h * 0.42, 0, y + h);
-        gband.addColorStop(0, rgba('#20263f', 0));
-        gband.addColorStop(0.55, rgba(mix('#2c2c48', '#6b5340', 0.45), gA * 0.45));
-        gband.addColorStop(1, rgba(pol === 2 ? '#8a6642' : '#4a4356', gA));
-        ctx.fillStyle = gband;
-        ctx.fillRect(x, y + h * 0.42, w, h * 0.58);
-        /* 지평선 아래 한 점에서 퍼지는 둥근 돔 — 도시 불빛이 하늘로 번지는 모양 */
-        var domeR = w * (pol === 2 ? 0.98 : 0.7);
-        var dg = ctx.createRadialGradient(x + w * 0.5, y + h * 1.02, w * 0.04, x + w * 0.5, y + h * 1.02, domeR);
-        dg.addColorStop(0, rgba(pol === 2 ? '#9c7346' : '#544a60', gA * 0.75));
-        dg.addColorStop(0.55, rgba(pol === 2 ? '#6a5238' : '#3d3850', gA * 0.28));
-        dg.addColorStop(1, rgba('#2a2438', 0));
-        ctx.fillStyle = dg;
-        ctx.fillRect(x, y + h * 0.45, w, h * 0.55);
-        ctx.restore();
-      } else {
-        /* 시골 — 아래로 갈수록 살짝 가라앉혀 칠흑에 가깝게 */
-        ctx.save();
-        ctx.globalCompositeOperation = 'multiply';
-        var dk = ctx.createLinearGradient(0, y + h * 0.35, 0, y + h);
-        dk.addColorStop(0, rgba('#ffffff', 0));
-        dk.addColorStop(1, rgba('#b9c6dd', 0.28));
-        ctx.fillStyle = dk;
-        ctx.fillRect(x, y + h * 0.35, w, h * 0.65);
-        ctx.restore();
-      }
+      steps.push(function () {
+  if (pol > 0) {
+          var gA = (pol === 2 ? 0.16 : 0.06) * (0.55 + cov0 * 0.9);
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          var gband = ctx.createLinearGradient(0, y + h * 0.42, 0, y + h);
+          gband.addColorStop(0, rgba('#20263f', 0));
+          gband.addColorStop(0.55, rgba(mix('#2c2c48', '#6b5340', 0.45), gA * 0.45));
+          gband.addColorStop(1, rgba(pol === 2 ? '#8a6642' : '#4a4356', gA));
+          ctx.fillStyle = gband;
+          ctx.fillRect(x, y + h * 0.42, w, h * 0.58);
+          /* 지평선 아래 한 점에서 퍼지는 둥근 돔 — 도시 불빛이 하늘로 번지는 모양 */
+          var domeR = w * (pol === 2 ? 0.98 : 0.7);
+          var dg = ctx.createRadialGradient(x + w * 0.5, y + h * 1.02, w * 0.04, x + w * 0.5, y + h * 1.02, domeR);
+          dg.addColorStop(0, rgba(pol === 2 ? '#9c7346' : '#544a60', gA * 0.75));
+          dg.addColorStop(0.55, rgba(pol === 2 ? '#6a5238' : '#3d3850', gA * 0.28));
+          dg.addColorStop(1, rgba('#2a2438', 0));
+          ctx.fillStyle = dg;
+          ctx.fillRect(x, y + h * 0.45, w, h * 0.55);
+          ctx.restore();
+        } else {
+          /* 시골 — 아래로 갈수록 살짝 가라앉혀 칠흑에 가깝게 */
+          ctx.save();
+          ctx.globalCompositeOperation = 'multiply';
+          var dk = ctx.createLinearGradient(0, y + h * 0.35, 0, y + h);
+          dk.addColorStop(0, rgba('#ffffff', 0));
+          dk.addColorStop(1, rgba('#b9c6dd', 0.28));
+          ctx.fillStyle = dk;
+          ctx.fillRect(x, y + h * 0.35, w, h * 0.65);
+          ctx.restore();
+        }
+      });
     }
 
     /* ── 8. 강수 질감 */
     if (precip >= 0.2 && (family === 'rain' || family === 'storm')) {
-      drawRain(ctx, x, y, w, h, { rnd: rnd, precip: precip, u: u, q: q, storm: family === 'storm', sunX: sunX, night: night });
+      steps.push(function () {
+          drawRain(ctx, x, y, w, h, { rnd: rnd, precip: precip, u: u, q: q, storm: family === 'storm', sunX: sunX, night: night });
+      });
     }
     if (family === 'snow' && precip > 0.05) {
-      drawSnow(ctx, x, y, w, h, { rnd: rnd, precip: precip, u: u, q: q, night: night });
+      steps.push(function () {
+          drawSnow(ctx, x, y, w, h, { rnd: rnd, precip: precip, u: u, q: q, night: night });
+      });
     }
     if (family === 'fog') {
-      var fg = ctx.createLinearGradient(0, y + h * 0.28, 0, y + h);
-      fg.addColorStop(0, rgba('#ffffff', 0));
-      fg.addColorStop(0.5, rgba(mix(pal[3], '#ffffff', 0.55), 0.18));
-      fg.addColorStop(1, rgba(mix(pal[3], '#ffffff', 0.62), 0.42));
-      ctx.fillStyle = fg;
-      ctx.fillRect(x, y, w, h);
-      for (var f2 = 0; f2 < 5; f2++) {
-        flareBand(ctx, x + w * rnd(), y + h * (0.55 + rnd() * 0.4), w * (0.5 + rnd() * 0.5), h * 0.07,
-          mix(pal[3], '#ffffff', 0.5), 0.1);
-      }
+      steps.push(function () {
+          var fg = ctx.createLinearGradient(0, y + h * 0.28, 0, y + h);
+          fg.addColorStop(0, rgba('#ffffff', 0));
+          fg.addColorStop(0.5, rgba(mix(pal[3], '#ffffff', 0.55), 0.18));
+          fg.addColorStop(1, rgba(mix(pal[3], '#ffffff', 0.62), 0.42));
+          ctx.fillStyle = fg;
+          ctx.fillRect(x, y, w, h);
+          for (var f2 = 0; f2 < 5; f2++) {
+            flareBand(ctx, x + w * rnd(), y + h * (0.55 + rnd() * 0.4), w * (0.5 + rnd() * 0.5), h * 0.07,
+              mix(pal[3], '#ffffff', 0.5), 0.1);
+          }
+      });
     }
 
     /* ── 9. 이슬점·수증기·먼지 기반 물리 수평선 대기 소광 */
     var hzA = clamp(atmo.horA * (1 - cov0 * 0.40), 0, 0.32);
     var hzCol = atmo.horCol;
     var hzTop = clamp(atmo.horStart || 0.75, 0.52, 0.88);
-    if (hzA > 0.004) {
-      var hz = ctx.createLinearGradient(0, y + h * hzTop, 0, y + h);
-      hz.addColorStop(0, rgba(hzCol, 0));
-      hz.addColorStop(0.58, rgba(hzCol, hzA * 0.50));
-      hz.addColorStop(1, rgba(hzCol, hzA));
-      ctx.fillStyle = hz;
-      ctx.fillRect(x, y + h * hzTop, w, h * (1 - hzTop));
-    }
+    steps.push(function () {
+        if (hzA > 0.004) {
+          var hz = ctx.createLinearGradient(0, y + h * hzTop, 0, y + h);
+          hz.addColorStop(0, rgba(hzCol, 0));
+          hz.addColorStop(0.58, rgba(hzCol, hzA * 0.50));
+          hz.addColorStop(1, rgba(hzCol, hzA));
+          ctx.fillStyle = hz;
+          ctx.fillRect(x, y + h * hzTop, w, h * (1 - hzTop));
+        }
+    });
     /* 시골 낮 — 연무 없이 상단부터 깊은 대비 */
     if (!night && pol === 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'multiply';
-      var cl = ctx.createLinearGradient(0, y, 0, y + h * 0.6);
-      cl.addColorStop(0, rgba('#a9c6e8', 0.16 * (1 - 0.7 * lowShade)));
-      cl.addColorStop(1, rgba('#ffffff', 0));
-      ctx.fillStyle = cl;
-      ctx.fillRect(x, y, w, h * 0.6);
-      ctx.restore();
+      steps.push(function () {
+          ctx.save();
+          ctx.globalCompositeOperation = 'multiply';
+          var cl = ctx.createLinearGradient(0, y, 0, y + h * 0.6);
+          cl.addColorStop(0, rgba('#a9c6e8', 0.16 * (1 - 0.7 * lowShade)));
+          cl.addColorStop(1, rgba('#ffffff', 0));
+          ctx.fillStyle = cl;
+          ctx.fillRect(x, y, w, h * 0.6);
+          ctx.restore();
+      });
     }
 
     /* ── 10. 마감: 비네트 + 그레인 */
-    if (!opts.flat) {
-      var vg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.44, Math.min(w, h) * 0.24,
-        x + w * 0.5, y + h * 0.54, Math.max(w, h) * 0.82);
-      vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, night ? 'rgba(0,0,0,0.42)' : 'rgba(0,0,0,0.3)');
-      ctx.fillStyle = vg;
-      ctx.fillRect(x, y, w, h);
-    }
-    addGrain(ctx, x, y, w, h, opts.flat ? 0.028 : 0.04);
+    steps.push(function () {
+        if (!opts.flat) {
+          var vg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.44, Math.min(w, h) * 0.24,
+            x + w * 0.5, y + h * 0.54, Math.max(w, h) * 0.82);
+          vg.addColorStop(0, 'rgba(0,0,0,0)');
+          vg.addColorStop(1, night ? 'rgba(0,0,0,0.42)' : 'rgba(0,0,0,0.3)');
+          ctx.fillStyle = vg;
+          ctx.fillRect(x, y, w, h);
+        }
+        addGrain(ctx, x, y, w, h, opts.flat ? 0.028 : 0.04);
+    });
 
     /* ── 11. 톤(색감) — 화면 미리보기와 저장 PNG 가 같은 자리에서 같은 레이어를 얹는다 */
-    applyTone(ctx, x, y, w, h, opts.tone);
+    steps.push(function () {
+        /* ── 11. 톤(색감) — 화면 미리보기와 저장 PNG 가 같은 자리에서 같은 레이어를 얹는다 */
+        applyTone(ctx, x, y, w, h, opts.tone);
 
-    ctx.restore();
+        ctx.restore();
+    });
   }
 
   /* --------------------------------------------------------------- 구름 */
@@ -2609,8 +2872,19 @@
   /* ------------------------------------------------------- 포스터(9:16) */
 
   function drawStory(ctx, w, h, sky, opts) {
+    var steps = [];
+    drawStorySteps(ctx, w, h, sky, opts, steps, false);
+    runSteps(steps);
+  }
+
+  /**
+   * drawStory 단계 목록 — 하늘(구름 한 겹 단위까지)과 글자/패널 블록을 단계로 나눈다.
+   * 동기(drawStory)와 청크 비동기(runStepsChunked)가 같은 단계 순서를 그대로 실행한다.
+   */
+  function drawStorySteps(ctx, w, h, sky, opts, steps, chunked) {
     opts = opts || {};
     prepareCtx(ctx);
+    if (opts.draft) { try { ctx.imageSmoothingQuality = 'low'; } catch (e) { /* noop */ } }
     var L = opts.L || {};
     var u = w / 1080;
     var feed = opts.layout === 'feed';        // 4:5 인스타 피드 — 정보 박스를 조금 더 쓰고 하늘을 덜 쓴다
@@ -2620,231 +2894,287 @@
     var dim = 'rgba(242,237,226,0.55)';
     var note = String(opts.note || '').trim();
     var pad = 64 * u;
-
-    paintSky(ctx, 0, 0, w, skyH, sky, { tone: opts.tone, draft: opts.draft, photo: opts.photo });
-
-    var isNightStory = (sky && sky.slot) === 'night';
-    var scrimStart = isNightStory ? 0.58 : 0.42;
-    var sg = ctx.createLinearGradient(0, skyH * scrimStart, 0, skyH);
-    sg.addColorStop(0, 'rgba(0,0,0,0)');
-    sg.addColorStop(0.55, isNightStory ? 'rgba(4,7,14,0.10)' : 'rgba(6,10,18,0.18)');
-    sg.addColorStop(1, isNightStory ? 'rgba(3,5,11,0.34)' : 'rgba(4,8,16,0.56)');
-    ctx.fillStyle = sg;
-    ctx.fillRect(0, skyH * scrimStart, w, skyH * (1 - scrimStart));
-
-    ctx.fillStyle = 'rgba(255,255,255,0.97)';
-    setFont(ctx, F.mono, 26 * u, 600);
-    setTextShadow(ctx);
-    fillSpaced(ctx, 'SKYARCHIVE', pad, 92 * u, 6 * u, 'left');
-    clearTextShadow(ctx);
-    ctx.fillStyle = 'rgba(255,255,255,0.42)';
-    ctx.fillRect(pad, 112 * u, 152 * u, 1.2 * u);
-    ctx.fillStyle = 'rgba(255,255,255,0.86)';
-    setFont(ctx, F.mono, 24 * u, 600);
-    setTextShadow(ctx);
-    fillSpaced(ctx, sky.plate_no || '', w - pad, 92 * u, 2.2 * u, 'right');
-    if (opts.tag) {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      setFont(ctx, F.mono, 20 * u, 600);
-      fillSpaced(ctx, opts.tag, pad, 142 * u, 2.6 * u, 'left');
-    }
-    clearTextShadow(ctx);
-
-    /* 영문 가독성 — 굵기 300→500 · 크기 38→42 · 자간을 살짝 넓히고 다크 섀도우 */
-    var quoteSize = 42 * u;
-    setFont(ctx, F.sans, quoteSize, 500);
-    var qLines = wrapLines(ctx, note || sky.quote || '', w * 0.86, 3);
-    var citySize = 104 * u;
     var metaY = skyH - 124 * u;
-    var cityY = metaY - 54 * u;
-    var qBottom = cityY - citySize * 1.26;
 
-    ctx.fillStyle = 'rgba(255,255,255,0.98)';
-    ctx.textAlign = 'center';
-    setTextShadow(ctx);
-    for (var li = 0; li < qLines.length; li++) {
-      ctx.fillText(qLines[li], w / 2, qBottom - (qLines.length - 1 - li) * (quoteSize * 1.48));
+    if (chunked) {
+      paintSkySteps(ctx, 0, 0, w, skyH, sky, { tone: opts.tone, draft: opts.draft, photo: opts.photo }, steps, true);
+    } else {
+      steps.push(function () {
+        paintSky(ctx, 0, 0, w, skyH, sky, { tone: opts.tone, draft: opts.draft, photo: opts.photo });
+      });
     }
 
-    ctx.fillStyle = '#FFFFFF';
-    setFont(ctx, F.serif, citySize, 600);
-    setTracking(ctx, 1.6 * u);
-    var cityName = String(sky.city || '').trim() || '—';
-    var cw = ctx.measureText(cityName).width;
-    if (cw > w * 0.86) {
-      citySize = citySize * (w * 0.86) / cw;
-      setFont(ctx, F.serif, citySize, 600);
-    }
-    setTextShadow(ctx);
-    ctx.fillText(cityName, w / 2, cityY);
-    setTracking(ctx, 0);
+    /* 1) 하늘 위 스크림 + 상단 워드마크/판번호 */
+    steps.push(function () {
+        var isNightStory = (sky && sky.slot) === 'night';
+        var scrimStart = isNightStory ? 0.58 : 0.42;
+        var sg = ctx.createLinearGradient(0, skyH * scrimStart, 0, skyH);
+        sg.addColorStop(0, 'rgba(0,0,0,0)');
+        sg.addColorStop(0.55, isNightStory ? 'rgba(4,7,14,0.10)' : 'rgba(6,10,18,0.18)');
+        sg.addColorStop(1, isNightStory ? 'rgba(3,5,11,0.34)' : 'rgba(4,8,16,0.56)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, skyH * scrimStart, w, skyH * (1 - scrimStart));
 
-    ctx.fillStyle = 'rgba(255,255,255,0.96)';
-    setFont(ctx, F.mono, 28 * u, 500);
-    var partsMet = [sky.slot_label, sky.weather, sky.country, sky.hour_label].filter(function (x) { return !!x; });
-    var metLine = partsMet.join(' · ');
-    if (measureSpaced(ctx, metLine, 2.4 * u) > w * 0.88) setFont(ctx, F.mono, 24 * u, 500);
-    setTextShadow(ctx);
-    fillSpaced(ctx, metLine, w / 2, metaY, 2.4 * u, 'center');
-    clearTextShadow(ctx);
-    ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(255,255,255,0.97)';
+        setFont(ctx, F.mono, 26 * u, 600);
+        if (!opts.draft) setTextShadow(ctx);
+        fillSpaced(ctx, 'SKYARCHIVE', pad, 92 * u, 6 * u, 'left');
+        clearTextShadow(ctx);
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
+        ctx.fillRect(pad, 112 * u, 152 * u, 1.2 * u);
+        ctx.fillStyle = 'rgba(255,255,255,0.86)';
+        setFont(ctx, F.mono, 24 * u, 600);
+        if (!opts.draft) setTextShadow(ctx);
+        fillSpaced(ctx, sky.plate_no || '', w - pad, 92 * u, 2.2 * u, 'right');
+        if (opts.tag) {
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
+          setFont(ctx, F.mono, 20 * u, 600);
+          fillSpaced(ctx, opts.tag, pad, 142 * u, 2.6 * u, 'left');
+        }
+        clearTextShadow(ctx);
+    });
 
-    var panelBase = mix(sky.palette[0], '#07080A', 0.87);
-    ctx.fillStyle = panelBase;
-    ctx.fillRect(0, skyH, w, panelH);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(pad, skyH, w - pad * 2, 1 * u);
+    /* 2) 감성 한 줄 + 도시명 */
+    steps.push(function () {
+        /* 영문 가독성 — 굵기 300→500 · 크기 38→42 · 자간을 살짝 넓히고 다크 섀도우 */
+        var quoteSize = 42 * u;
+        setFont(ctx, F.sans, quoteSize, 500);
+        var qLines = wrapLines(ctx, note || sky.quote || '', w * 0.86, 3);
+        var citySize = 104 * u;
+        var cityY = metaY - 54 * u;
+        var qBottom = cityY - citySize * 1.26;
 
-    var dateY = skyH + Math.round(panelH * (feed ? 0.16 : 0.17));
-    ctx.fillStyle = ink;
-    setFont(ctx, F.mono, 42 * u, 600);
-    fillSpaced(ctx, sky.date_label || '', pad, dateY, 2.4 * u, 'left');
-    ctx.fillStyle = 'rgba(242,237,226,0.66)';
-    setFont(ctx, F.mono, 26 * u, 500);
-    fillSpaced(ctx, sky.date_full || '', w - pad, dateY, 1.1 * u, 'right');
+        ctx.fillStyle = 'rgba(255,255,255,0.98)';
+        ctx.textAlign = 'center';
+        if (!opts.draft) setTextShadow(ctx);
+        for (var li = 0; li < qLines.length; li++) {
+          ctx.fillText(qLines[li], w / 2, qBottom - (qLines.length - 1 - li) * (quoteSize * 1.48));
+        }
 
-    var ruleY = dateY + 32 * u;
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(pad, ruleY, w - pad * 2, 1 * u);
+        ctx.fillStyle = '#FFFFFF';
+        setFont(ctx, F.serif, citySize, 600);
+        setTracking(ctx, 1.6 * u);
+        var cityName = String(sky.city || '').trim() || '—';
+        var cw = ctx.measureText(cityName).width;
+        if (cw > w * 0.86) {
+          citySize = citySize * (w * 0.86) / cw;
+          setFont(ctx, F.serif, citySize, 600);
+        }
+        if (!opts.draft) setTextShadow(ctx);
+        ctx.fillText(cityName, w / 2, cityY);
+        setTracking(ctx, 0);
+    });
 
-    /* 핵심 세 항목 — 기온 · 운량/강수 · 일출/일몰. 라벨·수치를 크게(23u→29u · 35u→44u)
-       키워 모바일 미리보기와 저장 이미지 모두에서 또렷하게 읽히게 한다. */
-    var spec = [
-      [L.temp || 'THIS HOUR',
-        fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max),
-        (L.highlow || 'HIGH / LOW') + ' ' + fmtTemp(sky.temp_max) + ' / ' + fmtTemp(sky.temp_min)],
-      [L.cloudprecip || 'CLOUD / RAIN',
-        (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%') + ' · ' + fmtNum(sky.precip, 1) + 'mm'],
-      [L.sun || 'SUNRISE / SUNSET',
-        (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')]
-    ];
-    var colW = (w - pad * 2) / 3;
-    var gridY = skyH + Math.round(panelH * 0.40);
-    var labSize = 29 * u;
-    var valSize = 44 * u;
-    for (var k = 0; k < spec.length; k++) {
-      var gx = pad + colW * k;
-      ctx.fillStyle = 'rgba(242,237,226,0.66)';
-      setFont(ctx, F.mono, labSize, 600);
-      var labW = measureSpaced(ctx, spec[k][0], 1.4 * u);
-      if (labW > colW * 0.96) labSize = Math.min(labSize, labSize * (colW * 0.96) / labW);
-      setFont(ctx, F.mono, labSize, 600);
-      fillSpaced(ctx, spec[k][0], gx, gridY, 1.4 * u, 'left');
-      ctx.fillStyle = ink;
-      setFont(ctx, F.mono, valSize, 600);
-      var valW = ctx.measureText(spec[k][1]).width;
-      var valSpan = measureSpaced(ctx, spec[k][1], 0.6 * u); if (valSpan > colW * 0.86) setFont(ctx, F.mono, valSize * (colW * 0.86) / valSpan, 600);
-      fillSpaced(ctx, spec[k][1], gx, gridY + 56 * u, 0.6 * u, 'left');
-      if (spec[k][2]) {
-        ctx.fillStyle = 'rgba(242,237,226,0.56)';
-        setFont(ctx, F.mono, 22 * u, 500);
-        var subW = measureSpaced(ctx, spec[k][2], 0.8 * u);
-        if (subW > colW * 0.98) setFont(ctx, F.mono, 22 * u * (colW * 0.98) / subW, 500);
-        fillSpaced(ctx, spec[k][2], gx, gridY + 96 * u, 0.8 * u, 'left');
-      }
-    }
+    /* 3) 시간대·날씨·국가·시각 한 줄 */
+    steps.push(function () {
+        ctx.fillStyle = 'rgba(255,255,255,0.96)';
+        setFont(ctx, F.mono, 28 * u, 500);
+        var partsMet = [sky.slot_label, sky.weather, sky.country, sky.hour_label].filter(function (x) { return !!x; });
+        var metLine = partsMet.join(' · ');
+        if (measureSpaced(ctx, metLine, 2.4 * u) > w * 0.88) setFont(ctx, F.mono, 24 * u, 500);
+        if (!opts.draft) setTextShadow(ctx);
+        fillSpaced(ctx, metLine, w / 2, metaY, 2.4 * u, 'center');
+        clearTextShadow(ctx);
+        ctx.textAlign = 'left';
+    });
 
-    /* 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
-    var prov = String(sky.provenance || '').trim();
-    if (prov) {
-      var provY = h - 92 * u;   // 출처는 아래 끝에 붙인다
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      ctx.fillRect(pad, provY - 18 * u, w - pad * 2, 1 * u);
-      var provSize = 20 * u;
-      setFont(ctx, F.mono, provSize, 600);
-      var provW = measureSpaced(ctx, prov, 1.1 * u);
-      if (provW > w - pad * 2) {
-        provSize = provSize * (w - pad * 2) / provW;
-        setFont(ctx, F.mono, provSize, 600);
-      }
-      ctx.fillStyle = 'rgba(242,237,226,0.68)';
-      fillSpaced(ctx, prov, pad, provY + 28 * u, 1.1 * u, 'left');
-    }
+    /* 4) 하단 정보 패널 바탕 + 날짜 */
+    steps.push(function () {
+        var panelBase = mix(sky.palette[0], '#07080A', 0.87);
+        ctx.fillStyle = panelBase;
+        ctx.fillRect(0, skyH, w, panelH);
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(pad, skyH, w - pad * 2, 1 * u);
 
-    if (opts.watermark !== false) {
-      // 바이럴 워터마크 — 저장한 이미지에 사이트 주소가 함께 찍힌다
-      var wm = String(sky.watermark || opts.watermarkText || 'SkyArchive').trim();
-      var wmSize = 19 * u;
-      setFont(ctx, F.mono, wmSize, 600);
-      var wmW = measureSpaced(ctx, wm, 0.7 * u);
-      var wmMax = (w - pad * 2) * 0.44;
-      if (wmW > wmMax) {
-        wmSize = wmSize * wmMax / wmW;
-        setFont(ctx, F.mono, wmSize, 600);
-      }
-      ctx.fillStyle = 'rgba(242,237,226,0.62)';
-      fillSpaced(ctx, wm, pad, h - 26 * u, 0.7 * u, 'left');
-      // 출처 — 기상 관측 기록 기반 재구성 (Open-Meteo · CC BY 4.0)
-      var credit = String(sky.credit || 'DATA · OPEN-METEO').trim();
-      var crSize = 18 * u;
-      setFont(ctx, F.mono, crSize, 600);
-      var crW = measureSpaced(ctx, credit, 1.1 * u);
-      var crMax = (w - pad * 2) * 0.52;
-      if (crW > crMax) {
-        crSize = crSize * crMax / crW;
-        setFont(ctx, F.mono, crSize, 600);
-      }
-      ctx.fillStyle = 'rgba(242,237,226,0.52)';
-      fillSpaced(ctx, credit, w - pad, h - 26 * u, 1.1 * u, 'right');
-    }
+        var dateY = skyH + Math.round(panelH * (feed ? 0.16 : 0.17));
+        ctx.fillStyle = ink;
+        setFont(ctx, F.mono, 42 * u, 600);
+        fillSpaced(ctx, sky.date_label || '', pad, dateY, 2.4 * u, 'left');
+        ctx.fillStyle = 'rgba(242,237,226,0.66)';
+        setFont(ctx, F.mono, 26 * u, 500);
+        fillSpaced(ctx, sky.date_full || '', w - pad, dateY, 1.1 * u, 'right');
+
+        var ruleY = dateY + 32 * u;
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(pad, ruleY, w - pad * 2, 1 * u);
+    });
+
+    /* 5) 핵심 세 항목 — 기온 · 운량/강수 · 일출/일몰 */
+    steps.push(function () {
+        /* 핵심 세 항목 — 기온 · 운량/강수 · 일출/일몰. 라벨·수치를 크게(23u→29u · 35u→44u)
+           키워 모바일 미리보기와 저장 이미지 모두에서 또렷하게 읽히게 한다. */
+        var spec = [
+          [L.temp || 'THIS HOUR',
+            fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max),
+            (L.highlow || 'HIGH / LOW') + ' ' + fmtTemp(sky.temp_max) + ' / ' + fmtTemp(sky.temp_min)],
+          [L.cloudprecip || 'CLOUD / RAIN',
+            (sky.cloud == null ? '—' : Math.round(sky.cloud) + '%') + ' · ' + fmtNum(sky.precip, 1) + 'mm'],
+          [L.sun || 'SUNRISE / SUNSET',
+            (sky.sunrise || '--:--') + ' / ' + (sky.sunset || '--:--')]
+        ];
+        var colW = (w - pad * 2) / 3;
+        var gridY = skyH + Math.round(panelH * 0.40);
+        var labSize = 29 * u;
+        var valSize = 44 * u;
+        for (var k = 0; k < spec.length; k++) {
+          var gx = pad + colW * k;
+          ctx.fillStyle = 'rgba(242,237,226,0.66)';
+          setFont(ctx, F.mono, labSize, 600);
+          var labW = measureSpaced(ctx, spec[k][0], 1.4 * u);
+          if (labW > colW * 0.96) labSize = Math.min(labSize, labSize * (colW * 0.96) / labW);
+          setFont(ctx, F.mono, labSize, 600);
+          fillSpaced(ctx, spec[k][0], gx, gridY, 1.4 * u, 'left');
+          ctx.fillStyle = ink;
+          setFont(ctx, F.mono, valSize, 600);
+          var valW = ctx.measureText(spec[k][1]).width;
+          var valSpan = measureSpaced(ctx, spec[k][1], 0.6 * u); if (valSpan > colW * 0.86) setFont(ctx, F.mono, valSize * (colW * 0.86) / valSpan, 600);
+          fillSpaced(ctx, spec[k][1], gx, gridY + 56 * u, 0.6 * u, 'left');
+          if (spec[k][2]) {
+            ctx.fillStyle = 'rgba(242,237,226,0.56)';
+            setFont(ctx, F.mono, 22 * u, 500);
+            var subW = measureSpaced(ctx, spec[k][2], 0.8 * u);
+            if (subW > colW * 0.98) setFont(ctx, F.mono, 22 * u * (colW * 0.98) / subW, 500);
+            fillSpaced(ctx, spec[k][2], gx, gridY + 96 * u, 0.8 * u, 'left');
+          }
+        }
+    });
+
+    /* 6) 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
+    steps.push(function () {
+        /* 관측 근거 — 어느 시각의 어떤 기록으로 그렸는지 */
+        var prov = String(sky.provenance || '').trim();
+        if (prov) {
+          var provY = h - 92 * u;   // 출처는 아래 끝에 붙인다
+          ctx.fillStyle = 'rgba(255,255,255,0.10)';
+          ctx.fillRect(pad, provY - 18 * u, w - pad * 2, 1 * u);
+          var provSize = 20 * u;
+          setFont(ctx, F.mono, provSize, 600);
+          var provW = measureSpaced(ctx, prov, 1.1 * u);
+          if (provW > w - pad * 2) {
+            provSize = provSize * (w - pad * 2) / provW;
+            setFont(ctx, F.mono, provSize, 600);
+          }
+          ctx.fillStyle = 'rgba(242,237,226,0.68)';
+          fillSpaced(ctx, prov, pad, provY + 28 * u, 1.1 * u, 'left');
+        }
+    });
+
+    /* 7) 바이럴 워터마크·출처 */
+    steps.push(function () {
+        if (opts.watermark !== false) {
+          // 바이럴 워터마크 — 저장한 이미지에 사이트 주소가 함께 찍힌다
+          var wm = String(sky.watermark || opts.watermarkText || 'SkyArchive').trim();
+          var wmSize = 19 * u;
+          setFont(ctx, F.mono, wmSize, 600);
+          var wmW = measureSpaced(ctx, wm, 0.7 * u);
+          var wmMax = (w - pad * 2) * 0.44;
+          if (wmW > wmMax) {
+            wmSize = wmSize * wmMax / wmW;
+            setFont(ctx, F.mono, wmSize, 600);
+          }
+          ctx.fillStyle = 'rgba(242,237,226,0.62)';
+          fillSpaced(ctx, wm, pad, h - 26 * u, 0.7 * u, 'left');
+          // 출처 — 기상 관측 기록 기반 재구성 (Open-Meteo · CC BY 4.0)
+          var credit = String(sky.credit || 'DATA · OPEN-METEO').trim();
+          var crSize = 18 * u;
+          setFont(ctx, F.mono, crSize, 600);
+          var crW = measureSpaced(ctx, credit, 1.1 * u);
+          var crMax = (w - pad * 2) * 0.52;
+          if (crW > crMax) {
+            crSize = crSize * crMax / crW;
+            setFont(ctx, F.mono, crSize, 600);
+          }
+          ctx.fillStyle = 'rgba(242,237,226,0.52)';
+          fillSpaced(ctx, credit, w - pad, h - 26 * u, 1.1 * u, 'right');
+        }
+    });
   }
+
+  function buildStorySteps(ctx, w, h, sky, opts) {
+    var steps = [];
+    drawStorySteps(ctx, w, h, sky, opts, steps, true);
+    return steps;
+  }
+
 
   /* ------------------------------------------------------------ 두 하늘 */
 
   function drawDuo(ctx, w, h, a, b, optsA, optsB, L) {
+    var steps = [];
+    drawDuoSteps(ctx, w, h, a, b, optsA, optsB, L, steps, false);
+    runSteps(steps);
+  }
+
+  function drawDuoSteps(ctx, w, h, a, b, optsA, optsB, L, steps, chunked) {
     L = L || {};
     prepareCtx(ctx);
     var half = Math.round(w / 2);
-    paintSky(ctx, 0, 0, half, h, a, { tone: (optsA || {}).tone });
-    paintSky(ctx, half, 0, w - half, h, b, { tone: (optsB || {}).tone });
-    var items = [[a, optsA || {}, 0, half], [b, optsB || {}, half, w - half]];
-    for (var i = 0; i < items.length; i++) {
-      var sky = items[i][0], ox = items[i][2], iw = items[i][3], o = items[i][1];
-      var sgm = ctx.createLinearGradient(0, h * 0.5, 0, h);
-      sgm.addColorStop(0, 'rgba(0,0,0,0)');
-      sgm.addColorStop(0.55, 'rgba(6,10,18,0.22)');
-      sgm.addColorStop(1, 'rgba(4,8,16,0.66)');
-      ctx.fillStyle = sgm;
-      ctx.fillRect(ox, h * 0.5, iw, h * 0.5);
-
-      ctx.fillStyle = '#FFFFFF';
-      setFont(ctx, F.serif, 44, 600);
-      setTracking(ctx, 1.2);
-      ctx.textAlign = 'center';
-      var nm = String(sky.city || '').trim() || '—';
-      var nmW = ctx.measureText(nm).width;
-      if (nmW > iw * 0.82) setFont(ctx, F.serif, 44 * (iw * 0.82) / nmW, 600);
-      setTextShadow(ctx);
-      ctx.fillText(nm, ox + iw / 2, h - 250);
-      setTracking(ctx, 0);
-
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      setFont(ctx, F.mono, 18, 500);
-      setTextShadow(ctx);
-      fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 210, 1.8, 'center');
-      fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 180, 1.4, 'center');
-      ctx.fillStyle = 'rgba(255,255,255,0.72)';
-      setFont(ctx, F.mono, 17, 500);
-      fillSpaced(ctx, (sky.date_label || '') + (sky.hour_label ? ' · ' + sky.hour_label : ''), ox + iw / 2, h - 138, 2.2, 'center');
-      var nt = String(o.note || '').trim();
-      if (nt) {
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
-        setFont(ctx, F.sans, 20, 500);
-        ctx.fillText(nt, ox + iw / 2, h - 102);
-      }
-      clearTextShadow(ctx);
-      ctx.textAlign = 'left';
+    if (chunked) {
+      paintSkySteps(ctx, 0, 0, half, h, a, { tone: (optsA || {}).tone }, steps, true);
+      paintSkySteps(ctx, half, 0, w - half, h, b, { tone: (optsB || {}).tone }, steps, true);
+    } else {
+      steps.push(function () {
+        paintSky(ctx, 0, 0, half, h, a, { tone: (optsA || {}).tone });
+        paintSky(ctx, half, 0, w - half, h, b, { tone: (optsB || {}).tone });
+      });
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(half - 0.5, 0, 1, h);
-    var wm = String((a && a.watermark) || 'SkyArchive');
-    ctx.fillStyle = 'rgba(255,255,255,0.72)';
-    setFont(ctx, F.mono, 16, 600);
-    fillSpaced(ctx, wm, w / 2, h - 40, 0.8, 'center');
-    ctx.fillStyle = 'rgba(255,255,255,0.46)';
-    setFont(ctx, F.mono, 12.5, 600);
-    fillSpaced(ctx, 'DATA · OPEN-METEO', w - 20, h - 40, 1.2, 'right');
+    steps.push(function () {
+        var items = [[a, optsA || {}, 0, half], [b, optsB || {}, half, w - half]];
+        for (var i = 0; i < items.length; i++) {
+          var sky = items[i][0], ox = items[i][2], iw = items[i][3], o = items[i][1];
+          var sgm = ctx.createLinearGradient(0, h * 0.5, 0, h);
+          sgm.addColorStop(0, 'rgba(0,0,0,0)');
+          sgm.addColorStop(0.55, 'rgba(6,10,18,0.22)');
+          sgm.addColorStop(1, 'rgba(4,8,16,0.66)');
+          ctx.fillStyle = sgm;
+          ctx.fillRect(ox, h * 0.5, iw, h * 0.5);
+
+          ctx.fillStyle = '#FFFFFF';
+          setFont(ctx, F.serif, 44, 600);
+          setTracking(ctx, 1.2);
+          ctx.textAlign = 'center';
+          var nm = String(sky.city || '').trim() || '—';
+          var nmW = ctx.measureText(nm).width;
+          if (nmW > iw * 0.82) setFont(ctx, F.serif, 44 * (iw * 0.82) / nmW, 600);
+          setTextShadow(ctx);
+          ctx.fillText(nm, ox + iw / 2, h - 250);
+          setTracking(ctx, 0);
+
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          setFont(ctx, F.mono, 18, 500);
+          setTextShadow(ctx);
+          fillSpaced(ctx, (sky.slot_label || '') + ' · ' + (sky.weather || ''), ox + iw / 2, h - 210, 1.8, 'center');
+          fillSpaced(ctx, fmtTemp(sky.hour_temp != null ? sky.hour_temp : sky.temp_max) + ' / ' + fmtTemp(sky.temp_min), ox + iw / 2, h - 180, 1.4, 'center');
+          ctx.fillStyle = 'rgba(255,255,255,0.72)';
+          setFont(ctx, F.mono, 17, 500);
+          fillSpaced(ctx, (sky.date_label || '') + (sky.hour_label ? ' · ' + sky.hour_label : ''), ox + iw / 2, h - 138, 2.2, 'center');
+          var nt = String(o.note || '').trim();
+          if (nt) {
+            ctx.fillStyle = 'rgba(255,255,255,0.88)';
+            setFont(ctx, F.sans, 20, 500);
+            ctx.fillText(nt, ox + iw / 2, h - 102);
+          }
+          clearTextShadow(ctx);
+          ctx.textAlign = 'left';
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(half - 0.5, 0, 1, h);
+        var wm = String((a && a.watermark) || 'SkyArchive');
+        ctx.fillStyle = 'rgba(255,255,255,0.72)';
+        setFont(ctx, F.mono, 16, 600);
+        fillSpaced(ctx, wm, w / 2, h - 40, 0.8, 'center');
+        ctx.fillStyle = 'rgba(255,255,255,0.46)';
+        setFont(ctx, F.mono, 12.5, 600);
+        fillSpaced(ctx, 'DATA · OPEN-METEO', w - 20, h - 40, 1.2, 'right');
+    });
   }
+
+  function buildDuoSteps(ctx, w, h, a, b, optsA, optsB, L) {
+    var steps = [];
+    drawDuoSteps(ctx, w, h, a, b, optsA, optsB, L, steps, true);
+    return steps;
+  }
+
 
   /* --------------------------------------------------------- 인쇄용 A4 */
 
@@ -2974,6 +3304,9 @@
     drawMoon: drawMoon,
     drawStory: drawStory,
     drawDuo: drawDuo,
+    buildStorySteps: buildStorySteps,
+    buildDuoSteps: buildDuoSteps,
+    runStepsChunked: runStepsChunked,
     drawA4: drawA4,
     drawLock: drawLock,
     applyTone: applyTone,
