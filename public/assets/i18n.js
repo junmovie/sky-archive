@@ -468,24 +468,6 @@
     return v;
   }
 
-  /** 브라우저 언어 → ko / ja / en. 지역·표기 변형(ko-KR · ko_KR · ja-JP)을 모두 받는다 */
-  function detect() {
-    var cands = [];
-    try {
-      if (navigator.languages && navigator.languages.length) cands = cands.concat(navigator.languages);
-      if (navigator.language) cands.push(navigator.language);
-      if (navigator.userLanguage) cands.push(navigator.userLanguage);
-    } catch (e) { /* noop */ }
-    for (var i = 0; i < cands.length; i++) {
-      var tag = String(cands[i] || '').toLowerCase().replace(/_/g, '-');
-      var primary = tag.split('-')[0];
-      if (primary === 'ko') return 'ko';
-      if (primary === 'ja') return 'ja';
-      if (primary === 'en') return 'en';
-    }
-    return 'en';
-  }
-
   /** data-i18n / data-i18n-ph / data-i18n-aria / data-i18n-title 를 화면에 채운다 */
   function apply(root, lang) {
     var scope = root || document;
@@ -516,7 +498,6 @@
     DICT: DICT,
     t: t,
     get: get,
-    detect: detect,
     apply: apply,
     quote: function (lang, family, index) {
       var arr = get(lang, 'quotes.' + family) || get(lang, 'quotes.clear');

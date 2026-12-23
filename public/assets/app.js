@@ -2090,7 +2090,7 @@
   }
 
   function boot() {
-    // 언어 — 주소(l=) > 저장값 > 브라우저 언어
+    // 언어 — 주소(l=) > 저장값 > 영어(en) 기본 (브라우저 언어 자동 감지 없음 — 2026-12-23)
     var saved = null;
     try { saved = localStorage.getItem(LANG_KEY); } catch (e) { /* noop */ }
     var urlLang = null;
@@ -2099,7 +2099,7 @@
       ql = ql ? String(ql).toLowerCase().slice(0, 2) : null;
       if (ql && I18.LANGS.indexOf(ql) >= 0) urlLang = ql;
     } catch (e) { /* noop */ }
-    var lang = urlLang || saved || I18.detect();
+    var lang = urlLang || saved || 'en';
     if (I18.LANGS.indexOf(lang) < 0) lang = 'en';
     state.lang = lang;
     document.documentElement.lang = lang;

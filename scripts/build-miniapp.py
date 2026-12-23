@@ -8,7 +8,7 @@ render.js · app.js 를 그대로 인라인하고, 미니앱 환경에서만 다
     폰트는 미니앱 내장 이름(Bodoni Moda · Pretendard · JetBrains Mono)만 쓴다.
   · fetch 는 상대 경로(api/...)만 — hero 도 /assets/hero.json 대신 백엔드 api/load 에서 받는다.
   · 상단 좌측 앱 닫기(X) 버튼 여백: --chrome-left 60px (오른쪽 여백은 그대로 둔다).
-  · 기본 언어는 한국어(저장값이 있으면 그 값).
+  · 기본 언어는 영어(en)(저장값이 있으면 그 값).
 
 사용:  python3 scripts/build-miniapp.py
 결과:  ../../mini-apps/sky-archive/index.html
@@ -192,8 +192,8 @@ js = must(
     "shareCopy handler",
 )
 
-# 기본 언어 — 미니앱은 한국어로 열린다 (저장값이 있으면 그 값, 상단에서 전환 가능)
-js = must(js, "var lang = urlLang || saved || I18.detect();", "var lang = 'ko';", "default lang")
+# 기본 언어 — 웹·미니앱 모두 영어(en) 기본 (저장값이 있으면 그 값, 상단에서 전환 가능)
+js = must(js, "var lang = urlLang || saved || 'en';", "var lang = urlLang || saved || 'en';", "default lang")
 # 워터마크에 내부 주소(localhost·IP·점 없는 호스트)를 찍지 않는다
 js = must(
     js,
@@ -247,7 +247,7 @@ clarity = re.search(r"[ \t]*<!--\s*clarity:start.*?<!--\s*clarity:end\s*-->\n?",
 if not clarity:
     sys.exit("빌드 실패: clarity 블록을 찾지 못했습니다")
 html = html[:clarity.start()] + html[clarity.end():]
-html = must(html, '<html lang="en">', '<html lang="ko" data-wide>', "html tag")
+html = must(html, '<html lang="en">', '<html lang="en" data-wide>', "html tag")
 
 # 스타일·스크립트를 인라인으로
 html = must(
@@ -278,11 +278,14 @@ html = inline_scripts(
     ],
 )
 
-# 언어를 화면 그리기 전에 정하는 헤드 스크립트 — 미니앱 기본값은 한국어
-html = html.replace("var l=s||navigator.language||'en';", "var l=s||'ko';")
+# 언어를 화면 그리기 전에 정하는 헤드 스크립트 — 주소(?l=) > 저장값 > 영어(en) 기본 (웹과 같다)
+if "var l=(q==='ko'||q==='ja'||q==='en')" not in html:
+    sys.exit("빌드 실패: 헤드 언어 스크립트를 찾지 못했습니다")
 
 # 점검: 남아 있으면 안 되는 것들
 bad = []
+if "navigator.language" in html:
+    bad.append("브라우저 언어 자동 감지가 남아 있음")
 if re.search(r"<script[^>]*\ssrc=", html):
     bad.append("외부 스크립트(src=)가 남아 있음")
 if re.search(r'<link rel="stylesheet"', html):

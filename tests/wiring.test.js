@@ -669,14 +669,15 @@ test('첫 진입은 오늘 날짜로 시작하고, 빠른 날짜 칩에는 오�
   });
 });
 
-test('언어 감지·기억: 저장값 → 브라우저 언어, 기본 도시는 언어를 따른다', () => {
+test('언어 기본값·기억: 주소 → 저장값 → 영어(en) 기본, 기본 도시는 언어를 따른다', () => {
   assert.ok(app.indexOf("localStorage.getItem(LANG_KEY)") > 0, '저장된 언어를 읽지 않는다');
-  const detect = app.indexOf('urlLang || saved || I18.detect()');
-  assert.ok(detect > 0, '언어 우선순위(주소 → 저장값 → 브라우저)가 없다');
+  const detect = app.indexOf("urlLang || saved || 'en'");
+  assert.ok(detect > 0, '언어 우선순위(주소 → 저장값 → 영어 기본)가 없다');
   assert.match(app, /lang === 'ko' \? 'seoul' : lang === 'ja' \? 'tokyo' : 'newyork'/, '기본 도시가 언어를 따르지 않는다');
   assert.ok(app.indexOf("if (!restored) dflt = 'seoul'") < 0, '영어 사용자도 서울로 시작한다');
-  // 브라우저 언어는 지역 변형을 모두 받는다
-  assert.ok(I18.detect().length === 2);
+  // 브라우저 언어로 기본값을 바꾸지 않는다 — 헤드 스크립트도 주소 → 저장값 → en
+  assert.ok(app.indexOf('navigator.language') < 0, 'app.js 가 브라우저 언어를 본다');
+  assert.ok(html.indexOf('navigator.language') < 0, '헤드 스크립트가 브라우저 언어를 본다');
   assert.ok(html.indexOf("localStorage.getItem('sa.lang2')") > 0, '헤드 스크립트가 저장된 언어 키를 안 본다');
 });
 

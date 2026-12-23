@@ -62,9 +62,10 @@ test('i18n: WMO 코드 27개가 세 언어 모두 있다', () => {
   });
 });
 
-test('i18n: 언어 자동 감지는 ko/ja/en', () => {
-  assert.strictEqual(typeof I18.detect(), 'string');
-  assert.ok(I18.LANGS.includes(I18.detect()));
+test('i18n: 기본 언어는 영어(en) 하나 — 브라우저 언어 자동 감지를 하지 않는다', () => {
+  // 2026-12-23: 기본 언어 영어 통일 — 감지 함수 자체를 걷어냈다
+  assert.strictEqual(I18.detect, undefined);
+  assert.deepStrictEqual(I18.LANGS, ['en', 'ko', 'ja']);
 });
 
 test('i18n: {t} 치환과 인용구 선택', () => {
