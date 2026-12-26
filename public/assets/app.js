@@ -822,8 +822,7 @@
         b.type = 'button';
         var n = document.createElement('span');
         n.className = 'c-name';
-        n.textContent = c.name;
-        var m = document.createElement('span');
+n.textContent = String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');        var m = document.createElement('span');
         m.className = 'c-meta';
         m.textContent = [c.admin1 && c.admin1 !== c.name ? c.admin1 : '', c.country || ''].filter(Boolean).join(' · ');
         b.appendChild(n);
