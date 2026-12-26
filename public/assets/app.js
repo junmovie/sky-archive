@@ -153,7 +153,7 @@
   function cityLabel(c) {
     if (!c) return '';
     if (c.chip) return c.chip.names[state.lang] || c.chip.names.en;
-    return c.name || '';
+    return String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');
   }
   function countryLabel(c) {
     if (!c) return '';
