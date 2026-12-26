@@ -827,16 +827,8 @@
         b.type = 'button';
         var n = document.createElement('span');
         n.className = 'c-name';
-  function cityLabel(c) {
-    if (!c) return '';
-    if (c.chip) return c.chip.names[state.lang] || c.chip.names.en;
-    return tidyName(c);
-  }
-  function tidyName(c) {
-    var v = String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');
-    if (!/^(south korea|korea|대한민국|한국)$/i.test(String(c.country || '').trim())) return v;
-    return v.replace(/^([가-힣]{2,}?)(특별자치시|특별시|광역시|시)$/, '$1');
-  }
+          n.textContent = tidyName(c);
+        var m = document.createElement('span');
         m.className = 'c-meta';
         m.textContent = [c.admin1 && c.admin1 !== c.name ? c.admin1 : '', c.country || ''].filter(Boolean).join(' · ');
         b.appendChild(n);
