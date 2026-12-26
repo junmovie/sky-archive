@@ -2092,6 +2092,28 @@
       });
     }
 
+    if (slot === 'day' && !isWet(family, precip)) {
+      steps.push(function () {
+        var m = atmo.moisture, clear = 1 - clamp(cloud / 90, 0, 1);
+        var top = h * (0.80 - m * 0.55);
+        var hz = ctx.createLinearGradient(0, y + top, 0, y + h);
+        var col = m > 0.6 ? '#e9e6dc' : (m > 0.3 ? '#d5ecf7' : '#cfe4ff');
+        var a = (0.12 + m * 0.90) * (0.35 + clear * 0.65);
+        hz.addColorStop(0, rgba(col, 0));
+        hz.addColorStop(0.55, rgba(col, a * 0.55));
+        hz.addColorStop(1, rgba(col, a));
+        ctx.fillStyle = hz;
+        ctx.fillRect(x, y + top, w, h - top);
+        var dry = clamp(0.55 - m, 0, 0.55) * clear;
+        var zg = ctx.createLinearGradient(0, y, 0, y + h * 0.7);
+        zg.addColorStop(0, rgba('#03144a', dry * 1.15));
+        zg.addColorStop(1, rgba('#03144a', 0));
+        ctx.fillStyle = zg;
+        ctx.fillRect(x, y, w, h * 0.7);
+        if (m > 0.6) { ctx.fillStyle = rgba('#dfe6e8', (m - 0.6) * 0.75 * clear); ctx.fillRect(x, y, w, h); }
+      });
+    }
+
     /* ── 2. 태양/달의 자리
        달은 그 시각 그 장소에서 실제로 하늘 어디에 떠 있는지로 자리를 잡는다:
        고도(지평선~천정) → 세로, 동→서 진행(시간각) → 가로, 태양 방향 → 기울기. */
@@ -2109,8 +2131,8 @@
     else if (slot === 'dawn') { sunY = y + h * 0.84; sunR = w * 0.020 * atmo.sunScale; }
     else if (slot === 'day') {
       var sAlt = sunInfo ? clamp(sunInfo.alt, 5, 88) : 55;
-      var altNorm = Math.pow(sAlt / 88, 0.82);
-      sunY = y + h * clamp(0.62 - altNorm * 0.50, 0.11, 0.58);
+      var altNorm = clamp((sAlt - 25) / 52, 0, 1);
+      sunY = y + h * (0.55 - altNorm * 0.46);
       sunR = w * 0.021 * atmo.sunScale;
     }
     else {
@@ -2217,6 +2239,27 @@
           dh.addColorStop(1, 'rgba(255,252,240,0)');
           ctx.fillStyle = dh;
           ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 7.5, 0, Math.PI * 2); ctx.fill();
+          /* dazzling noon sun: small white heart, no hard rim, wide warm bloom (not on wet days) */
+          if (!isWet(family, precip)) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          var bloom = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 13);
+          bloom.addColorStop(0, rgba('#fffdf4', 0.95 * sunVis));
+          bloom.addColorStop(0.09, rgba('#fff8e4', 0.70 * sunVis));
+          bloom.addColorStop(0.20, rgba('#fff0d2', 0.32 * sunVis));
+          bloom.addColorStop(0.45, rgba('#ffeac6', 0.11 * sunVis));
+          bloom.addColorStop(1, rgba('#ffeac6', 0));
+          ctx.fillStyle = bloom;
+          ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 13, 0, Math.PI * 2); ctx.fill();
+          var core = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 2.2);
+          core.addColorStop(0, rgba('#ffffff', sunVis));
+          core.addColorStop(0.35, rgba('#ffffff', 0.92 * sunVis));
+          core.addColorStop(0.65, rgba('#fffaec', 0.40 * sunVis));
+          core.addColorStop(1, rgba('#fff6e4', 0));
+          ctx.fillStyle = core;
+          ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          }
         } else {
           // 달: 실제 위상·기울기. 지평선 아래(altitude ≤ 0)인 시각에는 그리지 않는다.
           // 구름이 많으면 원반이 흐려지고 달무리만 남는다.

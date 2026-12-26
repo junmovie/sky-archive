@@ -109,7 +109,12 @@
           'Blue enough to forget the hour.',
           'Some skies are remembered for no reason at all.',
           'Under a sky like this, small things get smaller.',
-          'The light arrives slowly here, and then all at once.'
+          'The light arrives slowly here, and then all at once.',
+          'Nothing up there to hide behind.',
+          'The whole day had room to breathe.',
+          'A plain blue page, waiting for your day.',
+          'No shadows on the sky, only on the ground.',
+          'The kind of blue you only notice later.'
         ],
         partly: [
           'Light stayed where the clouds had passed.',
@@ -250,7 +255,12 @@
           '구름 한 점 없는 {t}, 마음까지 환해진다.',
           '이런 날의 하늘은 오래 기억된다. 이유는 없어도.',
           '파란 하늘 아래 서면 작은 일들이 작아진다.',
-          '{t}의 빛은 천천히, 그러나 확실하게 온다.'
+          '{t}의 빛은 천천히, 그러나 확실하게 온다.',
+          '숨을 곳 하나 없이 환한 하늘.',
+          '하루가 크게 숨 쉴 수 있던 날.',
+          '당신의 하루를 기다리던 파란 여백.',
+          '그림자는 땅에만 있고, 하늘에는 없었다.',
+          '지나고 나서야 알아보는 파랑.'
         ],
         partly: [
           '구름이 지나간 자리에 빛이 남았다.',
@@ -389,7 +399,12 @@
           '青すぎて、時間を忘れる。',
           '理由もなく、ずっと覚えている空がある。',
           'こんな空の下では、小さなことがもっと小さくなる。',
-          '光はゆっくり来て、それから一気に満ちる。'
+          '光はゆっくり来て、それから一気に満ちる。',
+          '隠れる場所もないほど、明るい空。',
+          '一日が深く息をできた日。',
+          'あなたの一日を待つ、青い余白。',
+          '影は地上だけ。空にはひとつもない。',
+          'あとになって気づく青。'
         ],
         partly: [
           '雲が通り過ぎたあとに、光が残った。',

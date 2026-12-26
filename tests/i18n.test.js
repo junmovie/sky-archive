@@ -47,7 +47,7 @@ test('i18n: 문구는 가족별 5개씩 (인용구 인덱스가 안전하다)', 
   I18.LANGS.forEach((lang) => {
     fams.forEach((f) => {
       const arr = I18.get(lang, 'quotes.' + f);
-      assert.strictEqual(arr.length, 5, lang + ' quotes.' + f);
+      assert.strictEqual(arr.length, f === 'clear' ? 10 : 5, lang + ' quotes.' + f);
     });
   });
 });
