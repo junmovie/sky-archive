@@ -150,10 +150,15 @@
   function fmtTemp(v) { return SR.fmtTemp(v); }
   function fmtNum(v, d) { return SR.fmtNum(v, d); }
 
-  function cityLabel(c) {
+    function cityLabel(c) {
     if (!c) return '';
     if (c.chip) return c.chip.names[state.lang] || c.chip.names.en;
-    return String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');
+    return tidyName(c);
+  }
+  function tidyName(c) {
+    var v = String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');
+    if (!/^(south korea|korea|대한민국|한국)$/i.test(String(c.country || '').trim())) return v;
+    return v.replace(/^([가-힣]{2,}?)(특별자치시|특별시|광역시|시)$/, '$1');
   }
   function countryLabel(c) {
     if (!c) return '';
@@ -822,7 +827,16 @@
         b.type = 'button';
         var n = document.createElement('span');
         n.className = 'c-name';
-n.textContent = String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');        var m = document.createElement('span');
+  function cityLabel(c) {
+    if (!c) return '';
+    if (c.chip) return c.chip.names[state.lang] || c.chip.names.en;
+    return tidyName(c);
+  }
+  function tidyName(c) {
+    var v = String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1');
+    if (!/^(south korea|korea|대한민국|한국)$/i.test(String(c.country || '').trim())) return v;
+    return v.replace(/^([가-힣]{2,}?)(특별자치시|특별시|광역시|시)$/, '$1');
+  }
         m.className = 'c-meta';
         m.textContent = [c.admin1 && c.admin1 !== c.name ? c.admin1 : '', c.country || ''].filter(Boolean).join(' · ');
         b.appendChild(n);
@@ -948,7 +962,7 @@ n.textContent = String(c.name || '').replace(/([A-Za-z])-si(?![A-Za-z])/g, '$1')
       '&tz=' + encodeURIComponent(st.city.tz || 'auto') +
       '&time_slot=' + encodeURIComponent(st.slot || 'day') +
       (hour == null ? '' : '&hour=' + hour.toFixed(2)) +
-      '&name=' + encodeURIComponent(cityLabel(st.city)) +
+            '&name=' + encodeURIComponent(st.city.chip ? cityLabel(st.city) : st.city.name || '') +
       '&country=' + encodeURIComponent(countryLabel(st.city)) +
       /* 빛공해 등급 — 공유 링크로 받은 값(au/bu)이 있으면 그대로, 없으면 서버가 좌표·인구로 정한다 */
       (st.level == null ? '' : '&level=' + st.level) +
