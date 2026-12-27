@@ -315,7 +315,7 @@ test('포스터 아래 액션 줄은 저장·공유·하늘 소리 3개이고, �
 });
 
 test('상단 부제는 감성 한 줄이고, 꾸미기 서랍 문구가 세 언어에 있다', () => {
-  assert.strictEqual(I18.get('ko', 'brand.tagline'), '그날, 그곳의 하늘을 기상 기록으로 다시 그려드려요');
+  assert.strictEqual(I18.get('ko', 'brand.tagline'), '그날의 기상 기록에 맞는 하늘을 찾아드려요');
   assert.ok(I18.get('en', 'brand.tagline').indexOf('weather records') > 0);
   assert.ok(I18.get('ja', 'brand.tagline').indexOf('気象記録') > 0);
   assert.strictEqual(I18.get('ko', 'meta.desc'), I18.get('ko', 'brand.tagline'), 'meta.desc 와 부제가 어긋난다');

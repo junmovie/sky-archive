@@ -10,10 +10,10 @@
     en: {
       meta: {
         title: 'SkyArchive — Atmospheric Sky Reconstruction',
-        desc: 'Pick a date and place — we redraw that sky from weather records.',
+        desc: 'Pick a date and place — a sky matched to that day’s weather records.',
         lang: 'English'
       },
-      brand: { tagline: 'Pick a date and place — we redraw that sky from weather records.' },
+      brand: { tagline: 'Pick a date and place — a sky matched to that day’s weather records.' },
       mode: { one: 'My sky', two: 'Two skies', label: 'View mode' },
       tool: {
         sound: 'Sky sound', soundOff: 'Off', save: 'Save image', share: 'Share'
@@ -49,7 +49,8 @@
         archive: 'Archive plate · 21 Mar 1974, Seoul',
         two: 'One day, two skies',
         fromPhoto: 'FROM PHOTO · pulled from your image',
-        dataNote: 'A sky reconstructed from weather records (ERA5 · Open-Meteo)'
+        dataNote: 'Sky photo matched to historical weather records (ERA5 · Open-Meteo)',
+        dataNoteDrawn: 'A sky reconstructed from weather records (ERA5 · Open-Meteo)'
       },
       sound: {
         on: 'On', unsupported: 'No sound here', sea: 'Sea', rain: 'Rain', wind: 'Wind', night: 'Night',
@@ -165,10 +166,10 @@
     ko: {
       meta: {
         title: 'SkyArchive — 그날 그곳의 하늘을 다시 꺼내다',
-        desc: '그날, 그곳의 하늘을 기상 기록으로 다시 그려드려요',
+        desc: '그날의 기상 기록에 맞는 하늘을 찾아드려요',
         lang: '한국어'
       },
-      brand: { tagline: '그날, 그곳의 하늘을 기상 기록으로 다시 그려드려요' },
+      brand: { tagline: '그날의 기상 기록에 맞는 하늘을 찾아드려요' },
       mode: { one: '내 하늘', two: '우리의 하늘', label: '보기 방식' },
       tool: {
         sound: '하늘 소리', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
@@ -197,7 +198,8 @@
         archive: '아카이브 플레이트 · 1974. 03. 21 서울',
         two: '같은 날, 두 곳의 하늘',
         fromPhoto: 'FROM PHOTO · 사진에서 추출',
-        dataNote: '기상 기록(ERA5 · Open-Meteo)으로 재구성한 하늘 이미지'
+        dataNote: '그날의 기상 기록(ERA5 · Open-Meteo)에 맞춰 고른 하늘 사진',
+        dataNoteDrawn: '기상 기록(ERA5 · Open-Meteo)으로 재구성한 하늘 이미지'
       },
       sound: {
         on: '켜짐', unsupported: '소리 없음', sea: '파도', rain: '빗소리', wind: '바람', night: '밤',
@@ -312,10 +314,10 @@
     ja: {
       meta: {
         title: 'SkyArchive — あの日の空を、もう一度。',
-        desc: 'その日、その場所の空を気象記録から描き直します',
+        desc: 'その日の気象記録に合う空をお届けします',
         lang: '日本語'
       },
-      brand: { tagline: 'その日、その場所の空を気象記録から描き直します' },
+      brand: { tagline: 'その日の気象記録に合う空をお届けします' },
       mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
       tool: { sound: '空の音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
       ratio: { label: '保存比率', story: '9:16 ストーリー', feed: '4:5 フィード' },
@@ -342,7 +344,8 @@
         archive: 'アーカイブプレート · 1974. 03. 21 ソウル',
         two: '同じ日、二つの空',
         fromPhoto: 'FROM PHOTO · 写真から抽出',
-        dataNote: '気象記録（ERA5・Open-Meteo）から再構成した空のイメージ'
+        dataNote: '気象記録（ERA5・Open-Meteo）に合わせて選んだ空の写真',
+        dataNoteDrawn: '気象記録（ERA5・Open-Meteo）から再構成した空のイメージ'
       },
       sound: {
         on: 'オン', unsupported: '音が出ません', sea: '波', rain: '雨音', wind: '風', night: '夜',

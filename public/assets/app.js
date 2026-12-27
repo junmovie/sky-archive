@@ -434,7 +434,17 @@
     };
     if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
     SR.drawStory(ctx, 1080, spec.h, sky, opts);
+    if (which === 'A') paintDataNote(sky);
     preloadSkyImage(which);
+  }
+
+  /** 포스터 아래 한 줄 — 사진을 쓴 하늘과 그려 낸 하늘(맑은 밤 등)을 다르게 알린다 */
+  function paintDataNote(sky) {
+    var el = document.querySelector('.data-note');
+    if (!el) return;
+    var key = SR.usesPhoto(sky) ? 'stage.dataNote' : 'stage.dataNoteDrawn';
+    el.setAttribute('data-i18n', key);
+    el.textContent = t(key);
   }
 
   /** 화면 미리보기 캔버스를 재사용할 스테이징 캔버스 — 청크 풀렌더가 완성되면 한 번에 복사한다 */
@@ -511,6 +521,7 @@
       L: specLabels()
     };
     if (which === 'A' && state.photo) opts.tag = t('stage.fromPhoto');
+    if (which === 'A') paintDataNote(sky);
     preloadSkyImage(which);
     var steps = SR.buildStorySteps(sctx, 1080, spec.h, sky, opts);
     fullRun[which] = SR.runStepsChunked(steps, nextSlice, function () {
