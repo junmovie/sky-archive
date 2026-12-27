@@ -77,7 +77,8 @@
         tpl: '{src} · {hour} observed · cloud {cloud}% · rain {precip}mm',
         fcst: '{src} · {hour} forecast · cloud {cloud}% · rain {precip}mm',
         daily: '{src} · {hour} · daily record · cloud {cloud}% · rain {precip}mm',
-        credit: 'Reconstructed from ERA5 Weather Archive · OPEN-METEO'
+        credit: 'Reconstructed from ERA5 Weather Archive · OPEN-METEO',
+        photo: 'A sky photo matched to the weather, not taken there'
       },
       sun: { rise: 'Sunrise', set: 'Sunset', day: 'Daylight', h: 'h', m: 'm' },
       err: {
@@ -224,7 +225,8 @@
         tpl: '{src} · {hour} 관측 · 운량 {cloud}% · 강수 {precip}mm',
         fcst: '{src} · {hour} 예보 · 운량 {cloud}% · 강수 {precip}mm',
         daily: '{src} · {hour} · 하루 기록 · 운량 {cloud}% · 강수 {precip}mm',
-        credit: '기상 관측 기록 기반 재구성 · ERA5 · OPEN-METEO'
+        credit: '기상 관측 기록 기반 재구성 · ERA5 · OPEN-METEO',
+        photo: '날씨에 맞춰 고른 하늘 사진 · 그곳에서 찍은 것은 아니에요'
       },
       sun: { rise: '일출', set: '일몰', day: '낮 길이', h: '시간', m: '분' },
       err: {
@@ -368,7 +370,8 @@
         tpl: '{src} · {hour} 観測 · 雲量 {cloud}% · 降水 {precip}mm',
         fcst: '{src} · {hour} 予報 · 雲量 {cloud}% · 降水 {precip}mm',
         daily: '{src} · {hour} · 1日の記録 · 雲量 {cloud}% · 降水 {precip}mm',
-        credit: '気象観測記録に基づく再構成 · ERA5 · OPEN-METEO'
+        credit: '気象観測記録に基づく再構成 · ERA5 · OPEN-METEO',
+        photo: '天気に合わせて選んだ空の写真 · 現地撮影ではありません'
       },
       sun: { rise: '日の出', set: '日の入', day: '昼の長さ', h: '時間', m: '分' },
       err: {

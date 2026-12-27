@@ -377,6 +377,8 @@
     // 문구도 그 시각의 날씨를 따라간다 (맑은 시각에 비 문구가 나오지 않도록)
     var q = I18.quote(state.lang, out.family, sky.quote_index == null ? 0 : sky.quote_index);
     out.quote = String(q || '').replace(/\{t\}/g, out.slot_label.toLowerCase());
+    /* 사진을 쓰는 하늘이면, 그곳에서 찍은 게 아니라고 카드에 적는다 */
+    out.photo_note = window.SkyRender.usesPhoto(out) ? t('prov.photo') : '';
     return out;
   }
 
