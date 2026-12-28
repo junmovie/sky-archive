@@ -2020,6 +2020,43 @@
       var t = skyTextureTransform(o.seed);
       drawCover(ctx, tex, x, y, w, h, { flip: t.flip, zoom: 1 + (t.zoom - 1.16) * 1.5, ox: t.ox * (t.zoom - 1.16) * 6, oy: t.oy * (t.zoom - 1.16) * 4 });
     });
+    /* 해 높이에 맞춰 낮·아침·노을 사진의 빛을 이어 준다 — 해 질 녘엔 따뜻하게, 진 뒤엔 점점 어둡게 */
+    var alt = typeof o.sunAlt === 'number' ? o.sunAlt : null;
+    if (alt !== null && !o.night) {
+      var warm = clamp(1 - Math.abs(alt - 1) / 11, 0, 1) * (1 - 0.6 * clamp(o.cloud / 100, 0, 1));
+      var dusk = clamp((3 - alt) / 13, 0, 1) * (o.dawn ? 0.6 : 1);
+      if (warm > 0.01 || dusk > 0.01) {
+        steps.push(function () {
+          ctx.save();
+          if (warm > 0.01) {
+            var gw = ctx.createLinearGradient(0, y, 0, y + h);
+            gw.addColorStop(0, rgba('#5a3d7a', 0.30 * warm));
+            gw.addColorStop(0.45, rgba('#d96a4a', 0.42 * warm));
+            gw.addColorStop(0.72, rgba('#ff9a3c', 0.70 * warm));
+            gw.addColorStop(1, rgba('#c95a2e', 0.50 * warm));
+            ctx.globalCompositeOperation = 'soft-light';
+            ctx.fillStyle = gw;
+            ctx.fillRect(x, y, w, h);
+            ctx.globalCompositeOperation = 'source-over';
+            var gg = ctx.createLinearGradient(0, y, 0, y + h);
+            gg.addColorStop(0.35, rgba('#ff8a45', 0));
+            gg.addColorStop(0.75, rgba('#ff8a45', 0.30 * warm));
+            gg.addColorStop(1, rgba('#b4553a', 0.20 * warm));
+            ctx.fillStyle = gg;
+            ctx.fillRect(x, y, w, h);
+          }
+          if (dusk > 0.01) {
+            var gd = ctx.createLinearGradient(0, y, 0, y + h);
+            gd.addColorStop(0, rgba('#03060f', 0.96 * dusk));
+            gd.addColorStop(1, rgba('#111a33', 0.86 * dusk));
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = gd;
+            ctx.fillRect(x, y, w, h);
+          }
+          ctx.restore();
+        });
+      }
+    }
     /* 그날 그 시각의 습도로 색을 가른다 — 건조하면 진하고 맑게, 습하면 뿌옇고 연하게 */
     var rh = o.sky && typeof o.sky.rh === 'number' ? o.sky.rh : null;
     var air = (rh === null || o.night) ? 0 : clamp((60 - rh) / 30, -1, 1) * (1 - 0.6 * clamp(o.cloud / 100, 0, 1));
@@ -2179,7 +2216,7 @@
     if (photoReady) {
       LAST_RISEN = 0;
       LAST_OWN_PHOTO = true;
-      ownPhotoSteps(steps, ctx, x, y, w, h, tex, { night: night, pal: pal, cloud: cloud, sky: sky, tone: opts.tone, seed: seed, rnd: rnd, precip: precip, family: family, u: u, q: q });
+      ownPhotoSteps(steps, ctx, x, y, w, h, tex, { sunAlt: atmo.sunAlt, dawn: slot === 'dawn', night: night, pal: pal, cloud: cloud, sky: sky, tone: opts.tone, seed: seed, rnd: rnd, precip: precip, family: family, u: u, q: q });
       return;
     }
     LAST_OWN_PHOTO = false;
