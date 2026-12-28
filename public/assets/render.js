@@ -2167,10 +2167,13 @@
     var q = draft ? 0.45 : 1;
     var cov0 = cloud / 100;
 
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
+    /* 자르기 영역도 단계 안에서 건다 — 두 하늘 저장 때 양쪽 영역이 겹쳐 까맣게 되지 않게 */
+    steps.push(function () {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+    });
 
     /* ── 1. 실측 기상·천문 물리 광학 베이스 */
     var pol = pollutionLevel(sky);
