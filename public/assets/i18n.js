@@ -14,7 +14,7 @@
         lang: 'English'
       },
       brand: { tagline: 'Pick a date and place — a sky matched to that day’s weather records.' },
-      mode: { one: 'My sky', two: 'Two skies', label: 'View mode' },
+      mode: { one: 'My sky', two: 'Compare cities', label: 'View mode' },
       tool: {
         sound: 'Sky sound', soundOff: 'Off', save: 'Save image', share: 'Share'
       },
@@ -177,7 +177,7 @@
         lang: '한국어'
       },
       brand: { tagline: '그날의 기상 기록에 맞는 하늘을 찾아드려요' },
-      mode: { one: '내 하늘', two: '우리의 하늘', label: '보기 방식' },
+      mode: { one: '내 하늘', two: '두 도시 비교', label: '보기 방식' },
       tool: {
         sound: '하늘 소리', soundOff: '꺼짐', save: '이미지 저장', share: '공유'
       },
@@ -332,7 +332,7 @@
         lang: '日本語'
       },
       brand: { tagline: 'その日の気象記録に合う空をお届けします' },
-      mode: { one: 'わたしの空', two: 'ふたりの空', label: '表示モード' },
+      mode: { one: 'わたしの空', two: '2都市を比べる', label: '表示モード' },
       tool: { sound: '空の音', soundOff: 'オフ', save: '画像を保存', share: '共有' },
       ratio: { label: '保存比率', story: '9:16 ストーリー', feed: '4:5 フィード' },
       panel: { head: '空を引き出す', range: '1940 — 今日' },
