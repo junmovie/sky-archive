@@ -2015,11 +2015,38 @@
 
   /** 직접 찍은 사진은 그 자체가 완성된 하늘 — 해·구름·틴트를 덧그리지 않는다.
       비·눈 입자, 선택한 톤, 필름 그레인만 얹는다. 호출 전에 ctx.save()·clip 이 되어 있어야 한다. */
+  /** 사진의 평균 밝기(0~255) — 한 번 재고 사진에 적어 둔다 (못 재면 0) */
+  function photoLum(img) {
+    if (!img) return 0;
+    if (typeof img._lum === 'number') return img._lum;
+    var lum = 0;
+    try {
+      var c = createCanvas(16, 16), g = c.getContext('2d');
+      g.drawImage(img, 0, 0, 16, 16);
+      var d = g.getImageData(0, 0, 16, 16).data, sum = 0;
+      for (var i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      lum = sum / (d.length / 4) || 0;
+      img._lum = lum;
+    } catch (e) { /* noop */ }
+    return lum;
+  }
+
   function ownPhotoSteps(steps, ctx, x, y, w, h, tex, o) {
     steps.push(function () {
       var t = skyTextureTransform(o.seed);
       drawCover(ctx, tex, x, y, w, h, { flip: t.flip, zoom: 1 + (t.zoom - 1.16) * 1.5, ox: t.ox * (t.zoom - 1.16) * 6, oy: t.oy * (t.zoom - 1.16) * 4 });
     });
+    /* 밤 사진은 밝기를 비슷하게 맞춘다 — 한 장만 훤하면 밤이 낮처럼 튄다 */
+    if (o.night) {
+      steps.push(function () {
+        var lum = photoLum(tex);
+        if (lum <= 55) return;
+        ctx.save();
+        ctx.fillStyle = rgba('#060a16', clamp(1 - 55 / lum, 0, 0.65));
+        ctx.fillRect(x, y, w, h);
+        ctx.restore();
+      });
+    }
     /* 해 높이에 맞춰 낮·아침·노을 사진의 빛을 이어 준다 — 해 질 녘엔 따뜻하게, 진 뒤엔 점점 어둡게 */
     var alt = typeof o.sunAlt === 'number' ? o.sunAlt : null;
     if (alt !== null && !o.night) {

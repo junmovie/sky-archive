@@ -106,6 +106,13 @@
       },
       family: { clear: 'Clear', partly: 'Partly cloudy', cloud: 'Cloud', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Storm' },
       quotes: {
+        night: [
+          'The night kept its own quiet.',
+          'Somewhere, someone was still awake.',
+          'The day is over. The sky stays.',
+          'Dark enough to hear yourself think.',
+          'Goodnight came slowly here.'
+        ],
         clear: [
           'No cloud, no noise. Just the sky, doing what it has always done.',
           'Blue enough to forget the hour.',
@@ -254,6 +261,13 @@
       },
       family: { clear: '맑음', partly: '구름 조금', cloud: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '폭풍' },
       quotes: {
+        night: [
+          '밤은 제 몫의 고요를 지켰다.',
+          '어딘가에선 누군가 아직 깨어 있었다.',
+          '하루는 끝나고, 하늘은 남았다.',
+          '마음의 소리가 들릴 만큼 어두운 밤.',
+          '이곳의 밤 인사는 천천히 왔다.'
+        ],
         clear: [
           '{t}의 하늘은 아무 말도 하지 않는다. 그래서 더 많은 말을 한다.',
           '구름 한 점 없는 {t}, 마음까지 환해진다.',
@@ -400,6 +414,13 @@
       },
       family: { clear: '快晴', partly: '晴れ時々曇り', cloud: '曇り', fog: '霧', rain: '雨', snow: '雪', storm: '嵐' },
       quotes: {
+        night: [
+          '夜は夜の静けさを守っていた。',
+          'どこかで、まだ誰かが起きていた。',
+          '一日は終わり、空は残った。',
+          '心の声が聞こえるほどの暗さ。',
+          'ここの「おやすみ」は、ゆっくり訪れた。'
+        ],
         clear: [
           '雲ひとつない空は、何も語らない。だからこそ、すべてを語る。',
           '青すぎて、時間を忘れる。',
