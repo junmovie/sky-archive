@@ -91,13 +91,13 @@
   /** 직접 찍은 하늘 사진 (skies/my-NN.jpg) — 낮·아침·노을은 이 사진을 통째로 쓴다. 밤은 해당 없음 */
   var MY_SKIES = {
     dawn: {
-      clear: [0, 56, 493, 70, 106, 113, 28, 77, 82, 147, 154, 38, 41, 155, 274, 275, 490, 67, 495, 613, 616, 625, 626, 631, 638, 670, 671, 675, 676],
+      clear: [0, 56, 493, 70, 106, 113, 28, 77, 82, 147, 154, 38, 41, 155, 274, 275, 490, 67, 495, 613, 616, 625, 626, 631, 638, 670, 671, 675, 676, 666, 667, 668, 669, 672, 673, 674, 677, 678, 680, 681, 682],
       cloudy: [2, 3, 7, 10, 22, 30, 35, 40, 63, 72, 81, 131, 15, 9, 25, 4, 438, 440, 441, 442, 494, 546, 572, 574, 618, 619, 621, 622, 647, 648, 649, 652, 657, 660],
       overcast: [65, 66, 111, 39, 54, 33, 105, 62, 607, 646, 656],
       rain: [44, 53] },
     day: {
       clear: [16, 19, 29, 76, 77, 79, 83, 84, 95, 107, 38, 583, 60, 155, 134, 201, 212, 238, 251, 261, 267, 277, 311, 314, 317, 341, 343, 345, 346, 347, 353, 357, 358, 371, 373, 375, 391, 396, 405, 418, 453, 459, 471, 478, 482, 505, 524, 532, 533, 534, 535, 538, 539, 545, 549, 550, 569, 41, 584, 600, 614, 659, 677],
-      few: [1, 11, 26, 31, 43, 51, 74, 75, 88, 89, 97, 104, 117, 118, 119, 120, 121, 123, 143, 153, 8, 24, 34, 71, 90, 93, 94, 100, 114, 125, 136, 228, 256, 257, 278, 285, 305, 312, 313, 325, 326, 327, 329, 331, 333, 334, 336, 338, 342, 351, 352, 355, 356, 376, 378, 380, 382, 407, 409, 411, 412, 417, 452, 472, 483, 484, 485, 488, 489, 506, 507, 508, 509, 515, 518, 519, 540, 543, 548, 565, 566, 567, 588, 623],
+      few: [1, 11, 26, 31, 43, 51, 74, 75, 88, 89, 97, 104, 117, 118, 119, 120, 123, 143, 153, 8, 24, 34, 71, 90, 93, 94, 100, 114, 125, 136, 228, 256, 257, 278, 285, 305, 312, 313, 325, 326, 327, 329, 331, 333, 334, 336, 338, 342, 351, 352, 355, 356, 376, 378, 380, 382, 407, 409, 411, 412, 417, 452, 472, 483, 484, 485, 488, 489, 506, 507, 508, 509, 515, 518, 519, 540, 543, 548, 565, 566, 567, 588, 623],
       many: [6, 23, 96, 103, 115, 124, 58, 14, 204, 211, 227, 229, 230, 231, 246, 254, 284, 292, 307, 324, 337, 359, 360, 361, 372, 381, 383, 384, 389, 390, 395, 403, 406, 563, 457, 458, 464, 497, 502, 512, 514, 517, 541, 431, 589, 628, 687, 688],
       overcast: [33, 39, 42, 54, 62, 65, 66, 110, 111, 27, 207, 215, 240, 262, 263, 264, 270, 469, 287, 294, 339, 340, 350, 354, 362, 366, 368, 369, 370, 413, 414, 415, 434, 281, 470, 511, 562, 564, 570, 599, 683, 684, 685, 686, 687, 688, 689, 690],
       rain: [32, 87, 105, 140, 149, 152, 53, 241, 243, 328, 332, 443, 520, 521, 552, 585, 586, 603] },
@@ -111,8 +111,15 @@
       overcast: [78, 80, 86, 101, 109, 98, 146, 463, 473, 560, 639, 661, 662, 663] }
   };
 
+  /** 찍을 때의 날씨를 기록해 둔 실시간 사진 — 번호: [구름%, 기온°C, 습도%] */
+  var RT_SKIES = { 666: [13, 1, 86], 667: [13, 1, 86], 668: [13, 1, 86], 669: [13, 1, 86], 670: [13, 1, 86], 671: [13, 1, 86], 672: [13, 1, 86], 673: [13, 1, 86], 674: [13, 1, 86], 675: [13, 1, 86], 676: [13, 1, 86], 677: [13, 1, 86], 678: [13, 1, 86], 680: [13, 1, 86], 681: [13, 1, 86], 682: [13, 1, 86], 683: [90, 5.5, 66], 684: [90, 5.5, 66], 685: [90, 5.5, 66], 686: [90, 5.5, 66], 687: [90, 5.5, 66], 688: [90, 5.5, 66], 689: [90, 5.5, 66], 690: [90, 5.5, 66], 661: [25, 0.5, 72], 662: [25, 0.5, 72], 663: [25, 0.5, 72], 664: [25, 0.5, 72], 665: [25, 0.5, 72] };
+  /** 1995-12-30 대구 하늘은 늘 같은 사진 */
+  var PINNED = {"dawn.clear":493,"dawn.cloudy":72,"dawn.overcast":111,"dawn.rain":53,"day.clear":583,"day.few":123,"day.many":563,"day.overcast":281,"day.rain":140,"sunset.clear":558,"sunset.cloudy":526,"sunset.overcast":39,"sunset.rain":32,"night.cloudy":112,"night.overcast":663};
+  function isPinned(date, place) { return date === '1995-12-30' && place === '35.87,128.6'; }
+  function strHash(t) { var h = 0, i; for (i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 100003; return h; }
+
   /** 시간대·날씨에 맞는 사진 중 하나를 시드로 고른다 — 같은 날짜·도시는 늘 같은 사진 (없으면 null) */
-  function cloudPhotoId(slot, family, cloud, precip, seed, date, place) {
+  function cloudPhotoId(slot, family, cloud, precip, seed, date, place, temp, rh) {
     var set = MY_SKIES[slot];
     if (!set) return null;
     var c = (typeof cloud === 'number' && !isNaN(cloud)) ? cloud : 40;
@@ -126,6 +133,25 @@
     if (slot === 'night' && !isWet(family, precip) && c < 50) return null;
     if (!list || !list.length) return null;
     var day = Math.floor(Date.parse(date || '') / 86400000);
+    if (isPinned(date, String(place || ''))) {
+      var key = list === set.rain ? 'rain' : list === set.overcast ? 'overcast' : list === set.many ? 'many' : list === set.cloudy ? 'cloudy' : list === set.few ? 'few' : 'clear';
+      var fixed = PINNED[slot + '.' + key];
+      if (fixed !== undefined) return 'my-' + (fixed < 10 ? '0' : '') + fixed;
+    }
+    /* 날씨가 비슷한 실시간 사진이 있으면 두 번에 한 번은 그중에서 고른다 */
+    if (typeof temp === 'number' && !isNaN(day)) {
+      var near = list.filter(function (id) {
+        var r2 = RT_SKIES[id];
+        return r2 && Math.abs(c - r2[0]) <= 15 && Math.abs(temp - r2[1]) <= 8 &&
+          (typeof rh !== 'number' || r2[2] === null || Math.abs(rh - r2[2]) <= 20);
+      });
+      if (near.length >= 3) {
+        var rest = list.filter(function (id) { return !RT_SKIES[id]; });
+        if (((day + strHash(String(place || ''))) & 1) === 0 || !rest.length) list = near;
+        else list = rest;
+      }
+    }
+
     /* 날짜가 있으면 하루마다 다음 사진 — 목록을 다 돌기 전엔 같은 사진이 다시 안 나온다 */
     var n = list[isNaN(day) ? Math.floor(r() * list.length) : rotate(list.length, day, String(place || ''))];
     return 'my-' + (n < 10 ? '0' : '') + n;
@@ -144,7 +170,7 @@
     if (!sky) return null;
     if (sky.slot === 'night' && auroraScene(sky, null, typeof sky.cloud === 'number' ? sky.cloud : 40, 0, 0).visible) return null;
     var place = (typeof sky.lat === 'number' || typeof sky.lat === 'string') ? sky.lat + ',' + sky.lon : sky.city;
-    return cloudPhotoId(sky.slot, sky.family, sky.cloud, sky.precip, sky.seed, sky.date, place);
+    return cloudPhotoId(sky.slot, sky.family, sky.cloud, sky.precip, sky.seed, sky.date, place, sky.hour_temp, sky.rh);
   }
 
   /** 그 하늘에 맞는 바탕 사진 이름 */
@@ -273,6 +299,17 @@
     var oy = clamp((o.oy || 0) * h, -maxOy, maxOy);
     var dx = x + (w - dw) / 2 + ox;
     var dy = y + (h - dh) / 2 + oy;
+    var turned = !!(o.tilt || o.vflip);
+    if (turned) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.translate(x + w / 2, y + h / 2);
+      if (o.tilt) ctx.rotate(o.tilt * Math.PI / 180);
+      if (o.vflip) ctx.scale(1, -1);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
     if (o.flip) {
       // 중심축 기준 좌우 반전 — 크롭한 위치 그대로 거울상으로 앉힌다
       var cx = x + w / 2;
@@ -284,6 +321,7 @@
     } else {
       ctx.drawImage(img, dx, dy, dw, dh);
     }
+    if (turned) ctx.restore();
     return true;
   }
 
@@ -2034,7 +2072,14 @@
   function ownPhotoSteps(steps, ctx, x, y, w, h, tex, o) {
     steps.push(function () {
       var t = skyTextureTransform(o.seed);
-      drawCover(ctx, tex, x, y, w, h, { flip: t.flip, zoom: 1 + (t.zoom - 1.16) * 1.5, ox: t.ox * (t.zoom - 1.16) * 6, oy: t.oy * (t.zoom - 1.16) * 4 });
+      /* 날짜·장소·시간대마다 각도를 살짝 틀고, 구름이 많은 낮·밤 사진은 가끔 위아래도 뒤집는다 */
+      var sk = o.sky || {}, at = sk.lat + ',' + sk.lon;
+      var k = strHash(String(sk.date || '') + '|' + at + '|' + String(sk.slot || ''));
+      var pin = isPinned(sk.date, at);
+      var tilt = pin ? 0 : [0, 0, -4, -2.5, 2.5, 4][k % 6];
+      var vflip = !pin && (sk.slot === 'day' || sk.slot === 'night') && o.cloud >= 50 && (k >> 3) % 3 === 0;
+      var grow = tilt ? 1.14 : 1;
+      drawCover(ctx, tex, x, y, w, h, { tilt: tilt, vflip: vflip, flip: t.flip, zoom: grow + (t.zoom - 1.16) * 1.5, ox: t.ox * (t.zoom - 1.16) * 6, oy: t.oy * (t.zoom - 1.16) * 4 });
     });
     /* 밤 사진은 밝기를 비슷하게 맞춘다 — 한 장만 훤하면 밤이 낮처럼 튄다 */
     if (o.night) {
@@ -2232,7 +2277,7 @@
 
     var band = skyCloudBand(cloud);
     var baseSlot = atmo.isWhiteNight ? 'dawn' : slot;
-    var photoId = (opts.photo === false || atmo.isWhiteNight) ? null : photoFor({ slot: slot, family: family, cloud: cloud, precip: precip, seed: seed, date: sky.date, city: sky.city, lat: sky.lat, lon: sky.lon, kp: sky.kp });
+    var photoId = (opts.photo === false || atmo.isWhiteNight) ? null : photoFor({ slot: slot, family: family, cloud: cloud, precip: precip, seed: seed, date: sky.date, city: sky.city, lat: sky.lat, lon: sky.lon, kp: sky.kp, hour_temp: sky.hour_temp, rh: sky.rh });
     var texId = photoId || skyTextureId(baseSlot, family, cloud, precip);
     if (!photoId && !isWet(family, precip) && band !== 'crisp' && !anyCloudReady()) {
       texId = skyFallbackId(baseSlot, family, cloud, precip);
