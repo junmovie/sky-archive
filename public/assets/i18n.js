@@ -75,7 +75,7 @@
       source: { archive: 'ERA5 archive', forecast: 'ICON forecast' },
       src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
       prov: {
-        tpl: '{src} · {hour} observed · cloud {cloud}% · rain {precip}mm',
+        tpl: '{src} · {hour} data · cloud {cloud}% · rain {precip}mm',
         fcst: '{src} · {hour} forecast · cloud {cloud}% · rain {precip}mm',
         daily: '{src} · {hour} · daily record · cloud {cloud}% · rain {precip}mm',
         credit: 'Reconstructed from ERA5 Weather Archive · OPEN-METEO',
@@ -231,7 +231,7 @@
       source: { archive: 'ERA5 아카이브', forecast: 'ICON 예보' },
       src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
       prov: {
-        tpl: '{src} · {hour} 관측 · 운량 {cloud}% · 강수 {precip}mm',
+        tpl: '{src} · {hour} 자료 · 운량 {cloud}% · 강수 {precip}mm',
         fcst: '{src} · {hour} 예보 · 운량 {cloud}% · 강수 {precip}mm',
         daily: '{src} · {hour} · 하루 기록 · 운량 {cloud}% · 강수 {precip}mm',
         credit: '기상 관측 기록 기반 재구성 · ERA5 · OPEN-METEO',
@@ -384,7 +384,7 @@
       source: { archive: 'ERA5 アーカイブ', forecast: 'ICON 予報' },
       src: { era5: 'ECMWF ERA5', icon: 'ECMWF / ICON' },
       prov: {
-        tpl: '{src} · {hour} 観測 · 雲量 {cloud}% · 降水 {precip}mm',
+        tpl: '{src} · {hour} データ · 雲量 {cloud}% · 降水 {precip}mm',
         fcst: '{src} · {hour} 予報 · 雲量 {cloud}% · 降水 {precip}mm',
         daily: '{src} · {hour} · 1日の記録 · 雲量 {cloud}% · 降水 {precip}mm',
         credit: '気象観測記録に基づく再構成 · ERA5 · OPEN-METEO',
