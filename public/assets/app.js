@@ -320,11 +320,32 @@
     return 'day';
   }
 
+  /* 아직 오지 않은 시간의 하늘은 보여 주지 않는다 — 그 도시의 지금까지만 */
+  function nowInTz(tz) {
+    var opt = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+    var parts;
+    try {
+      if (tz && tz !== 'auto') opt.timeZone = tz;
+      parts = new Intl.DateTimeFormat('en-US', opt).formatToParts(new Date());
+    } catch (e) {
+      delete opt.timeZone;
+      parts = new Intl.DateTimeFormat('en-US', opt).formatToParts(new Date());
+    }
+    var p = {};
+    for (var i = 0; i < parts.length; i++) p[parts[i].type] = parts[i].value;
+    return { date: p.year + '-' + p.month + '-' + p.day, hour: Number(p.hour) + Number(p.minute) / 60 };
+  }
+  function maxHour(sky) {
+    var n = nowInTz(sky.timezone || sky.tz);
+    if (sky.date < n.date) return 24;
+    return sky.date === n.date ? n.hour : 0;
+  }
+
   function resolvedSky(which) {
     var sky = which === 'A' ? state.skyA : state.skyB;
     if (!sky) return null;
     var st = which === 'A' ? state.A : state.B;
-    var hour = (st.hour == null) ? (sky.hour == null ? 12 : sky.hour) : st.hour;
+    var hour = Math.min((st.hour == null) ? (sky.hour == null ? 12 : sky.hour) : st.hour, maxHour(sky));
     var now = hourlyAt(sky, hour);
     var pal;
     if (which === 'A' && state.photo && state.photo.palette) pal = state.photo.palette;
@@ -380,7 +401,8 @@
     var q = I18.quote(state.lang, mood, sky.quote_index == null ? 0 : sky.quote_index);
     out.quote = String(q || '').replace(/\{t\}/g, out.slot_label.toLowerCase());
     /* 사진을 쓰는 하늘이면, 그곳에서 찍은 게 아니라고 카드에 적는다 */
-    out.photo_note = window.SkyRender.usesPhoto(out) ? t('prov.photo') : '';
+    out.photo_note = window.SkyRender.usesPhoto(out)
+      ? t(window.SkyRender.isRealShot(out) ? 'prov.photoReal' : 'prov.photo') : '';
     return out;
   }
 
@@ -675,7 +697,7 @@
         var st = which === 'A' ? state.A : state.B;
         st.slot = id;
         var sky = which === 'A' ? state.skyA : state.skyB;
-        st.hour = sky ? slotHour(sky, id) : null;
+        st.hour = sky ? Math.min(slotHour(sky, id), maxHour(sky)) : null;
         markSlots(which);
         if (sky) { updateBar(which); scheduleRender(which, 1); updateSoundState(); persist(); syncUrl(); }
         else loadSky(which);
@@ -697,6 +719,7 @@
       var on = kids[i].getAttribute('data-slot') === active;
       var cls = 'seg' + (on ? ' is-on' : '');
       if (kids[i].className !== cls) kids[i].className = cls;
+      kids[i].disabled = !!sky && slotHour(sky, kids[i].getAttribute('data-slot')) > maxHour(sky);
     }
   }
 
@@ -1012,6 +1035,7 @@
     if (typeof sky.pollution_code === 'number') st.level = sky.pollution_code;
     if (st.slot && st.hour == null) st.hour = slotHour(sky, st.slot);
     else if (st.hour == null) st.hour = sky.hour == null ? 12 : sky.hour;
+    st.hour = Math.min(st.hour, maxHour(sky));
 
     var input = $(which === 'A' ? 'cityA' : 'cityB');
     if (input && document.activeElement !== input) input.value = cityLabel(st.city);
@@ -2398,6 +2422,8 @@
         range.addEventListener('input', function () {
           var st = which === 'A' ? state.A : state.B;
           st.hour = parseInt(range.value, 10) / 60;
+          var shown = which === 'A' ? state.skyA : state.skyB;
+          if (shown && st.hour > maxHour(shown)) { st.hour = maxHour(shown); range.value = String(Math.floor(st.hour * 60)); }
           st.slot = null;
           updateBar(which);
           markSlots(which);
@@ -2407,6 +2433,8 @@
         var commit = function () {
           var st = which === 'A' ? state.A : state.B;
           st.hour = parseInt(range.value, 10) / 60;
+          var shown = which === 'A' ? state.skyA : state.skyB;
+          if (shown && st.hour > maxHour(shown)) { st.hour = maxHour(shown); range.value = String(Math.floor(st.hour * 60)); }
           st.slot = null;
           scheduleRender(which, 1);
           updateDiff();

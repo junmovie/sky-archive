@@ -60,6 +60,16 @@ module.exports = async function handler(req, res) {
   let tz = cleanText(q.tz, 64) || 'auto';
   if (!TZ_RE.test(tz)) tz = 'auto';
 
+  // 그 도시에서 아직 오지 않은 날은 만들지 않는다.
+  if (tz !== 'auto') {
+    try {
+      const cityToday = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      if (date > cityToday) {
+        return sendJson(res, 400, { ok: false, error: 'date_in_future', message: 'future date' });
+      }
+    } catch (e) { /* 모르는 시간대는 위의 KST 기준만 적용 */ }
+  }
+
   let hour = null;
   const rawHour = cleanText(q.hour, 8);
   if (rawHour) {

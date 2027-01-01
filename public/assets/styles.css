@@ -408,3 +408,5 @@ footer a{color:var(--mute);text-decoration:none;border-bottom:1px solid var(--li
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.001ms!important;transition-duration:.001ms!important}
 }
+
+.seg:disabled{opacity:.3;cursor:default}
